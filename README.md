@@ -97,7 +97,7 @@ Pour installer la PWA sur un téléphone :
 - **Android (Chrome)** : menu ⋮, puis « Installer l’application ».
 - **iPhone (Safari)** : Partager, puis « Sur l’écran d’accueil ».
 
-**Publication automatique sur GitHub Pages.** Le workflow `.github/workflows/pages.yml` publie `dist/` à chaque envoi sur `main`. Il faut l'activer une fois dans Settings › Pages › Source : « GitHub Actions ».
+**Publication automatique sur GitHub Pages.** Le workflow `.github/workflows/pages.yml` construit `dist/` à chaque envoi sur `main` et le publie dans la branche `gh-pages`, servie à l'adresse https://khrysbaym-byte.github.io/verif-fisc-rdc/.
 
 ## Version ordinateur hors ligne (fichier unique)
 
