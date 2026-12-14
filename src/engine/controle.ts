@@ -1,6 +1,7 @@
 // Moteur commun du contrôle guidé : définitions des données requises, étapes de calcul motivées,
 // manquements, verdict. Chaque règle renvoie à un article (src/knowledge/textes.ts) ou à un document source.
 import { fmtSource, type Source } from '../knowledge/sources';
+import { piecesEffectives } from '../knowledge/config';
 import { citation } from '../knowledge/textes';
 import { r2, fmt } from './num';
 import { moisRetardAssiette, moisRetardMoratoire, interetRetard } from './penalites';
@@ -179,7 +180,7 @@ export function interetIndicatif(principal: number, echeance: string, dateRef: s
 
 /** Vérifie les pièces exigées et ajoute les manquements correspondants. */
 export function controlePieces(pieces: PieceRequise[], v: Valeurs, ctx: Contexte, manquements: Manquement[], etapes: Etape[]) {
-  const exigees = pieces.filter((p) => !p.condition || p.condition(v));
+  const exigees = piecesEffectives(pieces).filter((p) => !p.condition || p.condition(v));
   const manquantes = exigees.filter((p) => !ctx.piecesFournies.has(p.id));
   etapes.push({ libelle: 'Pièces exigées fournies', resultat: `${exigees.length - manquantes.length} / ${exigees.length}`, alerte: manquantes.length > 0 });
   for (const p of manquantes) {

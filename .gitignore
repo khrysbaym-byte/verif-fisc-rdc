@@ -8,4 +8,9 @@ dist-native/
 dist-fichier/
 VERIF-FISC-RDC.html
 verif-fisc-web.zip
+php/app/
+php/admin/data/*.json
+php/admin/data/*.jsonl
+php/admin/data/historique/*.json
+VERIF-FISC-PHP.zip
 *.tsbuildinfo

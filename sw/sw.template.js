@@ -11,6 +11,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Configuration de l'institution : toujours lue sur le réseau (l'application garde sa propre copie hors ligne).
+  if (new URL(req.url).pathname.endsWith('/config/config.json')) return;
   e.respondWith(
     caches.match(req, { ignoreSearch: true, ignoreVary: true }).then((hit) => {
       if (hit) return hit;

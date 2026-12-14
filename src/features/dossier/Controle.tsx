@@ -7,6 +7,8 @@ import { fmt, parseNum } from '../../engine/num';
 import { modulesPour, moduleParId } from '../../engine/modules';
 import type { Champ, Ligne, Module, Resultat, Valeurs } from '../../engine/controle';
 import { texte } from '../../knowledge/textes';
+import { piecesEffectives, modifTaux, tauxOrigine } from '../../knowledge/config';
+import { TAUX } from '../../knowledge/rates';
 import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
 
@@ -87,6 +89,9 @@ export function OngletControle({ d, maj, params, horsDossier }: P) {
         {mod && (
           <>
             <p><b>{mod.libelle}</b> — {mod.resume}</p>
+            {TAUX.some((t) => t.impot === mod.impot && modifTaux(t.id)) && (
+              <Alerte niveau="alerte">Taux modifiés par l’administration (le résumé ci-dessus cite les valeurs du code ; le calcul applique celles-ci) : {TAUX.filter((t) => t.impot === mod.impot && modifTaux(t.id)).map((t) => `${t.libelle} : ${t.unite === '%' ? fmt(t.valeur * 100, 2) + ' %' : fmt(t.valeur, 0)} (origine ${t.unite === '%' ? fmt((tauxOrigine(t.id)?.valeur ?? 0) * 100, 2) + ' %' : fmt(tauxOrigine(t.id)?.valeur ?? 0, 0)})`).join(' ; ')}.</Alerte>
+            )}
             <Arts ids={mod.textes} />
             {mod.periodicite === 'mensuel' && periode.length === 4 && <Alerte niveau="alerte">Impôt mensuel : précisez le mois (AAAA-MM). Mois retenu : {per}.</Alerte>}
           </>
@@ -115,7 +120,7 @@ export function OngletControle({ d, maj, params, horsDossier }: P) {
             })}
             <h4>Pièces exigées</h4>
             <ul className="pts">
-              {mod.pieces.filter((p) => !p.condition || p.condition(valeurs)).map((p) => {
+              {piecesEffectives(mod.pieces).filter((p) => !p.condition || p.condition(valeurs)).map((p) => {
                 const fournie = d.pieces.some((x) => x.exigence === p.id);
                 return (
                   <li key={p.id}>
@@ -127,7 +132,7 @@ export function OngletControle({ d, maj, params, horsDossier }: P) {
                   </li>
                 );
               })}
-              {!mod.pieces.length && <li className="muted">Aucune liste de pièces tirée d’un texte lu pour cette déclaration.</li>}
+              {!piecesEffectives(mod.pieces).length && <li className="muted">Aucune liste de pièces tirée d’un texte lu pour cette déclaration.</li>}
             </ul>
             {!horsDossier && <p className="tiny muted">Cochez une pièce présentée sur papier, ou chargez le fichier dans l’onglet « Pièces et données ».</p>}
           </Card>

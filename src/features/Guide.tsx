@@ -3,6 +3,7 @@ import { FICHES } from '../knowledge/guide';
 import { DOCTRINE } from '../knowledge/doctrine';
 import { ECARTS, ECARTS_RESOLUS, TAUX, BAREME_ANNUEL, BAREME_SOURCES } from '../knowledge/rates';
 import { TEXTES } from '../knowledge/textes';
+import { ETAT_CONFIG, modifTaux, modifTexte, tauxOrigine, baremeModifie } from '../knowledge/config';
 import { fmtSource } from '../knowledge/sources';
 import { BLOCS, MODULES } from '../knowledge/objectifs';
 import { DOCS } from '../knowledge/sources';
@@ -77,6 +78,10 @@ export function Guide() {
 
       {ong === 'taux' && (
         <>
+          {ETAT_CONFIG.source !== 'aucune' && (
+            <Alerte niveau="info">Configuration de l’administration appliquée ({ETAT_CONFIG.source}){ETAT_CONFIG.modifieLe ? ` — mise à jour du ${ETAT_CONFIG.modifieLe.slice(0, 10).split('-').reverse().join('/')}` : ''}{ETAT_CONFIG.modifiePar ? ` par ${ETAT_CONFIG.modifiePar}` : ''}. Les valeurs modifiées sont signalées ci-dessous avec la valeur d’origine.</Alerte>
+          )}
+          {ETAT_CONFIG.erreurs.length > 0 && <Alerte niveau="alerte">Éléments de configuration ignorés : {ETAT_CONFIG.erreurs.join(' ; ')}.</Alerte>}
           <Card title="Barème progressif IPR (OL 69/009) = barème IRPP (Loi 23/053)">
             <div className="tbl-wrap"><table className="tbl">
               <thead><tr><th>Tranche annuelle (FC)</th><th>Tranche mensuelle (FC)</th><th className="r">Taux</th></tr></thead>
@@ -85,15 +90,17 @@ export function Guide() {
               ))}</tbody>
             </table></div>
             <p className="tiny">Impôt plafonné à 30 % de la base imposable.</p>
+            {baremeModifie() && <p className="tiny"><span className="st warn">Modifié par l’administration</span></p>}
             <Sources sources={BAREME_SOURCES} />
           </Card>
-          <Card title="Taux et délais (valeurs d’origine des documents)">
+          <Card title="Taux et délais">
             <div className="tbl-wrap"><table className="tbl">
               <thead><tr><th>Libellé</th><th className="r">Valeur</th><th>Statut</th><th>Source</th></tr></thead>
               <tbody>{TAUX.filter((t) => match(t.libelle, t.impot, t.note ?? '')).map((t) => (
                 <tr key={t.id}>
-                  <td>{t.libelle}{t.note && <div className="tiny muted">{t.note}</div>}</td>
-                  <td className="r mono">{t.unite === '%' ? fmt(t.valeur * 100, t.valeur * 100 % 1 ? 2 : 0) + ' %' : fmt(t.valeur, 0) + ' ' + (t.unite ?? '')}</td>
+                  <td>{t.libelle}{t.note && <div className="tiny muted">{t.note}</div>}
+                    {modifTaux(t.id) && <div className="tiny"><span className="st warn">Modifié par l’administration{modifTaux(t.id)!.le ? ' le ' + modifTaux(t.id)!.le!.slice(0, 10).split('-').reverse().join('/') : ''}</span> — valeur d’origine : {fmtValeur(tauxOrigine(t.id)?.valeur ?? t.valeur, t.unite)}{modifTaux(t.id)!.motif ? ' — motif : ' + modifTaux(t.id)!.motif : ''}</div>}</td>
+                  <td className="r mono">{fmtValeur(t.valeur, t.unite)}</td>
                   <td><span className={'st ' + (t.statut === 'confirmé' ? 'ok' : 'warn')}>{t.statut}</span></td>
                   <td className="tiny"><Sources sources={t.sources} /></td>
                 </tr>
@@ -119,7 +126,7 @@ export function Guide() {
       {ong === 'textes' && (
         <>
           <Alerte niveau="info">Articles utilisés par le contrôle guidé et les motivations. « Extrait » : texte copié du Code des impôts publié par la DGI (édition à jour au 10/07/2023). « Résumé » : reformulation d’un article lu dans le Journal officiel n° spécial du 29/12/2023 (Lois n° 23/052 et 23/053), montants vérifiés sur l’image. Les modifications éventuelles par la LF n° 25/060 et la LFR n° 26/032 n’ont pas été lues.</Alerte>
-          {['Loi n° 23/053', 'Loi n° 23/052', 'Loi n° 004/2003', 'O.-L. n° 10/001 (TVA)'].map((loi) => {
+          {[...new Set(['Loi n° 23/053', 'Loi n° 23/052', 'Loi n° 004/2003', 'O.-L. n° 10/001 (TVA)', ...TEXTES.map((t) => t.loi)])].map((loi) => {
             const ts = TEXTES.filter((t) => t.loi === loi && match(t.art, t.theme, t.texte));
             if (!ts.length) return null;
             return (
@@ -128,7 +135,7 @@ export function Guide() {
                 {ts.map((t) => (
                   <Card key={t.id} title={`Art. ${t.art} — ${t.theme}`}>
                     <p className={t.nature === 'extrait' ? 'citation' : ''}>{t.nature === 'extrait' ? '« ' + t.texte + ' »' : t.texte}</p>
-                    <p className="tiny muted">{t.nature === 'extrait' ? 'Extrait' : 'Résumé'} — {fmtSource({ doc: t.doc, loc: 'p. ' + t.page })}{t.modifie ? ' — ' + t.modifie : ''}</p>
+                    <p className="tiny muted">{t.nature === 'extrait' ? 'Extrait' : 'Résumé'} — {fmtSource({ doc: t.doc, loc: 'p. ' + t.page })}{t.modifie ? ' — ' + t.modifie : ''}{modifTexte(t.id) ? ' — modifié ou ajouté par l’administration' + (modifTexte(t.id)!.le ? ' le ' + modifTexte(t.id)!.le!.slice(0, 10).split('-').reverse().join('/') : '') : ''}</p>
                   </Card>
                 ))}
               </div>
@@ -145,4 +152,8 @@ export function Guide() {
       )}
     </div>
   );
+}
+
+function fmtValeur(v: number, unite?: string): string {
+  return unite === '%' ? fmt(v * 100, (v * 100) % 1 ? 2 : 0) + ' %' : fmt(v, 0) + ' ' + (unite ?? '');
 }

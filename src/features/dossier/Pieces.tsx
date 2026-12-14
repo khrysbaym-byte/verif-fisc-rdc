@@ -6,12 +6,13 @@ import { MODULES_CONTROLE, moduleParId } from '../../engine/modules';
 import { Alerte, Card, Field, Txt } from '../../ui/kit';
 import { confirmer, informer, telecharger } from '../../ui/dialogue';
 import { Arts } from './Controle';
+import { piecesEffectives } from '../../knowledge/config';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void };
 
 const toutesExigences = () => {
   const vus = new Map<string, { id: string; libelle: string; module: string; textes: string[] }>();
-  for (const m of MODULES_CONTROLE) for (const p of m.pieces) if (!vus.has(p.id)) vus.set(p.id, { id: p.id, libelle: p.libelle, module: m.impot, textes: p.textes });
+  for (const m of MODULES_CONTROLE) for (const p of piecesEffectives(m.pieces)) if (!vus.has(p.id)) vus.set(p.id, { id: p.id, libelle: p.libelle, module: m.impot, textes: p.textes });
   return [...vus.values()];
 };
 const taille = (o: number) => (o > 1e6 ? (o / 1e6).toFixed(1) + ' Mo' : Math.ceil(o / 1e3) + ' Ko');

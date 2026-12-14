@@ -1,0 +1,64 @@
+# VÉRIF-FISC RDC : guide du développeur
+
+Ce guide explique où se trouve chaque partie du code et comment la modifier, la tester et republier l’application.
+
+## Outils à installer
+
+- **Node.js 24** (nodejs.org) : il fournit `npm`.
+- **Visual Studio Code** : éditeur recommandé. Il reconnaît TypeScript sans réglage.
+- Pour l’APK Android : **Java 21** et **Android SDK**. Pour l’iPhone : un **Mac avec Xcode**. Le README détaille ces deux cas.
+
+```bash
+npm install          # une seule fois : installe les dépendances
+npm run dev          # application sur http://localhost:5173 (rechargement automatique)
+npm test             # tests automatiques (à lancer après chaque modification)
+npm run typecheck    # vérification des types
+```
+
+## Langages
+
+- **TypeScript** : JavaScript avec des types. C’est le langage des fichiers `.ts` et `.tsx`.
+- **React** : bibliothèque pour les écrans. Les fichiers `.tsx` mélangent du code et du HTML.
+- **PHP** : utilisé seulement dans `php/admin/`, pour l’espace d’administration (voir `php/LISEZMOI-PHP.md`).
+
+## Carte du code (`src/`)
+
+| Dossier ou fichier | Contenu | Exemples de modifications |
+|---|---|---|
+| `knowledge/rates.ts` | Taux, délais, barème, écarts entre documents, choix du régime selon la date | Ajouter un nouveau taux (`TAUX`) |
+| `knowledge/textes.ts` | Les 101 articles cités (extraits et résumés), avec document et page | Corriger un texte (ou passer par l’administration PHP) |
+| `knowledge/sources.ts` | Catalogue des documents sources | Déclarer un nouveau document (une loi de finances, par exemple) |
+| `knowledge/config.ts` | Application de la configuration de l’institution (`config.json`) | — |
+| `knowledge/guide.ts`, `doctrine.ts`, `objectifs.ts` | Fiches du Guide, doctrine de la DG, objectifs de contrôle | Ajouter une fiche |
+| `engine/controle.ts` | Cadre commun du contrôle guidé : délais, pénalités, pièces, verdict | Changer une règle de délai |
+| `engine/is.ts` | IS 2026 et IBP (exercices antérieurs) | Nouvelle réintégration |
+| `engine/irpp.ts` | IRPP salaires, PE forfait, micro, IPR (ancien régime) | Barème, réduction familiale |
+| `engine/prelevements.ts` | Prélèvements (non-résidents, expatriés, RCM, plus-values, IBPPE, IM) et TVA | Taux réduit de TVA |
+| `engine/modules.ts` | Liste des impôts du menu déroulant | Ajouter un impôt |
+| `engine/avis.ts`, `penalites.ts`, `procedure.ts` | Avis de redressement, pénalités, intérêts, contrôle de la procédure | |
+| `features/` | Écrans : Connexion, Dossiers et onglets, Calculateurs, Guide, Paramètres | Modifier un écran |
+| `pdf/` | Rapport de vérification (NS 101) et avis en PDF | Modifier la présentation du rapport |
+| `state/` | Dossiers, pièces, import et export Excel | |
+| `storage/db.ts` | Coffre chiffré (AES-256, IndexedDB), un coffre par agent | **À ne modifier qu’avec prudence** |
+
+### Ajouter un impôt au contrôle guidé
+1. Créez un module (`Module`) dans un fichier de `engine/`, sur le modèle de `MODULE_PNR` (`prelevements.ts`) ou `MODULE_IS` (`is.ts`). Il contient :
+   - `champs` : les données demandées ;
+   - `pieces` : les pièces exigées ;
+   - `calculer` : les étapes, les manquements et le verdict.
+2. Ajoutez-le dans `MODULES_CONTROLE` (`engine/modules.ts`).
+3. Citez uniquement des articles présents dans `knowledge/textes.ts`. Un test vérifie que chaque article cité existe.
+4. Écrivez un test dans `engine/controle.test.ts`.
+
+## Construire et publier
+
+| Commande | Résultat |
+|---|---|
+| `npm run build` | Version web dans `dist/`. Envoyer sur la branche `main` de GitHub la publie automatiquement : https://khrysbaym-byte.github.io/verif-fisc-rdc/ |
+| `npm run build:php` | Dossier `php/` complet (application et administration), prêt pour XAMPP ou un hébergeur |
+| `npm run build:fichier` | Fichier unique `VERIF-FISC-RDC.html`, à utiliser hors ligne sur ordinateur |
+| `npm run build:native` | Applications Android et iOS (voir README), APK compilé aussi par GitHub Actions |
+
+## Règle de fond
+
+L’application n’applique que des valeurs tirées d’un **texte lu**, avec sa source : document, page et article. Une valeur non vérifiée porte le statut « à confirmer ». Une contradiction entre documents est signalée dans `ECARTS` (`knowledge/rates.ts`), pas tranchée en silence.

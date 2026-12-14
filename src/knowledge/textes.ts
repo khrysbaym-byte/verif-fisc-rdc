@@ -1048,7 +1048,9 @@ export const TEXTES: Texte[] = [
  }
 ];
 
-const IDX = new Map(TEXTES.map((t) => [t.id, t]));
+let IDX = new Map(TEXTES.map((t) => [t.id, t]));
+/** Reconstruit l'index après une modification de TEXTES (configuration de l'institution). */
+export function reindexerTextes(): void { IDX = new Map(TEXTES.map((t) => [t.id, t])); }
 export function texte(id: string): Texte | undefined { return IDX.get(id); }
 export function citation(id: string): string {
   const t = IDX.get(id);

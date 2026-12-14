@@ -99,6 +99,16 @@ Pour installer la PWA sur un téléphone :
 
 **Publication automatique sur GitHub Pages.** Le workflow `.github/workflows/pages.yml` construit `dist/` à chaque envoi sur `main` et le publie dans la branche `gh-pages`, servie à l'adresse https://khrysbaym-byte.github.io/verif-fisc-rdc/.
 
+## Version PHP avec espace d’administration
+
+```bash
+npm run build:php       # dossier php/ : application (app/) + administration PHP (admin/)
+```
+
+Le dossier `php/` se copie dans XAMPP, WAMP ou chez un hébergeur. Son espace d’administration permet de modifier, **sans programmer**, les taux, le barème IRPP, les textes des articles et les pièces exigées. Chaque modification exige un motif et est inscrite au journal ; on peut restaurer une version précédente.
+
+L’application lit ces modifications au démarrage (`app/config/config.json`) et les garde pour le mode hors ligne. Les dossiers des contribuables ne passent jamais par le serveur. Le mode d’emploi est dans `php/LISEZMOI-PHP.md`, et la carte du code pour les développeurs dans `DEVELOPPEUR.md`.
+
 ## Version ordinateur hors ligne (fichier unique)
 
 ```bash
