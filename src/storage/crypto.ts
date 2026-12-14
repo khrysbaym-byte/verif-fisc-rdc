@@ -1,0 +1,60 @@
+// Chiffrement local : AES-GCM 256 bits, clé dérivée du code d'accès par PBKDF2-SHA256.
+// Aucune donnée ne quitte l'appareil.
+
+export const PBKDF2_ITERATIONS = 310_000;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+export function randomBytes(n: number): Uint8Array<ArrayBuffer> {
+  const b = new Uint8Array(new ArrayBuffer(n));
+  crypto.getRandomValues(b);
+  return b;
+}
+
+export function b64(buf: ArrayBuffer | Uint8Array): string {
+  const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+  return btoa(s);
+}
+
+export function unb64(s: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(s);
+  const u = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+
+export async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations = PBKDF2_ITERATIONS): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+export interface Enveloppe { v: 1; iv: string; ct: string }
+
+export async function chiffrer(key: CryptoKey, data: unknown): Promise<Enveloppe> {
+  const iv = randomBytes(12);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(data)));
+  return { v: 1, iv: b64(iv), ct: b64(ct) };
+}
+
+export async function dechiffrer<T = unknown>(key: CryptoKey, e: Enveloppe): Promise<T> {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.iv) }, key, unb64(e.ct));
+  return JSON.parse(dec.decode(pt)) as T;
+}
+
+/** Bloc de contrôle permettant de vérifier un code d'accès sans stocker le code. */
+export const VERIFICATEUR = 'verif-fisc-rdc:ok';
+
+/** Exigences minimales du code d'accès. */
+export function evaluerCode(code: string): string | null {
+  if (code.length < 8) return 'Le code doit comporter au moins 8 caractères.';
+  if (!/[0-9]/.test(code) || !/[A-Za-zÀ-ÿ]/.test(code)) return 'Le code doit contenir des lettres et des chiffres.';
+  return null;
+}

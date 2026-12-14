@@ -1,0 +1,13 @@
+{
+  "appId": "cd.veriffisc.app",
+  "appName": "VÉRIF-FISC RDC",
+  "webDir": "dist-native",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "limitsNavigationsToAppBoundDomains": true
+  }
+}

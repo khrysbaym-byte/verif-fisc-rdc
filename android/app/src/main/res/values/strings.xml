@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VÉRIF-FISC RDC</string>
+    <string name="title_activity_main">VÉRIF-FISC RDC</string>
+    <string name="package_name">cd.veriffisc.app</string>
+    <string name="custom_url_scheme">cd.veriffisc.app</string>
+</resources>

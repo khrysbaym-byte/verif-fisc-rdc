@@ -1,1 +1,159 @@
-# verif-fisc-rdc
+# VÉRIF-FISC RDC
+
+Application d’aide au **contrôle et à la vérification fiscale** des agents de la DGI (RDC). Elle couvre :
+
+- **à partir de l’exercice 2026** : IS et IRPP (Loi n° 23/053), avec les procédures modifiées par la Loi n° 23/052 ;
+- **pour les exercices antérieurs** : IBP, IPR/IERE, IM, IBPPE (O.-L. 69/009) ;
+- **pour toutes les années** : la TVA et les prélèvements (non-résidents, expatriés, revenus de capitaux mobiliers, plus-values).
+
+Elle fonctionne :
+
+- **en ligne**, dans un navigateur ;
+- **installée sur le téléphone** (PWA, hors ligne) ;
+- comme **application Android ou iOS** (Capacitor).
+
+Les règles, les taux, les formules et les démarches proviennent des **documents fournis** et des **textes officiels lus** (voir « Sources officielles »). Chaque résultat affiche sa source, et chaque article cité s’ouvre sur son texte. Les contradictions entre sources ne sont pas tranchées en silence : elles sont listées dans **Guide › Écarts**.
+
+> ⚠️ Les avis et rapports générés sont des **projets**. Ils doivent être relus et visés selon la voie hiérarchique avant toute notification.
+
+## Nouveautés de la version 2
+
+- **Connexion des agents DGI.** Chaque agent crée un profil (nom, post-nom, prénom, matricule, grade, fonction, service, brigade, chef de brigade) protégé par un code. Chaque profil a son coffre chiffré, et un agent ne voit pas les dossiers d’un autre. L’identification est **locale** : la DGI ne publie aucun accès pour les agents, donc l’application ne se connecte à aucun système de la DGI. Le profil signe les avis, les rapports et les feuilles de travail. Le coffre de la version 1 devient automatiquement un profil, sans perte de données.
+- **Contribuable identifié par son NIF.** La fiche complète comprend le RCCM, l’identification nationale, le centre gestionnaire, le représentant, etc. Un lien mène à la recherche de NIF sur e-nif.dgirdc.cd ; il s’ouvre dans le navigateur et n’envoie aucune donnée automatiquement.
+- **Onglet « Pièces et données ».**
+  - Les pièces jointes aux déclarations (PDF, images, Excel…) sont chargées et **chiffrées** sur l’appareil, avec 15 Mo au maximum par fichier.
+  - Chaque pièce est rattachée à l’exigence qu’elle satisfait.
+  - L’onglet propose l’**export et l’import Excel** de la fiche contribuable et des données de déclaration, ainsi qu’un **modèle vierge** par déclaration à faire remplir.
+  - À défaut de fichier, tout se saisit à la main.
+- **Onglet « Contrôle guidé ».** Un menu déroulant propose l’impôt et la période, et l’application choisit **automatiquement le régime** selon la date (Loi 23/053 à partir du 01/01/2026).
+  - Le parcours suit 5 temps : données requises (déclaration, comptabilité, constatations) ; pièces exigées ; **calcul étape par étape** (formule, valeurs, résultat, article) ; **manquements** motivés ; **verdict** (conforme, redressement contradictoire, taxation d’office ou dossier incomplet).
+  - Un bouton crée les **chefs de redressement**, qui alimentent l’avis (pénalités et intérêts).
+- **Onglet « Rapport ».** Le **rapport de vérification** (ou de contrôle sur pièces) est produit en PDF. Il comprend :
+  - l’identification et le mandat ;
+  - la conformité de la procédure ;
+  - les pièces et les constatations motivées ;
+  - les conséquences financières ;
+  - la conclusion et les signatures ;
+  - une **feuille de travail normalisée** par contrôle (NS 101, annexe II).
+- **Calculateurs.** Le « Calcul guidé par impôt (étape par étape) » fonctionne hors dossier, sans enregistrement.
+- **Guide.**
+  - Un onglet « Textes officiels » regroupe 101 articles : extraits de la Loi 004/2003 tirés du Code des impôts 2023, résumés des Lois 23/052 et 23/053, avec le document et la page.
+  - De nouvelles fiches « Réforme 2026 » ont été ajoutées.
+
+## Sources officielles lues (version 2)
+
+- **Journal officiel, numéro spécial du 29/12/2023** : Loi n° 23/052 (procédures fiscales) et Loi n° 23/053 (IS et IRPP). Le PDF est publié sur dgi.gouv.cd. Les deux lois entrent en vigueur le 01/01/2026 (art. 6 de la Loi 23/052, art. 153 de la Loi 23/053).
+- **Code des impôts 2023**, édition DGI à jour au 10/07/2023 : Loi n° 004/2003 et O.-L. n° 10/001 (TVA).
+- **Documents DGI** : dépliant « Impôt sur les sociétés » ; communiqués sur les acomptes IS/IRPP 2026.
+
+## Sécurité et confidentialité
+
+- **Aucune donnée de dossier ne quitte l’appareil.** Il n’y a ni serveur ni traqueur, et aucun script n’est chargé depuis Internet.
+- Les dossiers et les pièces sont chiffrés en **AES-256-GCM** dans IndexedDB. Chaque agent a sa propre clé, dérivée de son code par **PBKDF2-SHA256** (310 000 itérations), et le code n’est jamais enregistré.
+- L’application se verrouille automatiquement après une période d’inactivité (réglable) ou après un passage prolongé en arrière-plan. Un délai croissant s’applique après chaque code erroné.
+- **Sauvegarde `.vfisc`** : fichier chiffré par un mot de passe distinct, qui sert à changer d’appareil. **Sans sauvegarde, un code oublié rend les données irrécupérables.**
+- Une politique de sécurité du contenu (CSP) stricte est intégrée à la version installable.
+- Sur Android, la sauvegarde automatique du système est désactivée (`allowBackup=false`).
+- Aucun numéro de compte bancaire n’est préenregistré : les comptes de paiement se saisissent à la main.
+
+## Contenu
+
+| Partie | Ce qu’elle fait |
+|---|---|
+| Dossiers | **Contribuable** : NIF et identification, champs 1 à 24 de l’annexe 1. **Pièces et données** : pièces chiffrées et Excel. **Contrôle guidé** : IS, IRPP, prélèvements et TVA en 2026 ; IBP, IPR, IM et IBPPE avant 2026. **Procédure** : délais, type de contrôle, taxation d’office. On y trouve aussi le contrôle sur pièces, la balance (Excel ou CSV), le programme sur place et les chefs de redressement. Le dossier produit l’**avis de redressement** ou l’**avis rectificatif** et le **rapport de vérification** en PDF. |
+| Calculateurs | Le calcul guidé par impôt, et une trentaine de calculateurs spécialisés : reconstitution du chiffre d’affaires, rapprochements, IPR, IERE, IM, IBPPE, TVA, prorata, amortissements, pénalités, CAFG, ratios. |
+| Guide | Textes officiels, fiches de procédure et Réforme 2026, objectifs de contrôle, doctrine de la DG, table des taux datés avec leurs sources, écarts, catalogue des documents. |
+| Entraînement | Cas tirés des corrigés (séries A et D, annexe 1). |
+| Paramètres | Profil de l’agent, taux modifiables (avec traçabilité), date d’entrée en vigueur de la Loi 23/053 (par défaut le 01/01/2026), code d’accès, sauvegarde et restauration, effacement des données. |
+
+## Écarts signalés (Guide › Écarts)
+
+Restent ouverts :
+
+1. **Échéances des acomptes IS/IRPP.** L’art. 57 bis de la Loi 23/052 prévoit le paiement **avant le 1er août, le 1er octobre et le 1er décembre**. Les communiqués et le dépliant de la DGI donnent le 25 juillet (reporté au 27 juillet en 2026), le 25 septembre et le 25 novembre. L’application applique la date légale et affiche les deux.
+2. **Majoration de recouvrement.** L’art. 91 de la Loi 004/2003 fixe **2 %** par mois, alors que les modèles d’avis fournis indiquent 4 %. L’application retient 2 %.
+3. **Cotisation ouvrière CNSS (QPO)** : 3,5 % ou 5 % selon les documents. Valeur par défaut : 3,5 %.
+4. **Seuil de la pression de 30 % sur l’IPR** : le cours imprime 6.945.000 FC, le calcul donne 6 494 400 FC. L’application utilise le calcul.
+5. **Loi de finances n° 25/060 et LFR n° 26/032 non lues.** Leurs dispositions, connues seulement par des sources secondaires (par exemple les nouveaux taux de TVA), **ne sont pas appliquées**.
+
+Résolus par le texte officiel : délai de réclamation (3 mois), délai de décision (3 mois), sursis (1/10), entrée en vigueur des Lois 23/052 et 23/053 (01/01/2026), intérêts des art. 89 et 91.
+
+## Développement
+
+```bash
+npm install
+npm run dev            # serveur local
+npm test               # 51 tests (cas chiffrés des documents)
+npm run build          # version web/PWA → dist/
+npm run build:artifact # variante pour l’aperçu claude.ai → dist-artifact/
+npm run build:native   # variante application Android/iOS → dist-native/ + synchronisation Capacitor
+```
+
+## Mise en ligne (web et PWA)
+
+Copier le contenu de `dist/` sur n’importe quel hébergement statique **en HTTPS** : serveur de l’administration, Netlify, GitHub Pages, etc. Le HTTPS est indispensable au chiffrement (WebCrypto) et au mode hors ligne.
+
+Pour installer la PWA sur un téléphone :
+- **Android (Chrome)** : menu ⋮, puis « Installer l’application ».
+- **iPhone (Safari)** : Partager, puis « Sur l’écran d’accueil ».
+
+**Publication automatique sur GitHub Pages.** Le workflow `.github/workflows/pages.yml` publie `dist/` à chaque envoi sur `main`. Il faut l'activer une fois dans Settings › Pages › Source : « GitHub Actions ».
+
+## Version ordinateur hors ligne (fichier unique)
+
+```bash
+npm run build:fichier   # produit VERIF-FISC-RDC.html (scripts et styles intégrés)
+```
+
+Ce fichier s'ouvre d'un double-clic dans Chrome ou Edge, sans serveur ni Internet. Sa politique de sécurité du contenu interdit toute connexion réseau. Les données sont chiffrées dans le stockage du navigateur, propre à l'emplacement du fichier. Voir `GUIDE-ESSAI.md` pour le scénario d'essai et la grille de retours.
+
+## Applications Android et iOS (Capacitor 9)
+
+Prérequis :
+- **Node.js 24 ou plus récent**, exigé par l’outil Capacitor 9 ;
+- pour Android : Android Studio (JDK 21) ;
+- pour iOS : un Mac avec Xcode.
+
+Remplacez d’abord l’identifiant provisoire `cd.veriffisc.app` dans `capacitor.config.json` par celui de votre organisation.
+
+```bash
+npm install
+npm run build:native   # compile la version « application » (dist-native/) et la copie dans android/ et ios/
+```
+
+La version « application » diffère de la version web sur trois points :
+- elle n’utilise pas de service worker (les fichiers sont déjà dans l’application) ;
+- le PDF et la sauvegarde passent par la **feuille de partage** du téléphone (« Enregistrer dans Fichiers », Drive, etc.) ;
+- la CSP autorise le script du pont Capacitor.
+
+### Tester sur Android
+
+1. Copier `VERIF-FISC-RDC-test.apk` sur le téléphone (câble, Drive, e-mail…).
+2. L’ouvrir. Android demande d’autoriser l’installation d’« applications inconnues » pour l’application qui ouvre le fichier.
+3. Android 8.0 ou plus récent est requis.
+
+Il s’agit d’un APK de **test** (signé avec une clé de débogage). Pour une diffusion, il faut un APK ou un AAB signé avec votre propre clé : dans Android Studio, *Build › Generate Signed Bundle / APK*. **Conservez cette clé** : elle est indispensable pour publier les mises à jour.
+
+Recompiler en ligne de commande : `cd android && ./gradlew assembleDebug`. Le fichier produit est `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Tester sur iPhone (iOS 16 ou plus récent)
+
+La compilation d’une application iOS exige macOS et Xcode. Trois possibilités :
+
+1. **Avec un Mac**
+   - Lancer `npm run build:native` puis `npx cap open ios`.
+   - Dans Xcode : *Signing & Capabilities* › choisir votre identifiant Apple (Team).
+   - Brancher l’iPhone, puis lancer ▶.
+   - Avec un identifiant Apple gratuit, l’application installée reste valable 7 jours. Avec un compte Apple Developer (payant), on peut la distribuer par TestFlight ou l’App Store.
+2. **Sans Mac, avec GitHub**
+   - Déposer ce projet dans un dépôt GitHub.
+   - Le fichier `.github/workflows/applications.yml` compile alors l’APK Android et une **IPA iOS non signée** sur les machines macOS de GitHub. Les fichiers sont à récupérer dans l’onglet *Actions*, section *Artifacts* du run.
+   - L’IPA doit ensuite être signée et installée avec un outil d’installation hors App Store, avec votre identifiant Apple.
+3. **Sans compilation : version web installée (PWA)**
+   - Héberger `dist/` en HTTPS (voir « Mise en ligne »).
+   - Ouvrir l’adresse dans **Safari**, puis choisir Partager › « Sur l’écran d’accueil ».
+   - L’application fonctionne ensuite hors ligne, avec les mêmes fonctions.
+
+## Données de test
+
+Les tests n’utilisent **que** les cas chiffrés des cours et des exercices corrigés. Aucune donnée réelle de contribuable figurant dans les déclarations fournies n’a été reprise : seuls la structure des formulaires et les taux imprimés l’ont été.

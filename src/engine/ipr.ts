@@ -1,0 +1,108 @@
+import { BAREME_ANNUEL, type Tranche } from '../knowledge/rates';
+import { r2 } from './num';
+
+/** Barème mensuel = barème annuel / 12 (onglet BAREME IPR, exercice série C). */
+export function baremeMensuel(annuel: Tranche[] = BAREME_ANNUEL): Tranche[] {
+  return annuel.map((t) => ({ de: t.de / 12, a: t.a === null ? null : t.a / 12, taux: t.taux }));
+}
+
+/** Impôt progressif brut (avant plafond) sur une base. */
+export function impotProgressif(base: number, bareme: Tranche[]): number {
+  let impot = 0;
+  for (const t of bareme) {
+    if (base <= t.de) break;
+    const haut = t.a === null ? base : Math.min(base, t.a);
+    impot += (haut - t.de) * t.taux;
+  }
+  return impot;
+}
+
+export interface ResultatIPR {
+  base: number;
+  impotBareme: number;
+  plafond: number;
+  impot: number;
+  plafonne: boolean;
+  tauxEffectif: number;
+}
+
+/** IPR (ou IRPP) au barème progressif, plafonné à 30 % de la base imposable. */
+export function calculIPR(base: number, periode: 'mensuel' | 'annuel' = 'mensuel', tauxPlafond = 0.3, annuel: Tranche[] = BAREME_ANNUEL): ResultatIPR {
+  const bareme = periode === 'mensuel' ? baremeMensuel(annuel) : annuel;
+  const impotBareme = impotProgressif(Math.max(0, base), bareme);
+  const plafond = Math.max(0, base) * tauxPlafond;
+  const plafonne = impotBareme > plafond;
+  const impot = plafonne ? plafond : impotBareme;
+  return { base, impotBareme: r2(impotBareme), plafond: r2(plafond), impot: r2(impot), plafonne, tauxEffectif: base > 0 ? impot / base : 0 };
+}
+
+/** Seuil mensuel à partir duquel le plafond de 30 % s'applique (calcul exact, voir écart signalé). */
+export function seuilPlafond(tauxPlafond = 0.3, annuel: Tranche[] = BAREME_ANNUEL): number {
+  // On cherche x tel que impotProgressif(x) = tauxPlafond * x, dans la dernière tranche.
+  const b = baremeMensuel(annuel);
+  const der = b[b.length - 1];
+  const cumul = impotProgressif(der.de, b);
+  // cumul + t*(x - de) = p*x  =>  x = (t*de - cumul) / (t - p)
+  return r2((der.taux * der.de - cumul) / (der.taux - tauxPlafond));
+}
+
+/** Avantage logement : la part excédant 30 % du traitement brut est imposable (annexe 1 : 35 000 − 80 000 × 30 % = 11 000). */
+export function logementExcedent(indemniteLogement: number, traitementBrut: number, taux = 0.3): number {
+  return r2(Math.max(0, indemniteLogement - traitementBrut * taux));
+}
+
+export interface LigneSalaire {
+  brutImposable: number; // salaires, primes, avantages imposables (hors exonérés)
+  logement?: number; // indemnité de logement versée
+  transportExcedent?: number; // part du transport au-delà de 6 courses
+  soinsExcedent?: number; // soins médicaux exagérés
+  expatrie?: boolean;
+  smigPaysOrigine?: number; // base minimale des expatriés
+}
+
+export interface ResultatSalaire {
+  brutRetenu: number;
+  logementImposable: number;
+  qpo: number;
+  baseIPR: number;
+  ipr: ResultatIPR;
+  iere: number;
+}
+
+/**
+ * Liquidation mensuelle d'un salarié :
+ * base IPR = brut imposable + excédent logement + excédents transport/soins − QPO CNSS.
+ * IERE = taux × brut (pour les expatriés), cours Contrôle sur place 1, chap. 3.
+ */
+export function liquiderSalaire(l: LigneSalaire, p: { qpo: number; plafond: number; iere: number }): ResultatSalaire {
+  const logementImposable = l.logement ? logementExcedent(l.logement, l.brutImposable) : 0;
+  let brut = l.brutImposable + logementImposable + (l.transportExcedent ?? 0) + (l.soinsExcedent ?? 0);
+  if (l.expatrie && l.smigPaysOrigine && brut < l.smigPaysOrigine) brut = l.smigPaysOrigine;
+  // QPO calculée sur la rémunération brute imposable retenue (corrigé série A : K = J × 3,5 %).
+  const qpo = r2(brut * p.qpo);
+  const baseIPR = r2(brut - qpo);
+  const ipr = calculIPR(baseIPR, 'mensuel', p.plafond);
+  const iere = l.expatrie ? r2(brut * p.iere) : 0;
+  return { brutRetenu: r2(brut), logementImposable, qpo, baseIPR, ipr, iere };
+}
+
+/** Transport exonéré : tarif d'une course × 26 jours × 6 courses (corrigé série A : 1 000 × 26 × 6 = 156 000). */
+export function transportLegal(tarifCourse: number, jours = 26, courses = 6): number {
+  return r2(tarifCourse * jours * courses);
+}
+
+/** Rémunération nette → brute (méthode de l'exercice série C : net / (1 − taux QPO)). */
+export function netVersBrut(net: number, tauxRetenue: number): number {
+  return r2(net / (1 - tauxRetenue));
+}
+
+/** Charges assises sur la masse salariale, aux taux imprimés sur la déclaration mensuelle unique. */
+export function chargesDMU(masse: number, t: { onem: number; inpp: number; cnssPension: number; cnssPF: number; cnssRP: number }) {
+  return {
+    onem: r2(masse * t.onem),
+    inpp: r2(masse * t.inpp),
+    cnssPension: r2(masse * t.cnssPension),
+    cnssPF: r2(masse * t.cnssPF),
+    cnssRP: r2(masse * t.cnssRP),
+  };
+}

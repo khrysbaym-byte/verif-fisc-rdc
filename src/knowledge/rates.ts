@@ -1,0 +1,202 @@
+import type { Source } from './sources';
+
+export type Statut = 'confirmé' | 'à confirmer' | 'écart signalé';
+
+export interface Taux {
+  id: string;
+  libelle: string;
+  valeur: number; // en fraction (0.3 = 30 %) sauf indication
+  unite?: '%' | 'mois' | 'jours' | 'FC' | 'USD' | 'ans' | 'coef' | 'exercices' | 'personnes';
+  impot: 'IBP' | 'IS' | 'IPR' | 'IRPP' | 'IERE' | 'IM' | 'IBPPE' | 'TVA' | 'PENALITES' | 'PROCEDURE' | 'SOCIAL' | 'AMORT' | 'MINIER' | 'PNR' | 'EXPAT';
+  /** Période de validité (AAAA-MM-JJ). Absent = sans limite connue. */
+  du?: string; au?: string;
+  statut: Statut;
+  sources: Source[];
+  note?: string;
+}
+
+// Toutes les valeurs ci-dessous proviennent exclusivement des documents fournis.
+// L'utilisateur peut les modifier dans Paramètres (la valeur d'origine reste affichée).
+export const TAUX: Taux[] = [
+  // ---- IBP (régime OL 69/009) ----
+  { id: 'ibp.taux', au: '2025-12-31', libelle: 'IBP – taux sur bénéfice imposable', valeur: 0.3, unite: '%', impot: 'IBP', statut: 'confirmé',
+    sources: [{ doc: 'FORM_IBP', loc: 'cadre calcul de l’impôt (droit commun et régime minier)' }] },
+  { id: 'ibp.minimum', au: '2025-12-31', libelle: 'IBP – impôt minimum (1/100 du chiffre d’affaires, compte 70)', valeur: 0.01, unite: '%', impot: 'IBP', statut: 'confirmé',
+    sources: [{ doc: 'FORM_IBP', loc: 'cadre impôt minimum' }] },
+  // ---- IS (Loi 23/053) ----
+  { id: 'is.taux', libelle: 'IS – taux sur bénéfice net imposable', valeur: 0.3, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 26', art: 'art. 56' }, { doc: 'ISIRPP' }] },
+  { id: 'is.minimum', libelle: 'IS – minimum (1 % du CA déclaré)', valeur: 0.01, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 26', art: 'art. 57' }, { doc: 'ISIRPP' }] },
+  { id: 'is.acompte1', libelle: 'IS/IRPP réel – 1er acompte provisionnel (% de l’impôt de l’exercice précédent)', valeur: 0.3, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23052', loc: 'p. 7', art: 'art. 57 bis Loi 004/2003' }, { doc: 'DEPLIANT_IS' }], note: 'Loi : avant le 1er août. Dépliant et communiqué DGI : 25 juillet (voir écarts).' },
+  { id: 'is.acompte2', libelle: 'IS/IRPP réel – 2e acompte provisionnel', valeur: 0.3, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23052', loc: 'p. 7', art: 'art. 57 bis Loi 004/2003' }, { doc: 'DEPLIANT_IS' }], note: 'Loi : avant le 1er octobre. Dépliant et communiqué DGI : 25 septembre.' },
+  { id: 'is.acompte3', libelle: 'IS/IRPP réel – 3e acompte provisionnel', valeur: 0.2, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23052', loc: 'p. 7', art: 'art. 57 bis Loi 004/2003' }, { doc: 'DEPLIANT_IS' }], note: 'Loi : avant le 1er décembre. Dépliant DGI : 25 novembre.' },
+  { id: 'irpp.rcm', libelle: 'IRPP – retenue à la source sur revenus de capitaux mobiliers', valeur: 0.2, unite: '%', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 40', art: 'art. 120' }, { doc: 'ISIRPP' }], note: 'La LFR n° 26/032 (non lue) viserait les RCM versés aux non-résidents : à confirmer.' },
+  { id: 'irpp.pv', libelle: 'IRPP – retenue à la source sur plus-values', valeur: 0.2, unite: '%', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 40', art: 'art. 120' }, { doc: 'ISIRPP' }] },
+  { id: 'irpp.pe.vente', libelle: 'IRPP – PE régime forfaitaire, activités de vente (% CA)', valeur: 0.01, unite: '%', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 41', art: 'art. 127' }, { doc: 'ISIRPP' }], note: '2 quotités : 60 % au 31 janvier, 40 % au 30 avril (art. 57 quater Loi 004/2003).' },
+  { id: 'irpp.pe.service', libelle: 'IRPP – PE régime forfaitaire, prestations de services (% CA)', valeur: 0.02, unite: '%', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 41', art: 'art. 127' }, { doc: 'ISIRPP' }], note: '2 quotités : 60 % au 31 janvier, 40 % au 30 avril (art. 57 quater Loi 004/2003).' },
+  { id: 'irpp.micro', libelle: 'IRPP – micro-entreprise : forfait (équivalent en FC)', valeur: 30, unite: 'USD', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'ISIRPP' }, { doc: 'LOI23053', loc: 'p. 41', art: 'art. 128 (montant fixé par arrêté)' }], note: 'Payable au 30 avril. L’arrêté qui fixe le montant n’a pas été lu ; le chiffre vient du document DGI.' },
+  // ---- IPR / IRPP barème ----
+  { id: 'ipr.plafond', libelle: 'IPR/IRPP – plafond de l’impôt (% de la base imposable)', valeur: 0.3, unite: '%', impot: 'IPR', statut: 'confirmé',
+    sources: [{ doc: 'SERIE_C', loc: 'onglet BAREME IPR' }, { doc: 'LOI23053', loc: 'p. 39', art: 'art. 118' }] },
+  { id: 'ipr.occasionnel', libelle: 'IPR – personnel occasionnel (taux proportionnel)', valeur: 0.15, unite: '%', impot: 'IPR', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }, { doc: 'SP1' }] },
+  { id: 'ipr.fincontrat', libelle: 'IPR – indemnités de fin de contrat / de carrière', valeur: 0.1, unite: '%', impot: 'IPR', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }, { doc: 'SP1' }] },
+  { id: 'ipr.qpo', libelle: 'Cotisation ouvrière CNSS (quote-part ouvrière) déductible de la base IPR', valeur: 0.035, unite: '%', impot: 'IPR', statut: 'écart signalé', sources: [{ doc: 'SP1', loc: 'chap. 3 – charges de personnel' }, { doc: 'SERIE_A' }], note: 'La résolution série C (ENF 2023) utilise 5 %. Voir écarts.' },
+  { id: 'ipr.jours.transport', libelle: 'Transport exonéré – nombre de jours retenus par mois', valeur: 26, impot: 'IPR', statut: 'confirmé', sources: [{ doc: 'SERIE_A', loc: 'cas expatrié : 1 000 × 26 × 6' }] },
+  { id: 'ipr.logement', libelle: 'Avantage logement exonéré – plafond (% du brut)', valeur: 0.3, unite: '%', impot: 'IPR', statut: 'confirmé', sources: [{ doc: 'SP1', loc: 'chap. 3 (exemple 35 000 − 80 000 × 30 % = 11 000)' }] },
+  { id: 'ipr.transport.courses', libelle: 'Frais de transport exonérés – nombre de courses/jour (taxi cadres, bus autres)', valeur: 6, impot: 'IPR', statut: 'confirmé', sources: [{ doc: 'SP1', loc: 'chap. 3' }] },
+  // ---- IERE ----
+  { id: 'iere.taux', au: '2025-12-31', libelle: 'IERE – impôt exceptionnel sur rémunérations des expatriés (sur le brut)', valeur: 0.25, unite: '%', impot: 'IERE', statut: 'confirmé', sources: [{ doc: 'SP1', loc: 'chap. 3' }] },
+  { id: 'iere.minier', libelle: 'IERE – régime du code minier', valeur: 0.1, unite: '%', impot: 'IERE', statut: 'confirmé', sources: [{ doc: 'SP1', loc: 'chap. 3' }] },
+  // ---- Charges sociales imprimées sur la DMU ----
+  { id: 'onem', libelle: 'ONEM', valeur: 0.002, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }] },
+  { id: 'inpp.1', libelle: 'INPP – tranche 1 (selon effectif, imprimé sur la DMU)', valeur: 0.03, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }], note: 'Le formulaire imprime 3 % / 3 % / 2 % / 1 % ; la correspondance exacte avec les effectifs doit être lue sur le formulaire.' },
+  { id: 'inpp.2', libelle: 'INPP – tranche 2', valeur: 0.03, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }] },
+  { id: 'inpp.3', libelle: 'INPP – tranche 3', valeur: 0.02, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }] },
+  { id: 'inpp.4', libelle: 'INPP – tranche 4', valeur: 0.01, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }] },
+  { id: 'cnss.pension', libelle: 'CNSS – branche pensions', valeur: 0.1, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }] },
+  { id: 'cnss.pf', libelle: 'CNSS – prestations familiales', valeur: 0.065, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }] },
+  { id: 'cnss.rp', libelle: 'CNSS – risques professionnels', valeur: 0.015, unite: '%', impot: 'SOCIAL', statut: 'confirmé', sources: [{ doc: 'FORM_DMU' }] },
+  // ---- IM ----
+  { id: 'im.taux', au: '2025-12-31', libelle: 'Impôt mobilier', valeur: 0.2, unite: '%', impot: 'IM', statut: 'confirmé', sources: [{ doc: 'SERIE_D', art: 'art. 26 OL 69/009' }] },
+  { id: 'im.base.ca', libelle: 'IM – base sur CA éludé (CA éludé net d’IBP)', valeur: 0.7, unite: '%', impot: 'IM', statut: 'confirmé', sources: [{ doc: 'SERIE_D', art: 'art. 15 bis' }] },
+  { id: 'im.redevance.charges', libelle: 'IM – redevances : charges forfaitaires déduites', valeur: 0.3, unite: '%', impot: 'IM', statut: 'confirmé', sources: [{ doc: 'SP2' }] },
+  // ---- IBPPE ----
+  { id: 'ibppe.taux', au: '2025-12-31', libelle: 'IBPPE – impôt sur les rémunérations des prestataires non-résidents', valeur: 0.14, unite: '%', impot: 'IBPPE', statut: 'confirmé',
+    sources: [{ doc: 'DG', loc: 'lettre n° 0023/2022' }, { doc: 'ANX1', loc: 'base brute = net / 86 × 100' }] },
+  // ---- TVA ----
+  { id: 'tva.taux', libelle: 'TVA – taux général', valeur: 0.16, unite: '%', impot: 'TVA', statut: 'confirmé', sources: [{ doc: 'FORM_TVA' }, { doc: 'CSP', loc: 'dette TVA = solde/116×16' }] },
+  { id: 'tva.reg.meuble', libelle: 'Régularisation TVA immobilisations – biens meubles (dénominateur, années)', valeur: 5, unite: 'ans', impot: 'TVA', statut: 'confirmé', sources: [{ doc: 'SP2', art: 'art. 50 loi TVA' }] },
+  { id: 'tva.reg.immeuble', libelle: 'Régularisation TVA immobilisations – immeubles (dénominateur, années)', valeur: 20, unite: 'ans', impot: 'TVA', statut: 'confirmé', sources: [{ doc: 'SP2', art: 'art. 50 loi TVA' }] },
+  // ---- Pénalités / intérêts ----
+  { id: 'pen.contradictoire', libelle: 'Pénalité d’assiette – procédure contradictoire (1re infraction)', valeur: 0.2, unite: '%', impot: 'PENALITES', statut: 'confirmé', sources: [{ doc: 'AVIS', loc: 'chap. 12', art: 'art. 89 Loi 004/2003' }, { doc: 'CI2023', loc: 'p. 466', art: 'art. 89' }] },
+  { id: 'pen.contradictoire.recidive', libelle: 'Pénalité – procédure contradictoire (récidive)', valeur: 0.4, unite: '%', impot: 'PENALITES', statut: 'confirmé', sources: [{ doc: 'AVIS', art: 'art. 89' }] },
+  { id: 'pen.office', libelle: 'Pénalité – taxation d’office (1re infraction)', valeur: 0.5, unite: '%', impot: 'PENALITES', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 466', art: 'art. 89' }, { doc: 'AVIS', art: 'art. 89' }, { doc: 'SERIE_D', loc: 'majoration 50 %' }] },
+  { id: 'pen.office.recidive', libelle: 'Pénalité – taxation d’office (récidive)', valeur: 1, unite: '%', impot: 'PENALITES', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 466', art: 'art. 89' }, { doc: 'AVIS', art: 'art. 89' }] },
+  { id: 'int.retard', libelle: 'Intérêt de retard d’assiette (par mois)', valeur: 0.02, unite: '%', impot: 'PENALITES', statut: 'confirmé',
+    sources: [{ doc: 'AVIS', loc: 'diapo 21', art: 'art. 89' }, { doc: 'SERIE_D', loc: '19 mois × 2 % = 38 %' }],
+    note: 'La diapo 21 du cours mentionne aussi « 4 % » : ce taux correspond à l’intérêt moratoire de recouvrement (art. 91), voir int.moratoire.' },
+  { id: 'int.retard.plafond', libelle: 'Intérêt de retard d’assiette – plafond', valeur: 0.5, unite: '%', impot: 'PENALITES', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 466', art: 'art. 89' }, { doc: 'AVIS', art: 'art. 89' }] },
+  { id: 'int.moratoire', libelle: 'Majoration de recouvrement pour retard de paiement (par mois)', valeur: 0.02, unite: '%', impot: 'PENALITES', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 467', art: 'art. 91 Loi 004/2003 (mod. LF n° 20/020)' }], note: 'Les modèles d’avis (annexes 1 et 2) impriment 4 % : texte antérieur à la LF n° 20/020. Tout mois commencé compte en entier.' },
+  { id: 'pen.part.tresor', libelle: 'Répartition des pénalités – part Trésor', valeur: 0.5, unite: '%', impot: 'PENALITES', statut: 'confirmé', sources: [{ doc: 'AVIS', loc: 'tableau récapitulatif' }, { doc: 'ANX1' }] },
+  // ---- Amortissements / réévaluation ----
+  { id: 'amort.exc.taux', libelle: 'Amortissement exceptionnel – 1re année', valeur: 0.6, unite: '%', impot: 'AMORT', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'chap. 6' }, { doc: 'LOI23053', loc: 'p. 21', art: 'art. 36 à 38' }], note: 'Condition : CA à l’exportation ≥ 20 % du CA HT.' },
+  { id: 'amort.exc.export', libelle: 'Amortissement exceptionnel – part minimale du CA à l’export', valeur: 0.2, unite: '%', impot: 'AMORT', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'chap. 6' }] },
+  { id: 'reeval.amende', libelle: 'Amende pour défaut de réévaluation', valeur: 0.02, unite: '%', impot: 'AMORT', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'chap. 6', art: 'art. 20 O.-L. 89-017' }], note: '% de la valeur des immobilisations non réévaluées.' },
+  { id: 'reeval.amende.recidive', libelle: 'Amende pour défaut de réévaluation – récidive', valeur: 0.04, unite: '%', impot: 'AMORT', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'chap. 6' }] },
+  { id: 'incorporation', libelle: 'Taxe spéciale d’incorporation de la plus-value de réévaluation au capital', valeur: 0.01, unite: '%', impot: 'AMORT', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'chap. 6 réévaluation', art: 'art. 9 bis O.-L. 89-017 (AM n° 017/CAB/MIN/FIN/98)' }], note: 'Due sur la plus-value constatée avant le 1er janvier 1998 ; charge déductible ; entreprises publiques et exonérées exemptées.' },
+  { id: 'ibp.pertes', au: '2025-12-31', libelle: 'Imputation des pertes reportées – plafond (% du bénéfice fiscal avant imputation)', valeur: 0.6, unite: '%', impot: 'IBP', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'chap. 11', art: 'art. 42, 1° ICR modifié par la Loi de finances n° 15/021' }], note: 'Plus de limite dans le temps (ancien régime : 5 exercices).' },
+  // ---- Loi 23/053 (en vigueur au 01/01/2026) : règles complémentaires lues dans le Journal officiel ----
+  { id: 'is.pertes.duree', libelle: 'IS – report déficitaire : jusqu’au 3e exercice suivant l’exercice déficitaire (sans plafond en %)', valeur: 3, unite: 'exercices', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 24', art: 'art. 51' }] },
+  { id: 'is.int.liees', libelle: 'IS – intérêts versés aux entreprises liées : plafond (% du résultat retraité)', valeur: 0.15, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 22', art: 'art. 42' }], note: 'Remboursement du principal dans les 5 ans ; taux ≤ taux moyen du pays du prêteur.' },
+  { id: 'is.int.associes', libelle: 'IS – intérêts des comptes d’associés : majoration du taux BCC (points)', valeur: 0.02, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 21', art: 'art. 40' }], note: 'Convention écrite enregistrée ; capital entièrement libéré.' },
+  { id: 'is.redevances', libelle: 'IS – redevances aux entreprises liées : plafond (% du CA HT)', valeur: 0.035, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 22', art: 'art. 43' }] },
+  { id: 'is.dons', libelle: 'IS – libéralités et dons : plafond (% du CA)', valeur: 0.005, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 22', art: 'art. 44' }], note: 'Relevé joint à la déclaration ; résultat bénéficiaire.' },
+  { id: 'is.cadeaux', libelle: 'IS – cadeaux et objets publicitaires : plafond (% du CA HT)', valeur: 0.002, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 23', art: 'art. 49, 1°' }] },
+  { id: 'is.representation', libelle: 'IS – frais de représentation : part déductible', valeur: 0.6, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 23', art: 'art. 49, 2°' }] },
+  { id: 'is.communication', libelle: 'IS – frais de communication : part déductible (internet professionnel : 100 %)', valeur: 0.5, unite: '%', impot: 'IS', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 24', art: 'art. 49, 7°' }] },
+  { id: 'amort.degr.c1', libelle: 'Amortissement dégressif – coefficient (durée 3 à 4 ans)', valeur: 1.5, unite: 'coef', impot: 'AMORT', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 20', art: 'art. 31 à 35' }], note: 'Exclus : durée < 4 ans ou > 20 ans, incorporels.' },
+  { id: 'amort.degr.c2', libelle: 'Amortissement dégressif – coefficient (durée 5 à 6 ans)', valeur: 2, unite: 'coef', impot: 'AMORT', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 20', art: 'art. 31 à 35' }] },
+  { id: 'amort.degr.c3', libelle: 'Amortissement dégressif – coefficient (durée > 6 ans)', valeur: 2.5, unite: 'coef', impot: 'AMORT', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 20', art: 'art. 31 à 35' }] },
+  { id: 'irpp.minimum', libelle: 'IRPP – minimum (1 % du CA ; BIC, BNC, agricole ; hors micro-entreprises)', valeur: 0.01, unite: '%', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 40', art: 'art. 122' }] },
+  { id: 'irpp.famille', libelle: 'IRPP – réduction par personne à charge', valeur: 0.02, unite: '%', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 40', art: 'art. 123' }], note: 'Pas de réduction sur l’impôt de la partie du revenu au-delà de la 3e tranche.' },
+  { id: 'irpp.famille.max', libelle: 'IRPP – nombre maximal de personnes à charge', valeur: 9, unite: 'personnes', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 40', art: 'art. 123' }] },
+  { id: 'irpp.pe.quotite1', libelle: 'IRPP petites entreprises – 1re quotité (au 31 janvier)', valeur: 0.6, unite: '%', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23052', loc: 'p. 7', art: 'art. 57 quater Loi 004/2003' }] },
+  { id: 'seuil.micro', libelle: 'Micro-entreprise : CA annuel HT maximal', valeur: 25_000_000, unite: 'FC', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 38', art: 'art. 107' }] },
+  { id: 'seuil.pe', libelle: 'Petite entreprise : CA annuel HT maximal (au-delà : régime réel)', valeur: 300_000_000, unite: 'FC', impot: 'IRPP', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 38', art: 'art. 109 et 112 (vérifié sur l’image)' }] },
+  { id: 'pnr.taux', libelle: 'Prélèvement sur les sommes payées aux prestataires de services non-résidents (brut des factures)', valeur: 0.14, unite: '%', impot: 'PNR', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 43', art: 'art. 144' }], note: 'Remplace l’IBPPE à partir de 2026. Déclaration et paiement au 15 du mois suivant le paiement (art. 22 bis Loi 004/2003).' },
+  { id: 'expat.taux', libelle: 'Prélèvement exceptionnel sur rémunérations du personnel expatrié (brut)', valeur: 0.25, unite: '%', impot: 'EXPAT', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 43', art: 'art. 148' }], note: 'Remplace l’IERE à partir de 2026. Versement dans les 15 jours du mois suivant (art. 19 Loi 004/2003).' },
+  { id: 'reeval.libre', libelle: 'Réévaluation libre – prélèvement libératoire sur l’écart', valeur: 0.2, unite: '%', impot: 'AMORT', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 41-42', art: 'art. 129 à 138' }] },
+  { id: 'reeval.legale', libelle: 'Réévaluation légale – prélèvement libératoire sur l’écart', valeur: 0.05, unite: '%', impot: 'AMORT', statut: 'confirmé', du: '2026-01-01', sources: [{ doc: 'LOI23053', loc: 'p. 41-42', art: 'art. 129 à 138' }] },
+  // ---- Minier ----
+  { id: 'min.prov.benef', libelle: 'Provision pour reconstitution des gisements – plafond (% du bénéfice imposable), emploi sous 3 ans', valeur: 0.05, unite: '%', impot: 'MINIER', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'diapo 72', art: 'art. 257 Code minier (Loi 007/2002)' }], note: 'Non employée : réintégrée au 4e exercice suivant.' },
+  { id: 'min.prov.ca', libelle: 'Provision pour réhabilitation du site – plafond (% du CA), emploi sous 10 ans', valeur: 0.005, unite: '%', impot: 'MINIER', statut: 'confirmé', sources: [{ doc: 'SP2', loc: 'diapo 73', art: 'art. 258 Code minier (Loi 007/2002)' }], note: 'Solde non utilisé : réintégré au 11e exercice suivant.' },
+  // ---- Procédure ----
+  { id: 'proc.delai.avis', libelle: 'Délai minimal entre avis de vérification et début du contrôle', valeur: 8, unite: 'jours', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 437', art: 'art. 30 Loi 004/2003' }, { doc: 'NOTIONS' }, { doc: 'NS101' }] },
+  { id: 'proc.delai.observations', libelle: 'Délai de réponse du contribuable à l’avis de redressement', valeur: 20, unite: 'jours', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 440', art: 'art. 37 Loi 004/2003' }, { doc: 'AVIS' }, { doc: 'ANX1' }], note: 'Le défaut de réponse vaut acceptation (art. 37).' },
+  { id: 'proc.inopine.periode', libelle: 'Contrôle inopiné – période contrôlée maximale', valeur: 3, unite: 'mois', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'NS101' }] },
+  { id: 'proc.rappel', libelle: 'Droit de reprise (délai de rappel)', valeur: 5, unite: 'exercices', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 443', art: 'art. 43 Loi 004/2003' }, { doc: 'JJL' }], note: 'Exercice en cours et quatre années précédentes (art. 43) ; exceptions : crédit de TVA, régularisation de déficits.' },
+  { id: 'proc.prescription.recouv', libelle: 'Prescription de l’action en recouvrement', valeur: 15, unite: 'ans', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 459', art: 'art. 73 Loi 004/2003' }, { doc: 'JJL' }], note: 'À compter du dépôt de la déclaration ou de l’émission de l’AMR ; délai interruptible.' },
+  { id: 'proc.reclamation', libelle: 'Délai de réclamation (à compter de la déclaration ou de la réception de l’AMR), sous peine de déchéance', valeur: 3, unite: 'mois', impot: 'PROCEDURE', statut: 'confirmé',
+    sources: [{ doc: 'CI2023', loc: 'p. 473', art: 'art. 104 Loi 004/2003 (mod. LF n° 20/020)' }, { doc: 'CTX', art: 'art. 104, 110 bis' }],
+    note: 'Écart résolu par le texte officiel : le cours JJL (6 mois) reprend un texte antérieur.' },
+  { id: 'proc.decision', libelle: 'Délai de l’administration pour statuer sur la réclamation (silence = rejet)', valeur: 3, unite: 'mois', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 473', art: 'art. 105 Loi 004/2003' }, { doc: 'CTX', art: 'art. 105' }],
+    note: 'Écart résolu par le texte officiel (le cours JJL indiquait 6 mois).' },
+  { id: 'proc.amr.paiement', libelle: 'Paiement après réception de l’avis de mise en recouvrement (AMR)', valeur: 15, unite: 'jours', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'JJL', loc: 'procédures de recouvrement' }] },
+  { id: 'proc.miseendemeure', libelle: 'Mise en demeure (déclaration sans paiement) – délai de paiement', valeur: 8, unite: 'jours', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'JJL', art: 'art. 57 et s. Loi 004/2003' }] },
+  { id: 'proc.report.demande', libelle: 'Demande motivée de report de la 1re intervention (après réception de l’avis)', valeur: 2, unite: 'jours', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 437', art: 'art. 30' }, { doc: 'NS101', loc: '§ 1.2.1.3.1 (48 heures)' }] },
+  { id: 'proc.report.max', libelle: 'Report maximal de la 1re intervention', valeur: 15, unite: 'jours', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 437', art: 'art. 30' }, { doc: 'NS101' }, { doc: 'JJL' }] },
+  { id: 'proc.renseignements', libelle: 'Délai de réponse aux demandes de renseignements / justifications', valeur: 20, unite: 'jours', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 447', art: 'art. 52 Loi 004/2003' }, { doc: 'JJL' }] },
+  { id: 'proc.recours.juridictionnel', libelle: 'Recours juridictionnel (Cour d’appel / Tribunal administratif)', valeur: 6, unite: 'mois', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CTX', art: 'art. 108' }] },
+  { id: 'proc.sursis', libelle: 'Sursis de recouvrement : fraction du supplément contesté à verser', valeur: 0.1, unite: '%', impot: 'PROCEDURE', statut: 'confirmé', sources: [{ doc: 'CI2023', loc: 'p. 477', art: 'art. 110 Loi 004/2003 (mod. LF n° 20/020)' }, { doc: 'JJL' }],
+    note: 'Un dixième. Pas de sursis en cas de taxation d’office. Écart résolu (le cours Avis de redressement indiquait un cinquième).' },
+];
+
+// Barème progressif IPR (OL 69/009) = barème IRPP (Loi 23/053).
+export interface Tranche { de: number; a: number | null; taux: number }
+export const BAREME_ANNUEL: Tranche[] = [
+  { de: 0, a: 1_944_000, taux: 0.03 },
+  { de: 1_944_000, a: 21_600_000, taux: 0.15 },
+  { de: 21_600_000, a: 43_200_000, taux: 0.3 },
+  { de: 43_200_000, a: null, taux: 0.4 },
+];
+export const BAREME_SOURCES: Source[] = [
+  { doc: 'SERIE_C', loc: 'onglet BAREME IPR' },
+  { doc: 'LOI23053', loc: 'p. 39', art: 'art. 118 (montants vérifiés sur l’image)' },
+];
+
+export interface Ecart { id: string; titre: string; detail: string; sources: Source[] }
+export const ECARTS: Ecart[] = [
+  { id: 'ecart.pression30', titre: 'Seuil de pression fiscale de 30 % (IPR)',
+    detail: 'Le cours indique que le plafond de 30 % s’applique « à partir de 6.945.000 FC/mois ». Avec le barème (IPR cumulé de 790 560 FC à 3 600 000 FC, puis 40 %), le calcul exact donne 6 494 400 FC : 790 560 + 40 % × (x − 3 600 000) = 30 % × x. Il s’agit probablement d’une inversion de chiffres. L’application calcule le plafond, elle ne retient pas le seuil imprimé.',
+    sources: [{ doc: 'SERIE_C', loc: 'onglet BAREME IPR' }] },
+  { id: 'ecart.qpo', titre: 'Quote-part ouvrière CNSS : 3,5 % ou 5 %',
+    detail: 'Cours Contrôle sur place 1 (chap. 3) et corrigé série A : 3,5 % du traitement brut. Résolution série C (ENF 2023) : 5 % (après une majoration du net par 96,5 %). L’application utilise 3,5 % par défaut, modifiable dans Paramètres. Je ne peux pas confirmer le taux en vigueur : le texte CNSS n’a pas été fourni.',
+    sources: [{ doc: 'SP1' }, { doc: 'SERIE_A' }, { doc: 'SERIE_C' }] },
+  { id: 'ecart.acomptes', titre: 'Échéances des acomptes IS/IRPP : loi ou communiqués DGI',
+    detail: 'Art. 57 bis de la Loi 004/2003 (inséré par la Loi 23/052) : acomptes versés « avant le 1er août, avant le 1er octobre et avant le 1er décembre ». Dépliant IS et communiqués DGI de 2026 : 25 juillet (reporté au lundi 27 juillet 2026), 25 septembre, 25 novembre. Pour constater un retard, l’application retient la date légale (plus favorable au contribuable) et affiche aussi la date du communiqué.',
+    sources: [{ doc: 'LOI23052', loc: 'p. 7', art: 'art. 57 bis' }, { doc: 'DEPLIANT_IS' }, { doc: 'COM_ACPT1' }, { doc: 'COM_ACPT2' }] },
+  { id: 'ecart.moratoire', titre: 'Majoration de recouvrement : 2 % (loi) ou 4 % (modèles d’avis)',
+    detail: 'Les annexes 1 et 2 (modèles d’avis) impriment 4 % par mois (art. 91). Le texte coordonné officiel (Code des impôts DGI, à jour au 10/07/2023) donne 2 % par mois, depuis la LF n° 20/020 du 28/12/2020. L’application applique 2 %.',
+    sources: [{ doc: 'CI2023', loc: 'p. 467', art: 'art. 91' }, { doc: 'ANX1' }, { doc: 'ANX2' }] },
+  { id: 'ecart.textes2026', titre: 'Textes postérieurs non lus (LF n° 25/060, LFR n° 26/032)',
+    detail: 'Des sources secondaires signalent que la LF n° 25/060 du 29/12/2025 et la LFR n° 26/032 du 07/08/2026 modifient des taux (TVA réduite 8 %, ciment 5 %, base TVA incluant les accises, 20 % sur RCM versés aux non-résidents, pénalités). Ces textes n’ont pas été lus : je ne peux pas le confirmer. Ces valeurs ne sont pas appliquées ; un taux peut être ajusté dans Paramètres.',
+    sources: [] },
+];
+
+/** Écarts résolus par la lecture du texte officiel (conservés pour la traçabilité). */
+export const ECARTS_RESOLUS: Ecart[] = [
+  { id: 'ecart.reclamation', titre: 'Délai de réclamation : 3 mois',
+    detail: 'Art. 104 Loi 004/2003 (mod. LF n° 20/020) : trois mois à partir de la date de la déclaration ou de la réception de l’AMR, sous peine de déchéance. Le cours JJL (6 mois) reprend un texte antérieur.',
+    sources: [{ doc: 'CI2023', loc: 'p. 473', art: 'art. 104' }, { doc: 'CTX' }, { doc: 'JJL' }] },
+  { id: 'ecart.decision', titre: 'Délai de décision sur réclamation : 3 mois',
+    detail: 'Art. 105 : décision notifiée dans les trois mois de la réception de la réclamation ; le silence vaut rejet.',
+    sources: [{ doc: 'CI2023', loc: 'p. 473', art: 'art. 105' }] },
+  { id: 'ecart.sursis', titre: 'Sursis de recouvrement : un dixième',
+    detail: 'Art. 110 : versement d’un montant égal au dixième du supplément contesté ; pas de sursis en cas de taxation d’office.',
+    sources: [{ doc: 'CI2023', loc: 'p. 477', art: 'art. 110' }] },
+  { id: 'ecart.loi23053', titre: 'Entrée en vigueur des Lois 23/052 et 23/053 : 1er janvier 2026',
+    detail: 'Art. 6 (Loi 23/052) et art. 153 (Loi 23/053) : entrée en vigueur vingt-quatre mois après le 31 décembre de l’année de promulgation (30/11/2023), soit le 01/01/2026. Réglage par défaut dans Paramètres.',
+    sources: [{ doc: 'LOI23052', loc: 'p. 8', art: 'art. 6' }, { doc: 'LOI23053', loc: 'p. 44', art: 'art. 153' }] },
+  { id: 'ecart.interets', titre: 'Intérêts 2 % (assiette, art. 89) et 2 % (recouvrement, art. 91)',
+    detail: 'Art. 89 : intérêt de retard de 2 % par mois plafonné à 50 % (redressement, taxation d’office). Art. 91 : majoration de 2 % par mois pour retard de paiement. Le « 4 % » des cours renvoie à l’ancien art. 91.',
+    sources: [{ doc: 'CI2023', loc: 'p. 466-467', art: 'art. 89 et 91' }, { doc: 'AVIS', loc: 'diapo 21' }] },
+];
+
+export const DATE_LOI_23053 = '2026-01-01';
+
+/** Le taux est-il applicable à la date (AAAA-MM-JJ) ? */
+export function enVigueur(t: Taux, date: string): boolean {
+  if (!date) return true;
+  return (!t.du || date >= t.du) && (!t.au || date <= t.au);
+}
+
+/** Régime d'imposition des revenus applicable à un exercice (date de fin). */
+export function regimeDe(date: string, dateLoi = DATE_LOI_23053): 'OL69' | 'L23053' {
+  return date && date >= (dateLoi || DATE_LOI_23053) ? 'L23053' : 'OL69';
+}
+
+export function tauxParId(id: string, overrides?: Record<string, number>): number {
+  if (overrides && id in overrides) return overrides[id];
+  const t = TAUX.find((x) => x.id === id);
+  if (!t) throw new Error('Taux inconnu : ' + id);
+  return t.valeur;
+}

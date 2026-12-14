@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-artifact/
+android/app/build/
+android/.gradle/
+ios/App/build/
+dist-native/
+dist-fichier/
+VERIF-FISC-RDC.html
+verif-fisc-web.zip
+*.tsbuildinfo

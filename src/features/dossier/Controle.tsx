@@ -1,0 +1,230 @@
+import { useMemo, useState } from 'react';
+import type { Dossier, Parametres } from '../../state/store';
+import { taux } from '../../state/store';
+import { Alerte, Card, Field, Num, Sources, Txt } from '../../ui/kit';
+import { informer } from '../../ui/dialogue';
+import { fmt, parseNum } from '../../engine/num';
+import { modulesPour, moduleParId } from '../../engine/modules';
+import type { Champ, Ligne, Module, Resultat, Valeurs } from '../../engine/controle';
+import { texte } from '../../knowledge/textes';
+import { fmtSource } from '../../knowledge/sources';
+import type { Chef } from '../../engine/avis';
+
+type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean };
+
+/** Pastille d'article : affiche le texte officiel (extrait ou résumé) avec sa source. */
+export function Art({ id }: { id: string }) {
+  const t = texte(id);
+  if (!t) return <span className="src-tag">{id}</span>;
+  return (
+    <button type="button" className="src-tag art" title={t.theme} onClick={() => informer(
+      `Art. ${t.art} ${t.loi} — ${t.theme}\n\n${t.nature === 'extrait' ? '« ' + t.texte + ' »' : 'Résumé fidèle : ' + t.texte}\n\nSource : ${fmtSource({ doc: t.doc, loc: 'p. ' + t.page })}${t.modifie ? '\n(' + t.modifie + ')' : ''}`,
+    )}>§ art. {t.art} {t.loi.replace('Loi n° ', 'L. ')}</button>
+  );
+}
+export const Arts = ({ ids }: { ids?: string[] }) => (ids?.length ? <span className="arts">{ids.map((i) => <Art key={i} id={i} />)}</span> : null);
+
+export function piecesFournies(d: Dossier): Set<string> {
+  const s = new Set<string>(d.pieces.map((p) => p.exigence).filter(Boolean));
+  for (const [k, v] of Object.entries(d.piecesPresentees)) if (v) s.add(k);
+  return s;
+}
+
+export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, params: Parametres): Resultat {
+  return m.calculer(v, { periode, taux: (id) => taux(params, id), piecesFournies: piecesFournies(d) });
+}
+
+const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info' };
+
+export function OngletControle({ d, maj, params, horsDossier }: P) {
+  const annee = (d.periodeFin || d.periodeDebut || new Date().toISOString()).slice(0, 4);
+  const [periode, setPeriode] = useState(annee);
+  const [modId, setModId] = useState('');
+  const { regime, modules } = modulesPour(periode, params.dateLoi23053);
+  const mod = modules.find((x) => x.id === modId) ?? null;
+  const per = mod?.periodicite === 'mensuel' ? (periode.length === 7 ? periode : periode + '-01') : periode.slice(0, 4);
+  const cle = mod ? mod.id + '|' + per : '';
+  const valeurs: Valeurs = (cle && d.controles[cle]?.valeurs) || {};
+  const setV = (k: string, x: Valeurs[string] | ((cur: Valeurs[string]) => Valeurs[string])) => {
+    if (!mod) return;
+    const id = mod.id;
+    // mise à jour fonctionnelle : évite qu'une saisie validée au blur soit écrasée par la saisie suivante
+    maj((cur) => ({ controles: { ...cur.controles, [cle]: { module: id, periode: per, valeurs: { ...(cur.controles[cle]?.valeurs ?? {}), [k]: typeof x === 'function' ? x(cur.controles[cle]?.valeurs?.[k]) : x }, maj: new Date().toISOString() } } }));
+  };
+  const res = useMemo(() => (mod ? executer(mod, per, valeurs, d, params) : null), [mod, per, valeurs, d, params]);
+  const enregistres = Object.values(d.controles).sort((a, b) => (a.periode + a.module).localeCompare(b.periode + b.module));
+
+  function creerChefs() {
+    if (!res || !mod) return;
+    const deja = new Set(d.chefs.map((c) => c.libelle + '|' + c.exercice));
+    const nouveaux: Chef[] = res.chefs.filter((c) => !deja.has(c.libelle + '|' + c.exercice)).map((c) => ({
+      id: crypto.randomUUID(), impot: c.impot as Chef['impot'], exercice: c.exercice, libelle: c.libelle, faits: c.faits, droit: c.droit,
+      conclusion: c.conclusion, nature: 'impot', montant: c.montant, procedure: c.procedure, recidive: false,
+    }));
+    const pg = { ...d.paramsGroupes };
+    for (const c of res.chefs) if (c.echeance) pg[c.impot + '|' + c.exercice] = { ...(pg[c.impot + '|' + c.exercice] ?? {}), echeance: c.echeance };
+    maj({ chefs: [...d.chefs, ...nouveaux], paramsGroupes: pg });
+    informer(nouveaux.length ? `${nouveaux.length} chef(s) de redressement ajouté(s) à l’onglet Redressements (récidive à vérifier).` : 'Ces chefs figurent déjà dans le dossier.');
+  }
+
+  return (
+    <>
+      <Card title="1. Impôt et période">
+        <div className="grid">
+          <Txt label="Période (AAAA pour un impôt annuel, AAAA-MM pour un impôt mensuel)" value={periode} onChange={(x) => setPeriode(x.trim())} placeholder="2026 ou 2026-03" />
+          <Field label="Impôt à contrôler">
+            <select value={modId} onChange={(e) => setModId(e.target.value)} aria-label="Impôt à contrôler">
+              <option value="">— choisir —</option>
+              {modules.map((m) => <option key={m.id} value={m.id}>{m.libelle}</option>)}
+            </select>
+          </Field>
+        </div>
+        {/^\d{4}(-\d{2})?$/.test(periode) ? (
+          <Alerte niveau="info">
+            Régime appliqué automatiquement : <b>{regime === 'L23053' ? 'Loi n° 23/053 (IS / IRPP) et Loi n° 23/052' : 'O.-L. 69/009 (impôts cédulaires : IBP, IPR, IM, IBPPE)'}</b>, selon la date d’entrée en vigueur du {params.dateLoi23053.split('-').reverse().join('/')} (art. 153 Loi 23/053). <Arts ids={['L23053.153', 'L23052.6']} />
+          </Alerte>
+        ) : <Alerte niveau="erreur">Période invalide.</Alerte>}
+        {mod && (
+          <>
+            <p><b>{mod.libelle}</b> — {mod.resume}</p>
+            <Arts ids={mod.textes} />
+            {mod.periodicite === 'mensuel' && periode.length === 4 && <Alerte niveau="alerte">Impôt mensuel : précisez le mois (AAAA-MM). Mois retenu : {per}.</Alerte>}
+          </>
+        )}
+        {enregistres.length > 0 && (
+          <p className="tiny">Contrôles saisis : {enregistres.map((c) => (
+            <button key={c.module + c.periode} type="button" className="btn link small" onClick={() => { setPeriode(c.periode); setModId(c.module); }}>{moduleParId(c.module)?.impot ?? c.module} {c.periode}</button>
+          ))}</p>
+        )}
+      </Card>
+
+      {mod && res && (
+        <>
+          <Card title="2. Données requises (déclaration, comptabilité, contrôle)">
+            {res.manquantes.length > 0 && <Alerte niveau="alerte">À compléter : {res.manquantes.join(' ; ')}.</Alerte>}
+            {(['declaration', 'comptabilite', 'controle'] as const).map((g) => {
+              const cs = mod.champs.filter((c) => c.groupe === g);
+              if (!cs.length) return null;
+              return (
+                <div key={g}>
+                  <h4>{g === 'declaration' ? 'Selon la déclaration du contribuable' : g === 'comptabilite' ? 'Selon la comptabilité et les pièces' : 'Constatations du vérificateur'}</h4>
+                  <div className="grid">{cs.filter((c) => c.type !== 'table').map((c) => <ChampVue key={c.id} c={c} v={valeurs[c.id]} set={(x) => setV(c.id, x)} />)}</div>
+                  {cs.filter((c) => c.type === 'table').map((c) => <TableVue key={c.id} c={c} lignes={(valeurs[c.id] as Ligne[]) ?? []} set={(f) => setV(c.id, (cur) => f((cur as Ligne[] | undefined) ?? []))} />)}
+                </div>
+              );
+            })}
+            <h4>Pièces exigées</h4>
+            <ul className="pts">
+              {mod.pieces.filter((p) => !p.condition || p.condition(valeurs)).map((p) => {
+                const fournie = d.pieces.some((x) => x.exigence === p.id);
+                return (
+                  <li key={p.id}>
+                    <label className="row gap">
+                      <input type="checkbox" checked={fournie || !!d.piecesPresentees[p.id]} disabled={fournie} onChange={(e) => maj({ piecesPresentees: { ...d.piecesPresentees, [p.id]: e.target.checked } })} />
+                      <span>{p.libelle}{fournie ? ' — fichier chargé' : ''}{p.conditionLibelle ? ` (${p.conditionLibelle})` : ''}</span>
+                    </label>
+                    <Arts ids={p.textes} />{p.sources && <Sources sources={p.sources} />}
+                  </li>
+                );
+              })}
+              {!mod.pieces.length && <li className="muted">Aucune liste de pièces tirée d’un texte lu pour cette déclaration.</li>}
+            </ul>
+            {!horsDossier && <p className="tiny muted">Cochez une pièce présentée sur papier, ou chargez le fichier dans l’onglet « Pièces et données ».</p>}
+          </Card>
+
+          <Card title="3. Calcul étape par étape">
+            <div className="tbl-wrap">
+              <table className="tbl etapes">
+                <thead><tr><th>#</th><th>Étape</th><th>Formule et valeurs</th><th className="num">Résultat</th><th>Base légale</th></tr></thead>
+                <tbody>
+                  {res.etapes.map((e, i) => (
+                    <tr key={i} className={e.alerte ? 'hl' : ''}>
+                      <td>{i + 1}</td><td>{e.libelle}</td>
+                      <td className="tiny">{e.formule}{e.valeurs ? <><br /><span className="muted">{e.valeurs}</span></> : null}</td>
+                      <td className="num">{typeof e.resultat === 'number' ? fmt(e.resultat) : e.resultat}</td>
+                      <td><Arts ids={e.textes} />{e.sources && <Sources sources={e.sources} />}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <Card title={`4. Manquements constatés (${res.manquements.length})`}>
+            {!res.manquements.length && <Alerte niveau="ok">Aucun manquement relevé sur les données saisies.</Alerte>}
+            {res.manquements.map((m, i) => (
+              <div key={i} className={'manq ' + m.gravite}>
+                <b>{m.gravite === 'majeur' ? '⛔' : m.gravite === 'mineur' ? '⚠️' : 'ℹ️'} {m.libelle}</b>
+                <p><b>Faits.</b> {m.faits}</p>
+                <p><b>Droit.</b> {m.droit} <Arts ids={m.textes} /></p>
+                <p><b>Conséquence.</b> {m.consequence}</p>
+              </div>
+            ))}
+          </Card>
+
+          <Card title="5. Verdict motivé">
+            <Alerte niveau={VERDICT_CLASSE[res.verdict.code]}><b>{res.verdict.libelle}.</b> {res.verdict.motivation} <Arts ids={res.verdict.textes} /></Alerte>
+            <table className="tbl"><tbody>{res.synthese.map((x) => <tr key={x.libelle}><td>{x.libelle}</td><td className="num">{fmt(x.montant)}</td></tr>)}</tbody></table>
+            {res.chefs.length > 0 && !horsDossier && <button className="btn primary" onClick={creerChefs}>Créer {res.chefs.length} chef(s) de redressement → avis</button>}
+            <p className="tiny muted">Les pénalités et intérêts sont calculés dans l’onglet Avis à partir des chefs (art. 89). Le verdict reste une proposition : l’agent apprécie les faits et la procédure.</p>
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+function ChampVue({ c, v, set }: { c: Champ; v: Valeurs[string]; set: (x: Valeurs[string]) => void }) {
+  const lib = c.libelle + (c.requis ? ' *' : '');
+  if (c.type === 'bool') return (
+    <Field label={lib} hint={c.aide}>
+      <select value={v === true ? 'oui' : v === false ? 'non' : ''} onChange={(e) => set(e.target.value === '' ? undefined : e.target.value === 'oui')}>
+        <option value="">—</option><option value="oui">Oui</option><option value="non">Non</option>
+      </select>
+    </Field>
+  );
+  if (c.type === 'choix') return (
+    <Field label={lib} hint={c.aide}>
+      <select value={(v as string) ?? ''} onChange={(e) => set(e.target.value || undefined)}>
+        <option value="">—</option>{c.options?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+      </select>
+    </Field>
+  );
+  if (c.type === 'date' || c.type === 'texte') return <Txt label={lib} type={c.type === 'date' ? 'date' : 'text'} value={(v as string) ?? ''} onChange={(x) => set(x || undefined)} hint={c.aide} />;
+  return <Num label={lib} value={typeof v === 'number' ? v : undefined} onChange={(x) => set(x)} hint={c.aide} pct={c.type === 'taux'} />;
+}
+
+function TableVue({ c, lignes, set }: { c: Champ; lignes: Ligne[]; set: (f: (cur: Ligne[]) => Ligne[]) => void }) {
+  const cols = c.colonnes ?? [];
+  const majL = (i: number, k: string, x: Ligne[string] | undefined) => set((cur) => cur.map((l, j) => (j === i ? { ...l, [k]: x as Ligne[string] } : l)));
+  return (
+    <div className="tablesaisie">
+      <h5>{c.libelle}{c.requis ? ' *' : ''}</h5>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr>{cols.map((x) => <th key={x.id}>{x.libelle}</th>)}<th /></tr></thead>
+          <tbody>
+            {lignes.map((l, i) => (
+              <tr key={i}>
+                {cols.map((x) => (
+                  <td key={x.id}>
+                    {x.type === 'bool' ? <input type="checkbox" aria-label={x.libelle} checked={l[x.id] === true} onChange={(e) => majL(i, x.id, e.target.checked)} />
+                      : x.type === 'texte' ? <input aria-label={x.libelle} value={(l[x.id] as string) ?? ''} onChange={(e) => majL(i, x.id, e.target.value)} />
+                      : <NumCell v={l[x.id] as number | undefined} set={(n) => majL(i, x.id, n)} label={x.libelle} />}
+                  </td>
+                ))}
+                <td><button type="button" className="btn small danger" onClick={() => set((cur) => cur.filter((_, j) => j !== i))} aria-label="Supprimer la ligne">✕</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" className="btn small" onClick={() => set((cur) => [...cur, {}])}>+ Ajouter une ligne</button>
+    </div>
+  );
+}
+
+function NumCell({ v, set, label }: { v: number | undefined; set: (n: number) => void; label: string }) {
+  const [t, setT] = useState<string | null>(null);
+  return <input inputMode="decimal" aria-label={label} value={t ?? (v === undefined ? '' : String(v).replace('.', ','))} onChange={(e) => setT(e.target.value)} onBlur={() => { if (t !== null) { set(parseNum(t)); setT(null); } }} />;
+}

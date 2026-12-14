@@ -1,0 +1,149 @@
+// Import / export Excel de la fiche contribuable et des données de déclaration (traitement local, sans réseau).
+import type { Dossier, Contribuable } from './store';
+import { CONTRIBUABLE_VIDE } from './store';
+import type { Module, Valeurs, Ligne } from '../engine/controle';
+import { moduleParId, MODULES_CONTROLE } from '../engine/modules';
+import { parseNum } from '../engine/num';
+
+type Cell = string | number | boolean | Date | null;
+
+export const CHAMPS_CONTRIBUABLE: { id: string; libelle: string }[] = [
+  { id: 'nom', libelle: 'Dénomination / nom complet' }, { id: 'sigle', libelle: 'Sigle' }, { id: 'numeroImpot', libelle: 'NIF (numéro impôt)' },
+  { id: 'formeJuridique', libelle: 'Forme juridique' }, { id: 'adresse', libelle: 'Adresse du siège' }, { id: 'ville', libelle: 'Ville et province' },
+  { id: 'activite', libelle: 'Activité / secteur' },
+  { id: 'c.typePersonne', libelle: 'Personne morale ou physique (morale / physique)' }, { id: 'c.rccm', libelle: 'RCCM' }, { id: 'c.idNat', libelle: 'Identification nationale' },
+  { id: 'c.telephone', libelle: 'Téléphone' }, { id: 'c.email', libelle: 'E-mail' }, { id: 'c.centre', libelle: 'Service gestionnaire (DGE, DPI, CDI…)' },
+  { id: 'c.taille', libelle: 'Catégorie (GE / ME / PE / micro)' }, { id: 'c.dateDebutActivite', libelle: 'Début d’activité (AAAA-MM-JJ)' }, { id: 'c.representant', libelle: 'Représentant légal' },
+];
+
+const nomFeuille = (m: string, t: string) => ('T_' + m + '_' + t).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 31);
+
+function valeurCellule(type: string, v: unknown): Cell {
+  if (v === undefined || v === '') return null;
+  if (type === 'bool') return v === true ? 'oui' : 'non';
+  return v as Cell;
+}
+
+/** Construit les feuilles : Contribuable, Declarations (une ligne par champ) et une feuille par tableau. */
+export function feuilles(d: Dossier, modules: { module: Module; periode: string; valeurs: Valeurs }[]) {
+  const contrib: Cell[][] = [['Champ', 'Libellé', 'Valeur']];
+  for (const c of CHAMPS_CONTRIBUABLE) {
+    const v = c.id.startsWith('c.') ? (d.contribuable as unknown as Record<string, string>)[c.id.slice(2)] : (d as unknown as Record<string, string>)[c.id];
+    contrib.push([c.id, c.libelle, v ?? '']);
+  }
+  const decl: Cell[][] = [['Module', 'Période', 'Champ', 'Libellé', 'Type', 'Valeur']];
+  const tables: { sheet: string; data: Cell[][] }[] = [];
+  for (const { module: m, periode, valeurs } of modules) {
+    for (const c of m.champs) {
+      if (c.type === 'table') {
+        const cols = c.colonnes ?? [];
+        const sheet = nomFeuille(m.id, c.id);
+        let t = tables.find((x) => x.sheet === sheet);
+        if (!t) {
+          t = { sheet, data: [['Période', ...cols.map((x) => x.id)], ['# ' + m.libelle + ' — ' + c.libelle, ...cols.map((x) => x.libelle + (x.type === 'bool' ? ' (oui/non)' : ''))]] };
+          tables.push(t);
+        }
+        for (const l of (valeurs[c.id] as Ligne[] | undefined) ?? []) t.data.push([periode, ...cols.map((x) => valeurCellule(x.type, l[x.id]))]);
+        continue;
+      }
+      decl.push([m.id, periode, c.id, c.libelle + (c.requis ? ' *' : ''), c.type === 'bool' ? 'oui/non' : c.type === 'choix' ? (c.options ?? []).map((o) => o.v).join(' / ') : c.type, valeurCellule(c.type, valeurs[c.id])]);
+    }
+  }
+  return [{ sheet: 'Contribuable', data: contrib }, { sheet: 'Declarations', data: decl }, ...tables];
+}
+
+export async function exporterExcel(d: Dossier, modules: { module: Module; periode: string; valeurs: Valeurs }[]): Promise<Blob> {
+  const { default: write } = await import('write-excel-file/browser');
+  const sheets = feuilles(d, modules).map((f) => ({ sheet: f.sheet, data: f.data.map((r) => r.map((value) => (value === null ? null : { value }))) }));
+  return write(sheets as never).toBlob();
+}
+
+function versValeur(type: string, x: unknown): number | string | boolean | undefined {
+  if (x === null || x === undefined || x === '') return undefined;
+  if (type === 'montant' || type === 'nombre' || type === 'taux') return parseNum(x as string | number);
+  if (type === 'bool') return /^(oui|o|vrai|true|1|x)$/i.test(String(x).trim());
+  if (type === 'date') {
+    if (x instanceof Date) return x.toISOString().slice(0, 10);
+    const t = String(x).trim();
+    const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : t;
+  }
+  return String(x);
+}
+
+export interface ResultatImport {
+  contribuable: Partial<Dossier>; controles: Record<string, { module: string; periode: string; valeurs: Valeurs }>; erreurs: string[]; lus: number;
+}
+
+/** Lit des feuilles (format produit par exporterExcel) ; les lignes commençant par « # » sont ignorées. */
+export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], existants: Dossier['controles']): ResultatImport {
+  const res: ResultatImport = { contribuable: {}, controles: {}, erreurs: [], lus: 0 };
+  const ctl = (mod: string, per: string) => {
+    const k = mod + '|' + per;
+    res.controles[k] ??= { module: mod, periode: per, valeurs: { ...(existants[k]?.valeurs ?? {}) } };
+    return res.controles[k];
+  };
+  const c = sheets.find((s) => s.sheet === 'Contribuable');
+  if (c) {
+    const contrib: Partial<Contribuable> = {};
+    for (const r of c.data.slice(1)) {
+      const id = String(r[0] ?? ''), v = r[2];
+      if (!CHAMPS_CONTRIBUABLE.some((x) => x.id === id) || v === null || v === undefined || v === '') continue;
+      if (id.startsWith('c.')) (contrib as Record<string, string>)[id.slice(2)] = String(v);
+      else (res.contribuable as Record<string, string>)[id] = String(v);
+      res.lus++;
+    }
+    if (Object.keys(contrib).length) res.contribuable.contribuable = { ...CONTRIBUABLE_VIDE, ...contrib } as Contribuable;
+  }
+  const dsh = sheets.find((s) => s.sheet === 'Declarations');
+  for (const r of dsh?.data.slice(1) ?? []) {
+    const [mod, per, champ, , , val] = r as unknown[];
+    if (String(mod ?? '').startsWith('#')) continue;
+    const m = moduleParId(String(mod ?? ''));
+    if (!m) { if (mod) res.erreurs.push(`Module inconnu : ${String(mod)}`); continue; }
+    const ch = m.champs.find((x) => x.id === champ);
+    if (!ch) { res.erreurs.push(`${m.id} : champ inconnu ${String(champ)}`); continue; }
+    const p = String(per ?? '').trim();
+    if (!/^\d{4}(-\d{2})?$/.test(p)) { res.erreurs.push(`${m.id}.${ch.id} : période invalide « ${p} » (AAAA ou AAAA-MM)`); continue; }
+    const v = versValeur(ch.type, val);
+    if (v === undefined) continue;
+    ctl(m.id, p).valeurs[ch.id] = v;
+    res.lus++;
+  }
+  for (const s of sheets.filter((x) => x.sheet.startsWith('T_'))) {
+    const entete = (s.data[0] ?? []).map((x) => String(x ?? ''));
+    const m = MODULES_PAR_FEUILLE(s.sheet);
+    if (!m) { res.erreurs.push(`Feuille non reconnue : ${s.sheet}`); continue; }
+    const ch = m.module.champs.find((x) => x.id === m.table)!;
+    const vus = new Set<string>();
+    for (const r of s.data.slice(1)) {
+      if (String(r[0] ?? '').startsWith('#') || r.every((x) => x === null || x === '')) continue;
+      const p = String(r[0] ?? '').trim();
+      if (!/^\d{4}(-\d{2})?$/.test(p)) { res.erreurs.push(`${s.sheet} : période invalide « ${p} »`); continue; }
+      const l: Ligne = {};
+      entete.slice(1).forEach((id, i) => {
+        const col = ch.colonnes?.find((x) => x.id === id);
+        if (!col) return;
+        const v = versValeur(col.type, r[i + 1]);
+        if (v !== undefined) l[id] = v;
+      });
+      const t = ctl(m.module.id, p);
+      const k = m.module.id + '|' + p;
+      if (!vus.has(k)) { t.valeurs[ch.id] = []; vus.add(k); } // les lignes importées remplacent le tableau
+      (t.valeurs[ch.id] as Ligne[]).push(l);
+      res.lus++;
+    }
+  }
+  return res;
+}
+
+function MODULES_PAR_FEUILLE(nom: string): { module: Module; table: string } | null {
+  for (const m of MODULES_CONTROLE) for (const c of m.champs) if (c.type === 'table' && nomFeuille(m.id, c.id) === nom) return { module: m, table: c.id };
+  return null;
+}
+
+export async function importerExcel(f: File, existants: Dossier['controles']): Promise<ResultatImport> {
+  const { default: lire } = await import('read-excel-file/browser');
+  const sheets = await lire(f);
+  return lireFeuilles(sheets.map((s) => ({ sheet: s.sheet, data: s.data as unknown[][] })), existants);
+}

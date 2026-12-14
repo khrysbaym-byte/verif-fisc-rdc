@@ -1,0 +1,28 @@
+import type { Impot } from '../engine/avis';
+
+// Fondements juridiques cités dans l'annexe 1 (avis de redressement type) et le corrigé série D,
+// proposés comme modèles de motivation (« le droit ») pour les chefs de redressement.
+export interface Motivation { id: string; impot: Impot; titre: string; droit: string; source: string }
+
+export const MOTIVATIONS: Motivation[] = [
+  { id: 'ibp.ca', impot: 'IBP', titre: 'Produit / chiffre d’affaires éludé (art. 30 OL 69/009)', source: 'Annexe 1 II ; corrigé série D',
+    droit: 'L’article 30 de l’OL 69/009 du 10 février 1969 relative aux impôts cédulaires sur les revenus telle que modifiée et complétée à ce jour dispose que « les bénéfices d’une entreprise industrielle, commerciale, artisanale, agricole ou immobilière sont ceux qui proviennent de toutes les opérations traitées par ses établissements en République Démocratique du Congo. »' },
+  { id: 'ibp.location', impot: 'IBP', titre: 'Charges des biens donnés en location (art. 46 § 5)', source: 'Annexe 1 II',
+    droit: 'L’article 46 de l’OL 69/009 du 10 février 1969 précise dans son paragraphe 5 : « Ne sont pas déductibles des revenus imposables : les dépenses relatives aux biens donnés en location, y compris les amortissements desdits biens, sauf lorsque ceux-ci sont donnés en location par une institution de crédit-bail dûment agréée par la Banque Centrale du Congo. »' },
+  { id: 'ibp.43bis', impot: 'IBP', titre: 'Services rendus par une entité étrangère liée (art. 43 bis)', source: 'Contrôle sur place 1, diapo 85',
+    droit: 'Au regard de l’article 43 bis ICR, les sommes versées par une entreprise de droit national à une personne de droit étranger avec laquelle elle est liée, en rémunération d’un service rendu, ne sont admises dans les charges qu’à la triple condition : 1°) que la réalité du service rendu soit clairement démontrée ; 2°) que le service en cause ne puisse être rendu en République Démocratique du Congo ; 3°) que le montant de la rémunération corresponde à la valeur réelle du service rendu.' },
+  { id: 'im.15bis', impot: 'IM', titre: 'Revenus réputés distribués (art. 15 bis)', source: 'Corrigé série D',
+    droit: 'L’article 15 bis de l’OL 69/009 précise que : « l’impôt mobilier s’applique aussi aux revenus réputés distribués et autres réintégrations se rapportant : à des omissions ou dissimulations de recettes ; et, de façon générale, à toutes les déductions de charges pouvant se traduire par un enrichissement des associés ou actionnaires. La base imposable à considérer, dans ce cas, est égale à la somme de ces réintégrations nettes de l’impôt sur les bénéfices et profits. »' },
+  { id: 'im.nonactifs', impot: 'IM', titre: 'Parts des associés non actifs (art. 13 § 2 et 15)', source: 'Annexe 1 III',
+    droit: 'Conformément à l’article 13 § 2, « l’impôt mobilier s’applique aux revenus des parts des associés non actifs dans les sociétés autres que par actions qui possèdent en République Démocratique du Congo leur siège social et leur principal établissement administratif ». L’article 15 précise que « les revenus des parts des associés non actifs dans les sociétés autres que par actions comprennent les intérêts et tous profits attribués à quelque titre et sous quelque forme que ce soit. »' },
+  { id: 'ibppe.27', impot: 'IBPPE', titre: 'Prestations de non-résidents non déclarées (art. 27)', source: 'Annexe 1 IV',
+    droit: 'L’article 27 de l’OL 69/009 du 10 février 1969 prévoit l’imposition à l’impôt professionnel des « sommes payées en rémunérations des prestations de services de toute nature fournies par des personnes physiques ou morales étrangères non établies en République Démocratique du Congo. »' },
+  { id: 'ipr.logement', impot: 'IPR', titre: 'Indemnité de logement extra-légale (art. 48)', source: 'Annexe 1 V ; SP1 chap. 3',
+    droit: 'L’article 48 de l’OL 69/009 prévoit une immunisation pour autant que l’indemnité de logement ne dépasse pas 30 % du traitement brut, le contenu du traitement brut étant spécifié par la circulaire départementale n° 4133 du 23 décembre 1988 portant interprétation de l’article 48-3°. La part excédentaire est un complément de salaire imposable.' },
+  { id: 'tva.collectee', impot: 'TVA', titre: 'TVA collectée sur livraisons éludées (art. 3 OL 10/001)', source: 'Annexe 1 X ; corrigé série D',
+    droit: 'L’article 3 de l’OL n° 10/001 du 20 août 2010 portant institution de la taxe sur la valeur ajoutée soumet à la TVA les livraisons des biens meubles corporels faites à des tiers effectuées à titre onéreux, par un assujetti agissant en tant que tel dans le cadre d’une activité économique.' },
+  { id: 'tva.deduction', impot: 'TVA', titre: 'TVA déduite avant exigibilité (art. 37 OL 10/001)', source: 'Annexe 1 X',
+    droit: 'L’article 37 de l’OL n° 10/001 du 20 août 2010 précise que « le droit à déduction prend naissance lorsque la taxe devient exigible chez l’assujetti. » S’agissant des prestations de services, la TVA est exigible au moment du paiement.' },
+  { id: 'tva.art50', impot: 'TVA', titre: 'Régularisation sur cession d’immobilisation (art. 50 OL 10/001)', source: 'Annexe 1 X',
+    droit: 'L’article 50 de l’OL n° 10/001 du 20 août 2010 stipule que « l’assujetti est redevable d’une fraction de la taxe antérieurement déduite, en cas de sortie des actifs de l’entreprise d’un bien ayant fait l’objet d’une déduction au titre d’immobilisation […] avant la fin de la quatrième année suivant celle de l’acquisition, pour les biens meubles, ou avant la fin de la dix-neuvième année […] pour les immeubles. La fraction […] est égale au montant de la déduction, diminué, selon le cas, d’un cinquième ou d’un vingtième par année ou fraction d’année depuis l’acquisition des biens. »' },
+];

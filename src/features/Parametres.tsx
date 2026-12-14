@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { confirmer, telecharger } from '../ui/dialogue';
+import { TAUX } from '../knowledge/rates';
+import { sauverParametres, type Parametres } from '../state/store';
+import { changerCode, exporterSauvegarde, importerSauvegarde, toutEffacer } from '../storage/db';
+import { evaluerCode } from '../storage/crypto';
+import { Alerte, Card, Num, Sources, Txt } from '../ui/kit';
+import { fmt } from '../engine/num';
+import { ProfilAgent } from './ProfilAgent';
+
+export function ParametresVue({ params, onChange, onDeconnexion }: { params: Parametres; onChange: (p: Parametres) => void; onDeconnexion: () => void }) {
+  const [msg, setMsg] = useState<{ n: 'ok' | 'erreur' | 'info'; t: string } | null>(null);
+  const [mdp, setMdp] = useState('');
+  const [anc, setAnc] = useState('');
+  const [nouv, setNouv] = useState('');
+  const [filtre, setFiltre] = useState('');
+
+  async function maj(p: Parametres) {
+    onChange(p);
+    await sauverParametres(p);
+  }
+  function setOverride(id: string, v: number | null) {
+    const o = { ...params.overrides };
+    if (v === null) delete o[id];
+    else o[id] = v;
+    maj({ ...params, overrides: o });
+  }
+
+  async function exporter() {
+    const m = evaluerCode(mdp);
+    if (m) return setMsg({ n: 'erreur', t: 'Mot de passe de sauvegarde : ' + m });
+    const blob = await exporterSauvegarde(mdp);
+    const j = new Date();
+    const ok = await telecharger(`verif-fisc-${j.getFullYear()}-${String(j.getMonth() + 1).padStart(2, '0')}-${String(j.getDate()).padStart(2, '0')}.vfisc`, blob);
+    if (!ok) return setMsg({ n: 'erreur', t: 'Téléchargement refusé ou indisponible dans cet affichage.' });
+    setMsg({ n: 'ok', t: 'Sauvegarde chiffrée téléchargée. Conservez le mot de passe séparément.' });
+  }
+  async function importer(f: File) {
+    try {
+      const n = await importerSauvegarde(await f.text(), mdp);
+      setMsg({ n: 'ok', t: `${n} élément(s) restauré(s). Rechargez l’onglet Dossiers.` });
+    } catch (e) {
+      setMsg({ n: 'erreur', t: (e as Error).message });
+    }
+  }
+
+  return (
+    <div>
+      {msg && <Alerte niveau={msg.n}>{msg.t}</Alerte>}
+      <ProfilAgent onSupprime={onDeconnexion} />
+      <Card title="Sécurité">
+        <div className="grid">
+          <Num label="Verrouillage automatique après (minutes d’inactivité)" value={params.verrouillageMinutes} onChange={(v) => maj({ ...params, verrouillageMinutes: Math.max(1, Math.round(v)) })} />
+        </div>
+        <h4>Changer le code d’accès</h4>
+        <div className="grid">
+          <Txt label="Code actuel" type="password" value={anc} onChange={setAnc} />
+          <Txt label="Nouveau code" type="password" value={nouv} onChange={setNouv} />
+        </div>
+        <button className="btn" onClick={async () => {
+          const m = evaluerCode(nouv);
+          if (m) return setMsg({ n: 'erreur', t: m });
+          setMsg({ n: 'info', t: 'Re-chiffrement en cours…' });
+          setMsg((await changerCode(anc, nouv)) ? { n: 'ok', t: 'Code modifié.' } : { n: 'erreur', t: 'Code actuel incorrect.' });
+          setAnc(''); setNouv('');
+        }}>Modifier le code</button>
+      </Card>
+
+      <Card title="Sauvegarde chiffrée (.vfisc)">
+        <p className="tiny">Le fichier est chiffré (AES-256-GCM, PBKDF2) avec un mot de passe propre à la sauvegarde. Il permet de transférer les dossiers vers un autre appareil.</p>
+        <div className="grid"><Txt label="Mot de passe de la sauvegarde" type="password" value={mdp} onChange={setMdp} /></div>
+        <div className="row gap wrap">
+          <button className="btn primary" onClick={exporter}>Exporter</button>
+          <label className="btn">Importer une sauvegarde (.vfisc)<input type="file" accept=".vfisc,.json,application/json,application/octet-stream" hidden onChange={(e) => e.target.files?.[0] && importer(e.target.files[0])} /></label>
+        </div>
+      </Card>
+
+      <Card title="Loi n° 23/053 (IS / IRPP)">
+        <Alerte niveau="info">Les Lois n° 23/052 (art. 6) et n° 23/053 (art. 153) entrent en vigueur vingt-quatre mois après le 31 décembre 2023, soit le 01/01/2026 (Journal officiel, n° spécial du 29/12/2023). Valeur par défaut, modifiable.</Alerte>
+        <div className="grid"><Txt label="Date d’entrée en vigueur (art. 153 : 01/01/2026)" type="date" value={params.dateLoi23053} onChange={(v) => maj({ ...params, dateLoi23053: v })} /></div>
+        <Num label="Seuil de variation atypique (contrôle sur pièces)" pct value={params.seuilVariation} onChange={(v) => maj({ ...params, seuilVariation: v })} hint="Le cours parle de « variations sensibles » sans chiffrer : seuil laissé à votre appréciation." />
+      </Card>
+
+      <Card title="Taux et délais">
+        <p className="tiny">Chaque valeur provient des documents. Vous pouvez la remplacer (par exemple après une loi de finances) ; la valeur d’origine reste affichée.</p>
+        <input className="search" placeholder="Filtrer…" value={filtre} onChange={(e) => setFiltre(e.target.value)} />
+        {TAUX.filter((t) => !filtre || (t.libelle + t.impot).toLowerCase().includes(filtre.toLowerCase())).map((t) => {
+          const pct = t.unite === '%';
+          const ov = params.overrides[t.id];
+          return (
+            <div key={t.id} className={'taux' + (ov !== undefined ? ' mod' : '')}>
+              <div>
+                <b>{t.libelle}</b> <span className={'st ' + (t.statut === 'confirmé' ? 'ok' : 'warn')}>{t.statut}</span>
+                <div className="tiny muted">Valeur d’origine : {pct ? fmt(t.valeur * 100, 2) + ' %' : fmt(t.valeur, 0) + ' ' + (t.unite ?? '')}{t.note ? ' — ' + t.note : ''}</div>
+                <Sources sources={t.sources} />
+              </div>
+              <div className="row gap">
+                <Num label="Valeur utilisée" pct={pct} value={ov ?? t.valeur} onChange={(v) => setOverride(t.id, v)} />
+                {ov !== undefined && <button className="btn small" onClick={() => setOverride(t.id, null)}>Rétablir</button>}
+              </div>
+            </div>
+          );
+        })}
+      </Card>
+
+      <Card title="Zone sensible">
+        <button className="btn danger" onClick={async () => {
+          if ((await confirmer('Effacer définitivement toutes les données de cet appareil ?', 'Continuer')) && (await confirmer('Confirmez-vous ? Sans sauvegarde, rien ne pourra être récupéré.', 'Tout effacer'))) {
+            await toutEffacer();
+            location.reload();
+          }
+        }}>Effacer toutes les données</button>
+      </Card>
+      <p className="tiny muted">Version 1.0 — application hors ligne ; aucune donnée transmise. <Sources sources={[{ doc: 'NOTIONS', loc: 'devoir de confidentialité du vérificateur' }]} /></p>
+    </div>
+  );
+}
