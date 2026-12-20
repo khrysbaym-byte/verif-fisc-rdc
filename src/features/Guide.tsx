@@ -125,7 +125,7 @@ export function Guide() {
 
       {ong === 'textes' && (
         <>
-          <Alerte niveau="info">Articles utilisés par le contrôle guidé et les motivations. « Extrait » : texte copié du Code des impôts publié par la DGI (édition à jour au 10/07/2023). « Résumé » : reformulation d’un article lu dans le Journal officiel n° spécial du 29/12/2023 (Lois n° 23/052 et 23/053), montants vérifiés sur l’image. Les modifications éventuelles par la LF n° 25/060 et la LFR n° 26/032 n’ont pas été lues.</Alerte>
+          <Alerte niveau="info">Articles utilisés par le contrôle guidé et les motivations. « Extrait » : texte copié du Code des impôts publié par la DGI (édition à jour au 10/07/2023). « Résumé » : reformulation d’un article lu dans le Journal officiel n° spécial du 29/12/2023 (Lois n° 23/052 et 23/053), montants vérifiés sur l’image. Les articles fiscaux de la LF n° 25/060 (texte signé, page du texte de loi) et de la LFR n° 26/032 (Journal officiel du 17/08/2026, colonne) sont résumés et vérifiés sur l’image ; un article remplacé porte la mention de son remplacement.</Alerte>
           {[...new Set(['Loi n° 23/053', 'Loi n° 23/052', 'Loi n° 004/2003', 'O.-L. n° 10/001 (TVA)', ...TEXTES.map((t) => t.loi)])].map((loi) => {
             const ts = TEXTES.filter((t) => t.loi === loi && match(t.art, t.theme, t.texte));
             if (!ts.length) return null;

@@ -147,7 +147,7 @@ export function taux(p: Parametres, id: string): number {
 export function tauxAvis(p: Parametres): TauxAvis {
   return {
     ibp: taux(p, 'ibp.taux'), is: taux(p, 'is.taux'), minimum: taux(p, 'ibp.minimum'), im: taux(p, 'im.taux'), ibppe: taux(p, 'ibppe.taux'),
-    tva: taux(p, 'tva.taux'), iere: taux(p, 'iere.taux'), pnr: taux(p, 'pnr.taux'), expat: taux(p, 'expat.taux'),
+    tva: taux(p, 'tva.taux'), iere: taux(p, 'iere.taux'), pnr: taux(p, 'pnr.taux'), expat: taux(p, 'expat.taux'), rcmnr: taux(p, 'rcmnr.taux'),
     pen: { c: taux(p, 'pen.contradictoire'), cr: taux(p, 'pen.contradictoire.recidive'), o: taux(p, 'pen.office'), or: taux(p, 'pen.office.recidive') },
     interet: taux(p, 'int.retard'), plafondInteret: taux(p, 'int.retard.plafond'), partTresor: taux(p, 'pen.part.tresor'),
   };

@@ -2,7 +2,7 @@
 import { r2 } from './num';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type Champ, type PieceRequise,
-  n, s, b, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui,
+  n, s, b, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, fr, jourOuvrableSuivant,
 } from './controle';
 
 const COLS_REINT = [
@@ -41,7 +41,7 @@ function champsBenefice(is: boolean): Champ[] {
       { id: 'interetsLies', libelle: 'Intérêts versés à des entités liées (art. 42)', type: 'montant', groupe: 'comptabilite', textes: ['L23053.42'] },
       { id: 'resultatRetraite', libelle: 'Résultat retraité (art. 42 : résultat des activités ordinaires + intérêts, IS, provisions et amortissements déductibles)', type: 'montant', groupe: 'comptabilite' },
       { id: 'entitesLiees', libelle: 'Entreprise dépendante d’un groupe étranger (prix de transfert)', type: 'bool', groupe: 'controle', textes: ['L23052.24ter', 'L23053.53'] },
-      { id: 'impotReference', libelle: 'IS de l’exercice précédent + suppléments (base des acomptes, art. 57 bis)', type: 'montant', groupe: 'controle', textes: ['L23052.57bis'] },
+      { id: 'impotReference', libelle: 'IS de l’exercice précédent + suppléments (base des acomptes, art. 57 bis)', type: 'montant', groupe: 'controle', textes: ['LF25060.31'] },
       { id: 'acompte1', libelle: '1er acompte versé', type: 'montant', groupe: 'declaration' },
       { id: 'dateAcompte1', libelle: 'Date du 1er acompte', type: 'date', groupe: 'declaration' },
       { id: 'acompte2', libelle: '2e acompte versé', type: 'montant', groupe: 'declaration' },
@@ -65,7 +65,8 @@ const PIECES_IS: PieceRequise[] = [
   { id: 'is.certif', libelle: 'Certification des états financiers par un expert-comptable inscrit à l’ONEC', textes: ['L004.14'], sanction: 'Sous peine de rejet des états financiers (art. 14).' },
   { id: 'is.ventes', libelle: 'Relevé récapitulatif des ventes à des « commerçants » ou « fabricants »', textes: ['L23052.13'] },
   { id: 'is.dons', libelle: 'Relevé des versements (montants, dates, bénéficiaires)', textes: ['L23053.44'], condition: (v) => n(v, 'dons') > 0, conditionLibelle: 'dons déduits' },
-  { id: 'is.tp', libelle: 'Déclaration de documentation allégée sur les prix de transfert (2 mois après l’échéance IS)', textes: ['L23052.24ter'], condition: (v) => b(v, 'entitesLiees'), conditionLibelle: 'entreprise dépendante d’un groupe étranger', sanction: 'Amende de 500 000 FC par jour de retard (art. 93 bis).' },
+  { id: 'is.tp', libelle: 'Déclaration annuelle des prix de transfert, par voie électronique, dans le délai de la déclaration IS', textes: ['LF25060.26', 'LF25060.25'], condition: (v) => b(v, 'entitesLiees'), conditionLibelle: 'entreprise liée à des entreprises situées hors de RDC et soumise à l’obligation documentaire (CA HT ou actif brut ≥ 10 milliards FC, art. 24 bis)', sanction: 'Amende de 100 000 000 FC (art. 93 bis, modifié par l’art. 34 LF n° 25/060).' },
+  { id: 'is.pvag', libelle: 'Procès-verbal de l’Assemblée générale ordinaire approuvant les états financiers (dépôt dans les dix jours)', textes: ['LF25060.19'] },
   { id: 'is.paiement', libelle: 'Attestation de paiement délivrée par la banque', textes: [], sources: [{ doc: 'DEPLIANT_IS' }] },
 ];
 const PIECES_IBP: PieceRequise[] = [
@@ -159,21 +160,26 @@ function calculer(is: boolean) {
     let acomptes = 0;
     if (is) {
       const ref = n(v, 'impotReference');
-      const limites = [`${an}-07-31`, `${an}-09-30`, `${an}-11-30`];
-      const comm = ['25 juillet', '25 septembre', '25 novembre'];
+      // Art. 57 bis modifié par l'art. 31 LF n° 25/060 : au plus tard le 25/07, 25/09 et 25/11 ;
+      // jour non ouvrable (samedi, dimanche) : report au premier jour ouvrable suivant (art. 110 bis).
+      // Les jours fériés ne sont pas connus de l'application.
+      const legales = [`${an}-07-25`, `${an}-09-25`, `${an}-11-25`];
+      const limites = legales.map(jourOuvrableSuivant);
+      const noms = ['25 juillet', '25 septembre', '25 novembre'];
       const t3 = [ctx.taux('is.acompte1'), ctx.taux('is.acompte2'), ctx.taux('is.acompte3')];
       for (let i = 0; i < 3; i++) {
         const verse = n(v, 'acompte' + (i + 1));
         const date = s(v, 'dateAcompte' + (i + 1));
         acomptes += verse;
         const attendu = r2(ref * t3[i]);
-        etapes.push({ libelle: `${['1er', '2e', '3e'][i]} acompte : ${P(t3[i])} de l’impôt de référence, avant le ${['1er août', '1er octobre', '1er décembre'][i]} ${an} (communiqué DGI : ${comm[i]})`, formule: `${P(t3[i])} × impôt de référence`, valeurs: `${P(t3[i])} × ${F(ref)}`, resultat: attendu, unite: 'FC', textes: ['L23052.57bis'] });
-        if (ref > 0 && verse + 0.5 < attendu) m.push({ id: 'acompte' + (i + 1), gravite: 'majeur', libelle: `${i + 1}e acompte insuffisant ou non versé`, faits: `Attendu ${F(attendu)} ; versé ${F(verse)}.`, droit: 'Les acomptes provisionnels représentent 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments (art. 57 bis).', textes: ['L23052.57bis'], consequence: `Insuffisance de ${F(attendu - verse)}. La sanction applicable au retard d’acompte n’est pas fixée par les textes lus (l’art. 91 vise les impôts déclarés ou mis en recouvrement) : à apprécier.` });
-        if (verse > 0 && date && date > limites[i]) m.push({ id: 'acompte-date' + (i + 1), gravite: 'mineur', libelle: `${i + 1}e acompte versé tardivement`, faits: `Versé le ${date} ; date légale : avant le ${['1er août', '1er octobre', '1er décembre'][i]} ${an}.`, droit: 'Art. 57 bis Loi 004/2003 (Loi 23/052).', textes: ['L23052.57bis'], consequence: 'Retard à mentionner au rapport.' });
+        const report = limites[i] !== legales[i] ? ` (jour non ouvrable : reporté au ${fr(limites[i])}, art. 110 bis)` : '';
+        etapes.push({ libelle: `${['1er', '2e', '3e'][i]} acompte : ${P(t3[i])} de l’impôt de référence, au plus tard le ${noms[i]} ${an}${report}`, formule: `${P(t3[i])} × impôt de référence`, valeurs: `${P(t3[i])} × ${F(ref)}`, resultat: attendu, unite: 'FC', textes: ['LF25060.31', ...(report ? ['L004.110bis'] : [])] });
+        if (ref > 0 && verse + 0.5 < attendu) m.push({ id: 'acompte' + (i + 1), gravite: 'majeur', libelle: `${i + 1}e acompte insuffisant ou non versé`, faits: `Attendu ${F(attendu)} ; versé ${F(verse)}.`, droit: 'Les acomptes provisionnels représentent 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(attendu - verse)}. La sanction applicable au retard d’acompte n’est pas fixée par les textes lus (l’art. 91 vise les impôts déclarés ou mis en recouvrement) : à apprécier.` });
+        if (verse > 0 && date && date > limites[i]) m.push({ id: 'acompte-date' + (i + 1), gravite: 'mineur', libelle: `${i + 1}e acompte versé tardivement`, faits: `Versé le ${fr(date)} ; date limite : ${fr(limites[i])}.`, droit: 'Acompte à verser au plus tard le ' + noms[i] + ' (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31', ...(report ? ['L004.110bis'] : [])], consequence: 'Retard à mentionner au rapport.' });
       }
     } else acomptes = n(v, 'acomptesVerses');
     const solde = r2(du - acomptes);
-    etapes.push({ libelle: 'Solde à payer au dépôt de la déclaration', formule: 'impôt dû − acomptes versés', valeurs: `${F(du)} − ${F(acomptes)}`, resultat: solde, unite: 'FC', textes: is ? ['L23052.57bis'] : [] });
+    etapes.push({ libelle: 'Solde à payer au dépôt de la déclaration', formule: 'impôt dû − acomptes versés', valeurs: `${F(du)} − ${F(acomptes)}`, resultat: solde, unite: 'FC', textes: is ? ['LF25060.31'] : [] });
 
     const echeance = `${an + 1}-04-30`;
     const dateRef = ctx.dateControle || aujourdhui();
@@ -199,7 +205,7 @@ function calculer(is: boolean) {
 export const MODULE_IS: Module = {
   id: 'IS', impot: 'IS', libelle: 'Impôt sur les sociétés (IS)', regime: 'L23053', periodicite: 'annuel',
   resume: 'Bénéfice net imposable (art. 9 à 55) × 30 % (art. 56), minimum 1 % du CA déclaré (art. 57), acomptes 30/30/20 % et solde (art. 57 bis), déclaration au 30 avril (art. 12).',
-  textes: ['L23053.9', 'L23053.20', 'L23053.51', 'L23053.56', 'L23053.57', 'L23052.12', 'L23052.13', 'L23052.57bis'],
+  textes: ['L23053.9', 'L23053.20', 'L23053.51', 'L23053.56', 'L23053.57', 'LF25060.18', 'L23052.13', 'LF25060.19', 'LF25060.31'],
   champs: champsBenefice(true), pieces: PIECES_IS, calculer: calculer(true),
 };
 export const MODULE_IBP: Module = {

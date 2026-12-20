@@ -45,6 +45,8 @@ export const DOCS: Record<string, DocRef> = {
   COM_ACPT1: { id: 'COM_ACPT1', titre: 'Communiqué DGI n° 01/033 – 1er acompte IS/IRPP 2026 (dgi.gouv.cd, juillet 2026)', nature: 'Communiqué DGI' },
   COM_ACPT2: { id: 'COM_ACPT2', titre: 'Communiqué DGI – échéance du 2e acompte IS/IRPP 2026 (dgi.gouv.cd, septembre 2026)', nature: 'Communiqué DGI' },
   GESTCPT: { id: 'GESTCPT', titre: 'Gestion des comptes des contribuables (78 p.)', nature: 'Cours ENF' },
+  LF25060: { id: 'LF25060', titre: 'Loi de finances n° 25/060 du 29/12/2025 pour l’exercice 2026 – texte signé, copie certifiée conforme par le Cabinet du Président (Tome I Recettes) ; pages du texte de loi', nature: 'Texte officiel' },
+  LFR26032: { id: 'LFR26032', titre: 'Loi de finances rectificative n° 26/032 du 07/08/2026 pour l’exercice 2026 – Journal officiel n° spécial du 17/08/2026 ; colonnes du JO', nature: 'Texte officiel (JO)' },
 };
 
 export interface Source {

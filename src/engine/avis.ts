@@ -1,7 +1,7 @@
 import { r2 } from './num';
 import { moisRetardAssiette, interetRetard, tauxPenalite, recapitulatif, type Procedure } from './penalites';
 
-export type Impot = 'IBP' | 'IS' | 'IM' | 'IBPPE' | 'IPR' | 'IRPP' | 'IERE' | 'TVA' | 'PNR' | 'EXPAT';
+export type Impot = 'IBP' | 'IS' | 'IM' | 'IBPPE' | 'IPR' | 'IRPP' | 'IERE' | 'TVA' | 'PNR' | 'EXPAT' | 'RCMNR';
 export const IMPOTS: { id: Impot; libelle: string; regime: 'OL69' | 'L23053' | 'commun'; periodicite: 'annuel' | 'mensuel' }[] = [
   { id: 'IBP', libelle: 'Impôt sur les bénéfices et profits', regime: 'OL69', periodicite: 'annuel' },
   { id: 'IS', libelle: 'Impôt sur les sociétés', regime: 'L23053', periodicite: 'annuel' },
@@ -12,6 +12,7 @@ export const IMPOTS: { id: Impot; libelle: string; regime: 'OL69' | 'L23053' | '
   { id: 'IERE', libelle: 'Impôt exceptionnel sur les rémunérations des expatriés', regime: 'OL69', periodicite: 'mensuel' },
   { id: 'PNR', libelle: 'Prélèvement sur les sommes payées aux prestataires non-résidents', regime: 'L23053', periodicite: 'mensuel' },
   { id: 'EXPAT', libelle: 'Prélèvement exceptionnel sur les rémunérations des expatriés', regime: 'L23053', periodicite: 'mensuel' },
+  { id: 'RCMNR', libelle: 'Prélèvement sur RCM et autres revenus passifs versés à des non-résidents', regime: 'L23053', periodicite: 'mensuel' },
   { id: 'TVA', libelle: 'Taxe sur la valeur ajoutée', regime: 'commun', periodicite: 'mensuel' },
 ];
 
@@ -42,7 +43,7 @@ export interface ParamGroupe {
 }
 
 export interface TauxAvis {
-  ibp: number; is: number; minimum: number; im: number; ibppe: number; tva: number; iere: number; pnr?: number; expat?: number;
+  ibp: number; is: number; minimum: number; im: number; ibppe: number; tva: number; iere: number; pnr?: number; expat?: number; rcmnr?: number;
   pen: { c: number; cr: number; o: number; or: number }; interet: number; plafondInteret: number; partTresor: number;
 }
 
@@ -63,6 +64,7 @@ function tauxImpot(impot: Impot, t: TauxAvis): number | null {
     case 'IERE': return t.iere;
     case 'PNR': return t.pnr ?? null;
     case 'EXPAT': return t.expat ?? null;
+    case 'RCMNR': return t.rcmnr ?? null;
     default: return null; // IPR/IRPP : barème progressif → saisir l'impôt directement
   }
 }

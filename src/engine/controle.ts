@@ -85,6 +85,15 @@ export function echeanceMois(periode: string, jour = 15): string {
   return `${ny}-${String(nm).padStart(2, '0')}-${String(jour).padStart(2, '0')}`;
 }
 export const aujourdhui = () => new Date().toISOString().slice(0, 10);
+/** AAAA-MM-JJ → JJ/MM/AAAA. */
+export const fr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d);
+/** Art. 110 bis Loi 004/2003 : un dernier jour non ouvrable (samedi, dimanche) est reporté au premier jour ouvrable suivant.
+ *  Les jours fériés ne sont pas connus de l'application. */
+export function jourOuvrableSuivant(d: string): string {
+  const x = new Date(d + 'T12:00:00Z');
+  while (x.getUTCDay() === 0 || x.getUTCDay() === 6) x.setUTCDate(x.getUTCDate() + 1);
+  return x.toISOString().slice(0, 10);
+}
 
 export const SOURCES_TEXTES = (ids: string[]) => ids.map(citation).join(' ; ');
 

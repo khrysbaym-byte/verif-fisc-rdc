@@ -2,11 +2,11 @@ import { regimeDe } from '../knowledge/rates';
 import type { Module } from './controle';
 import { MODULE_IS, MODULE_IBP } from './is';
 import { MODULE_IRPP_SAL, MODULE_IRPP_PE, MODULE_IRPP_MICRO, MODULE_IPR } from './irpp';
-import { MODULE_PNR, MODULE_EXPAT, MODULE_RCM, MODULE_PV, MODULE_IBPPE, MODULE_IM, MODULE_TVA } from './prelevements';
+import { MODULE_PNR, MODULE_EXPAT, MODULE_RCM, MODULE_RCMNR, MODULE_PV, MODULE_IBPPE, MODULE_IM, MODULE_TVA } from './prelevements';
 
 /** Tous les contrôles guidés disponibles, dans l'ordre du menu. */
 export const MODULES_CONTROLE: Module[] = [
-  MODULE_IS, MODULE_IRPP_SAL, MODULE_IRPP_PE, MODULE_IRPP_MICRO, MODULE_RCM, MODULE_PV, MODULE_PNR, MODULE_EXPAT, MODULE_TVA,
+  MODULE_IS, MODULE_IRPP_SAL, MODULE_IRPP_PE, MODULE_IRPP_MICRO, MODULE_RCM, MODULE_RCMNR, MODULE_PV, MODULE_PNR, MODULE_EXPAT, MODULE_TVA,
   MODULE_IBP, MODULE_IPR, MODULE_IM, MODULE_IBPPE,
 ];
 

@@ -18,9 +18,9 @@ export const FICHES: Fiche[] = [
       'Limites : intérêts d’associés au taux BCC + 2 points (art. 40) ; intérêts aux entités liées ≤ 15 % du résultat retraité (art. 42) ; redevances aux entités liées ≤ 3,5 % du CA HT (art. 43) ; dons ≤ 0,5 % du CA avec relevé joint et résultat positif (art. 44) ; cadeaux ≤ 2 ‰ du CA HT, représentation 60 %, communication 50 % (internet 100 %) (art. 49).',
       'Pertes reportables jusqu’au troisième exercice qui suit l’exercice déficitaire, sans plafond en pourcentage (art. 51).',
       'Taux : 30 % (art. 56). Minimum : 1 % du CA déclaré (art. 57). Arrondi à la centaine de FC (art. 150).',
-      'Acomptes : 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments, avant le 1er août, le 1er octobre et le 1er décembre ; solde au dépôt (art. 57 bis Loi 004/2003). Le dépliant et les communiqués DGI fixent le 25 juillet, le 25 septembre et le 25 novembre (voir écarts).',
+      'Acomptes : 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments, au plus tard le 25 juillet, le 25 septembre et le 25 novembre ; solde au dépôt (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060). Jour non ouvrable : report au premier jour ouvrable suivant (art. 110 bis).',
       'Déclaration au plus tard le 30 avril N+1 (art. 12), avec bilan, compte de résultat, TFT, variation des capitaux propres, notes annexes, contreseing du conseil ou comptable, relevé des ventes aux commerçants et fabricants (art. 13) ; états financiers certifiés par un expert-comptable ONEC (art. 14).',
-    ], sources: [{ doc: 'LOI23053', loc: 'p. 14 à 26' }, { doc: 'LOI23052', loc: 'p. 4 à 7' }, { doc: 'CI2023', loc: 'p. 427', art: 'art. 14' }, { doc: 'DEPLIANT_IS' }] },
+    ], sources: [{ doc: 'LOI23053', loc: 'p. 14 à 26' }, { doc: 'LOI23052', loc: 'p. 4 à 7' }, { doc: 'CI2023', loc: 'p. 427', art: 'art. 14' }, { doc: 'LF25060', loc: 'p. 18', art: 'art. 31' }, { doc: 'DEPLIANT_IS' }] },
   { id: 'r26.irpp', theme: 'Réforme 2026 : IS et IRPP', titre: 'IRPP : barème, retenues, régimes',
     points: [
       'Barème sur le revenu net global arrondi au millier inférieur : 3 % jusqu’à 1 944 000 FC, 15 % jusqu’à 21 600 000, 30 % jusqu’à 43 200 000, 40 % au-delà ; impôt plafonné à 30 % du revenu imposable (art. 118).',
@@ -35,6 +35,41 @@ export const FICHES: Fiche[] = [
       'Prestataires de services non-résidents : 14 % du montant brut des factures, retenu à la source par le bénéficiaire des services (art. 144) ; déclaration et paiement au 15 du mois qui suit le paiement des factures (art. 22 bis).',
       'Personnel expatrié : prélèvement exceptionnel de 25 % du montant brut des rémunérations (art. 148), versé dans les quinze jours du mois suivant (art. 19).',
     ], sources: [{ doc: 'LOI23053', loc: 'p. 43', art: 'art. 144 et 148' }, { doc: 'LOI23052', loc: 'p. 5', art: 'art. 19 et 22 bis' }] },
+  // ------------------------------------------------------------------ TEXTES 2026 (LF 25/060, LFR 26/032)
+  { id: 't26.vigueur', theme: 'Textes 2026 : LF n° 25/060 et LFR n° 26/032', titre: 'Entrée en vigueur et portée',
+    points: [
+      'LF n° 25/060 du 29/12/2025 pour l’exercice 2026 : en vigueur le 1er janvier 2026 (art. 88). Ses mesures fiscales modifient la Loi 004/2003, l’O.-L. 10/001 (TVA) et la Loi 23/053 (art. 16).',
+      'LFR n° 26/032 du 07/08/2026 : en vigueur à la date de sa promulgation (art. 51), soit le 07/08/2026 (date de signature) ; publiée au Journal officiel n° spécial du 17/08/2026. Les dispositions de la LF n° 25/060 non modifiées restent en vigueur (art. 49).',
+      'L’application retient le 07/08/2026 comme date d’effet de la LFR : une opération du 1er au 6 août 2026 reste soumise à la rédaction de la LF n° 25/060.',
+    ], sources: [{ doc: 'LF25060', loc: 'p. 7, 44', art: 'art. 16 et 88' }, { doc: 'LFR26032', loc: 'col. 29', art: 'art. 49 et 51' }] },
+  { id: 't26.tva', theme: 'Textes 2026 : LF n° 25/060 et LFR n° 26/032', titre: 'TVA : taux réduits, taux zéro, base',
+    points: [
+      'Taux normal : 16 % pour toutes les opérations imposables sauf celles soumises aux taux réduits ou au taux zéro (art. 35 O.-L. 10/001).',
+      'Du 01/01 au 06/08/2026 (art. 46 LF n° 25/060) : 1 % sur 24 produits (viandes, poissons, riz, sucre, préparations de lait, lait concentré, eaux de table, sel iodé, savons de ménage, allumettes), sur les matières premières de l’industrie locale, les produits agricoles bruts et intrants de l’agro-industrie, les intrants du ciment et la construction des projets publics d’intérêt national ; 5 % sur les billets d’avion du trafic national.',
+      'À partir du 07/08/2026 (art. 13 LFR n° 26/032) : 8 % sur 23 produits listés ; 5 % sur les billets d’avion nationaux et sur les intrants et la vente du ciment ; 1 % sur les acquisitions locales de matières premières (cuivre, étain, plomb, aluminium, zinc, tantale), les intrants du raffinage de l’huile de palme et les huiles raffinées locales, la construction des projets publics. Le 1 % est soumis à un contingentement fixé par arrêté (non lu).',
+      'Taux 0 % : exportations et opérations assimilées (depuis le 01/01/2026).',
+      'Base : à partir du 07/08/2026, elle comprend les impôts, droits et taxes, y compris les droits d’accises, sauf la TVA elle-même (art. 28 pt 5, art. 12 LFR).',
+      'Non déductible : la TVA d’une facture émise par une personne introuvable à l’adresse communiquée, ou portant une adresse introuvable (art. 42 pt 4, art. 47 LF). Facture normalisée obligatoire (art. 23 Loi 004/2003, art. 24 LF).',
+      'Déclaration mensuelle au plus tard le 15 du mois suivant, en double exemplaire, avec paiement, même « Néant » ; les livraisons et prestations à soi-même sont aussi déclarées (art. 60, art. 48 LF).',
+    ], sources: [{ doc: 'LF25060', loc: 'p. 10, 23 à 27', art: 'art. 24, 46 à 48' }, { doc: 'LFR26032', loc: 'col. 11 à 15', art: 'art. 12 et 13' }] },
+  { id: 't26.rcmnr', theme: 'Textes 2026 : LF n° 25/060 et LFR n° 26/032', titre: 'Prélèvement de 20 % sur les revenus versés aux non-résidents',
+    points: [
+      'Depuis le 01/01/2026 : prélèvement sur les revenus des capitaux mobiliers versés par des sociétés établies en RDC à des personnes situées à l’étranger ; base = montant brut payé ou mis à disposition ; taux 20 % ; dû au paiement et retenu à la source par la société qui paie (art. 149 bis à 149 quinquies Loi 23/053, art. 40 à 44 LF).',
+      'Déclaration accompagnée du paiement au plus tard le 15 du mois qui suit le paiement ou la mise à disposition, au service gestionnaire de la société (art. 22 quater Loi 004/2003, art. 39 LF).',
+      'Depuis le 07/08/2026 : le prélèvement vise aussi les « autres revenus passifs » (art. 14 à 18 LFR) : dividendes, intérêts, redevances et royalties, licences, savoir-faire, assistance technique et services techniques spécialisés, location d’équipements hors activité exercée directement en RDC, autres revenus analogues (art. 149 sexies).',
+      'Celui qui n’a pas retenu, ou a retenu insuffisamment, est personnellement redevable de la retenue et des pénalités (art. 96 bis Loi 004/2003, art. 35 LF).',
+      'Revenus de capitaux mobiliers imposables (art. 72 Loi 23/053, art. 19 LFR) : produits des actions et parts ; revenus des obligations, sauf les Eurobonds du Gouvernement ; créances, dépôts, cautionnements et comptes courants ; bons de caisse ; intérêts des comptes d’épargne.',
+    ], sources: [{ doc: 'LF25060', loc: 'p. 20 à 23', art: 'art. 35, 39 à 44' }, { doc: 'LFR26032', loc: 'col. 15 à 18', art: 'art. 14 à 19' }] },
+  { id: 't26.proc', theme: 'Textes 2026 : LF n° 25/060 et LFR n° 26/032', titre: 'Procédures, obligations et amendes',
+    points: [
+      'Acomptes IS/IRPP au plus tard le 25 juillet, le 25 septembre et le 25 novembre (art. 57 bis, art. 31 LF).',
+      'Correction spontanée d’une déclaration souscrite à l’échéance par un contribuable de bonne foi : seuls les intérêts de retard sont appliqués, par AMR (art. 22 quater, art. 23 LF).',
+      'Procès-verbal de l’AGO approuvant les états financiers certifiés : dépôt dans les dix jours (art. 13 bis, art. 19 LF). Déclaration annuelle des salaires avec fiches individuelles au plus tard le 31 mars (art. 22 ter, art. 22 LF).',
+      'Prix de transfert : documentation (fichier principal et fichier local) si CA HT ou actif brut ≥ 10 milliards FC, à présenter dès la première intervention ; mise en demeure de cinq jours (art. 24 bis, art. 25 LF). Déclaration annuelle électronique dans le délai de la déclaration IS (art. 24 ter, art. 26 LF).',
+      'Amendes (art. 93 bis, art. 34 LF) : 400 000 FC (déclaration tardive d’un exonéré, d’opérations exonérées ou « Néant ») ; 3 000 000 FC (déclaration IS créditrice régularisée après mise en demeure) ; 150 000 000 FC (pays par pays) ; 2 % des transactions, au moins 100 000 000 FC par exercice (documentation non produite après mise en demeure) ; 100 000 000 FC (déclaration annuelle des prix de transfert). Astreinte de 10 000 000 FC par jour (art. 92 bis, art. 33 LF).',
+      'Comptabilité informatisée : tests sur le matériel et copie des fichiers des écritures comptables sous forme dématérialisée remise lors de la vérification (art. 34 Loi 004/2003, art. 11 LFR ; modalités par arrêté).',
+      'La saisine de la Commission nationale de médiation fiscale suspend les délais de recours devant les cours et tribunaux (art. 108 ter, art. 37 LF).',
+    ], sources: [{ doc: 'LF25060', loc: 'p. 8 à 21', art: 'art. 18 à 37' }, { doc: 'LFR26032', loc: 'col. 10-11', art: 'art. 11' }] },
   // ------------------------------------------------------------------ TYPES DE CONTRÔLE
   { id: 'ctl.formel', theme: 'Types de contrôle', titre: 'Contrôle formel',
     points: [

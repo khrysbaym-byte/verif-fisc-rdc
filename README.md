@@ -70,20 +70,48 @@ Les règles, les taux, les formules et les démarches proviennent des **document
 
 Restent ouverts :
 
-1. **Échéances des acomptes IS/IRPP.** L’art. 57 bis de la Loi 23/052 prévoit le paiement **avant le 1er août, le 1er octobre et le 1er décembre**. Les communiqués et le dépliant de la DGI donnent le 25 juillet (reporté au 27 juillet en 2026), le 25 septembre et le 25 novembre. L’application applique la date légale et affiche les deux.
-2. **Majoration de recouvrement.** L’art. 91 de la Loi 004/2003 fixe **2 %** par mois, alors que les modèles d’avis fournis indiquent 4 %. L’application retient 2 %.
-3. **Cotisation ouvrière CNSS (QPO)** : 3,5 % ou 5 % selon les documents. Valeur par défaut : 3,5 %.
-4. **Seuil de la pression de 30 % sur l’IPR** : le cours imprime 6.945.000 FC, le calcul donne 6 494 400 FC. L’application utilise le calcul.
-5. **Loi de finances n° 25/060 et LFR n° 26/032 non lues.** Leurs dispositions, connues seulement par des sources secondaires (par exemple les nouveaux taux de TVA), **ne sont pas appliquées**.
+1. **Majoration de recouvrement.** L’art. 91 de la Loi 004/2003 fixe **2 %** par mois, alors que les modèles d’avis fournis indiquent 4 %. L’application retient 2 %.
+2. **Cotisation ouvrière CNSS (QPO)** : 3,5 % ou 5 % selon les documents. Valeur par défaut : 3,5 %.
+3. **Seuil de la pression de 30 % sur l’IPR** : le cours imprime 6.945.000 FC, le calcul donne 6 494 400 FC. L’application utilise le calcul.
+4. **Accises sur véhicules** : l’art. 8 de la LFR n° 26/032 fixe 15 %, 20 % et 15 %, mais l’annexe XVIII imprime 10 %. L’application ne calcule pas les accises.
+5. **TVA à 8 % sur les eaux de table** : le tableau de la LFR imprime la position 25.01.00.10, alors que la LF et l’annexe XVIII donnent 2201.90.10. Il s’agit probablement d’une erreur d’impression.
+6. **Deux articles 22 quater** de la Loi 004/2003 sont créés par la LF n° 25/060 (art. 23 et 39).
+7. **Assistance technique aux non-résidents** : 14 % (art. 144) ou 20 % (art. 149 sexies, depuis le 07/08/2026). Les textes lus ne règlent pas l’articulation entre les deux.
+8. **Textes non lus** : mesures de la LF n° 24/011 et de la LFR n° 25/044 maintenues, arrêtés d’application (contingentement du 1 %, intérêts d’accises, fichiers comptables), annexes de la LF n° 25/060.
 
-Résolus par le texte officiel : délai de réclamation (3 mois), délai de décision (3 mois), sursis (1/10), entrée en vigueur des Lois 23/052 et 23/053 (01/01/2026), intérêts des art. 89 et 91.
+Résolus par le texte officiel :
+- délai de réclamation (3 mois), délai de décision (3 mois), sursis (1/10) ;
+- entrée en vigueur des Lois 23/052 et 23/053 (01/01/2026) ;
+- intérêts des art. 89 et 91 ;
+- **échéances des acomptes** : 25 juillet, 25 septembre et 25 novembre depuis l’art. 31 de la LF n° 25/060. Un jour non ouvrable reporte l’échéance au premier jour ouvrable suivant (art. 110 bis).
+
+## Textes 2026 intégrés (v5)
+
+- **LF n° 25/060 du 29/12/2025**, en vigueur le 01/01/2026 (art. 88). Texte signé, copie certifiée conforme, lu sur l’image :
+  - acomptes (art. 31) ;
+  - TVA : taux réduits de 1 % et 5 %, taux zéro (art. 46), facture d’un fournisseur introuvable (art. 47), déclaration mensuelle (art. 48) ;
+  - prélèvement de 20 % sur les RCM versés à des non-résidents (art. 39 à 44) ;
+  - retenue non effectuée (art. 35) ;
+  - amendes et astreinte (art. 33 et 34) ;
+  - prix de transfert (art. 25 et 26) ;
+  - correction spontanée, PV d’assemblée, déclaration annuelle des salaires, facture normalisée (art. 18 à 24).
+- **LFR n° 26/032 du 07/08/2026**, en vigueur à sa promulgation (art. 51). Journal officiel n° spécial du 17/08/2026, lu en entier :
+  - TVA : taux de 8 %, 5 % et 1 % et taux zéro (art. 13), base incluant les accises (art. 12) ;
+  - « autres revenus passifs » des non-résidents à 20 % (art. 14 à 18) ;
+  - RCM imposables (art. 19) ;
+  - comptabilité informatisée (art. 11) ;
+  - intérêts d’accises (art. 9).
+- Dans l’application :
+  - nouveau module de contrôle « Prélèvement sur RCM et autres revenus passifs versés à des non-résidents » ;
+  - TVA calculée par taux (16 %, 8 %, 5 %, 1 %, 0 %), avec signalement d’un taux utilisé hors de sa période ;
+  - fiches « Textes 2026 » dans le Guide.
 
 ## Développement
 
 ```bash
 npm install
 npm run dev            # serveur local
-npm test               # 51 tests (cas chiffrés des documents)
+npm test               # 100 tests (cas chiffrés des documents et des textes)
 npm run build          # version web/PWA → dist/
 npm run build:artifact # variante pour l’aperçu claude.ai → dist-artifact/
 npm run build:native   # variante application Android/iOS → dist-native/ + synchronisation Capacitor

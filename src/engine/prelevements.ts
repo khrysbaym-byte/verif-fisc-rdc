@@ -31,7 +31,7 @@ const COLS = (grossUp: boolean) => [
 function moduleRetenue(d: Def): Module {
   const mod: Module = {
     id: d.id, impot: d.impot, libelle: d.libelle, regime: d.regime, periodicite: 'mensuel', resume: d.resume,
-    textes: [...d.textesTaux, ...d.textesEcheance],
+    textes: [...d.textesTaux, ...d.textesEcheance, ...(d.regime === 'L23053' ? ['LF25060.35'] : [])],
     champs: [...DECL(d.libelleDroits), { id: 'lignes', libelle: d.libelleBase, type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS(!!d.grossUp) }],
     pieces: d.pieces,
     calculer: (v: Valeurs, ctx: Contexte) => {
@@ -78,9 +78,17 @@ export const MODULE_EXPAT = moduleRetenue({
 });
 export const MODULE_RCM = moduleRetenue({
   id: 'IRPP-RCM', impot: 'IRPP', libelle: 'IRPP – retenue sur revenus des capitaux mobiliers (20 %)', regime: 'L23053',
-  resume: 'Retenue de 20 % sur les revenus des capitaux mobiliers (art. 120), versée au plus tard le 15 du mois qui suit leur versement ou mise à disposition (art. 18 bis).',
-  tauxId: 'irpp.rcm', textesTaux: ['L23053.120'], textesEcheance: ['L23052.18bis'], libelleBase: 'Revenus distribués ou mis à disposition dans le mois (montant brut)', arrondi: true,
+  resume: 'Retenue de 20 % sur les revenus des capitaux mobiliers (art. 120 ; revenus imposables : art. 72 modifié par l’art. 19 LFR n° 26/032), versée au plus tard le 15 du mois qui suit leur versement ou mise à disposition (art. 18 bis). Revenus versés à des non-résidents : module « Prélèvement sur RCM et autres revenus passifs versés à des non-résidents ».',
+  tauxId: 'irpp.rcm', textesTaux: ['L23053.120', 'LFR26032.19'], textesEcheance: ['L23052.18bis'], libelleBase: 'Revenus distribués ou mis à disposition dans le mois (montant brut)', arrondi: true,
   pieces: [{ id: 'rcm.pv', libelle: 'Procès-verbal de l’assemblée décidant la distribution', textes: ['L004.52'] }], libelleDroits: 'Retenue RCM',
+});
+export const MODULE_RCMNR = moduleRetenue({
+  id: 'RCMNR', impot: 'RCMNR', libelle: 'Prélèvement sur RCM et autres revenus passifs versés à des non-résidents (20 %)', regime: 'L23053',
+  resume: '20 % du montant brut des revenus de capitaux mobiliers payés ou mis à disposition par une société établie en RDC à des personnes situées à l’étranger (art. 149 bis à 149 quinquies Loi 23/053, LF n° 25/060, depuis le 01/01/2026). Depuis le 07/08/2026, aussi les autres revenus passifs définis à l’art. 149 sexies (redevances, licences, savoir-faire, assistance technique, location d’équipements…). Retenu à la source au paiement ; déclaration et paiement au plus tard le 15 du mois qui suit (art. 22 quater Loi 004/2003, art. 39 LF n° 25/060).',
+  tauxId: 'rcmnr.taux', textesTaux: ['LF25060.40-44', 'LFR26032.14-17', 'LFR26032.18'], textesEcheance: ['LF25060.39'], libelleBase: 'Revenus versés ou mis à disposition de non-résidents dans le mois (montant brut)', arrondi: true,
+  pieces: [
+    { id: 'rcmnr.pv', libelle: 'Décision de distribution, contrats de prêt, de licence ou d’assistance et preuves de paiement', textes: ['L004.52'] },
+  ], libelleDroits: 'Prélèvement RCM non-résidents',
 });
 export const MODULE_PV = moduleRetenue({
   id: 'IRPP-PV', impot: 'IRPP', libelle: 'IRPP – retenue sur plus-values des personnes physiques (20 %)', regime: 'L23053',
@@ -111,7 +119,11 @@ const CHAMPS_TVA: Champ[] = [
   { id: 'h18', libelle: 'Régularisations à reverser (ligne 18)', type: 'montant', groupe: 'declaration' },
   { id: 'h20', libelle: 'Régularisations en faveur (ligne 20)', type: 'montant', groupe: 'declaration' },
   { id: 'i24', libelle: 'Crédit demandé en remboursement / imputé (ligne 24)', type: 'montant', groupe: 'declaration' },
-  { id: 'caTaxable', libelle: 'Chiffre d’affaires taxable HT du mois (comptabilité)', type: 'montant', groupe: 'comptabilite', requis: true },
+  { id: 'caTaxable', libelle: 'Chiffre d’affaires taxable HT du mois au taux normal de 16 % (comptabilité)', type: 'montant', groupe: 'comptabilite', requis: true, aide: 'À partir du 07/08/2026, la base comprend les impôts, droits et taxes, y compris les droits d’accises, hors TVA (art. 28 pt 5, art. 12 LFR n° 26/032).' },
+  { id: 'ca8', libelle: 'CA HT au taux réduit de 8 % (produits listés, depuis le 07/08/2026)', type: 'montant', groupe: 'comptabilite', textes: ['LFR26032.13'] },
+  { id: 'ca5', libelle: 'CA HT au taux réduit de 5 % (billets d’avion nationaux ; ciment depuis le 07/08/2026)', type: 'montant', groupe: 'comptabilite', textes: ['LF25060.46', 'LFR26032.13'] },
+  { id: 'ca1', libelle: 'CA HT au taux réduit de 1 % (opérations listées par l’art. 35 en vigueur)', type: 'montant', groupe: 'comptabilite', textes: ['LF25060.46', 'LFR26032.13'] },
+  { id: 'ca0', libelle: 'Exportations et opérations assimilées (taux 0 %)', type: 'montant', groupe: 'comptabilite', textes: ['LF25060.46', 'LFR26032.13'] },
   { id: 'deductibleJustifiee', libelle: 'TVA déductible justifiée par des factures (contrôle)', type: 'montant', groupe: 'controle', requis: true },
   { id: 'deductionsIndues', libelle: 'dont déductions refusées (détail en observations)', type: 'montant', groupe: 'controle' },
 ];
@@ -122,8 +134,29 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
   const t = ctx.taux('tva.taux');
   const decl = calculDeclTVA({ b5: n(v, 'b5'), b9: n(v, 'b9'), d10: n(v, 'd10'), g17: n(v, 'g17'), h18: n(v, 'h18'), h20: n(v, 'h20'), i24: n(v, 'i24') });
   etapes.push({ libelle: 'TVA à verser selon la déclaration', formule: 'b9 + d10 + h18 − g17 − h20 − b5', valeurs: `${F(n(v, 'b9'))} + ${F(n(v, 'd10'))} + ${F(n(v, 'h18'))} − ${F(n(v, 'g17'))} − ${F(n(v, 'h20'))} − ${F(n(v, 'b5'))}`, resultat: decl.solde, unite: 'FC', sources: [{ doc: 'FORM_TVA', loc: 'lignes 22 à 28' }] });
-  const collectee = r2(n(v, 'caTaxable') * t);
-  etapes.push({ libelle: 'TVA collectée reconstituée', formule: `CA taxable HT × ${P(t)}`, valeurs: `${F(n(v, 'caTaxable'))} × ${P(t)}`, resultat: collectee, unite: 'FC', sources: [{ doc: 'FORM_TVA' }, { doc: 'CSP' }], alerte: collectee > n(v, 'b9') + 0.5 });
+  // Taux réduits (art. 35 O.-L. 10/001) : LF n° 25/060 à partir du 01/01/2026, LFR n° 26/032 à partir du 07/08/2026.
+  const debut = /^\d{4}-\d{2}$/.test(ctx.periode) ? ctx.periode + '-01' : '';
+  const fin = debut ? echeanceMois(ctx.periode, 1) : '';
+  const enVigueurPeriode = (du: string) => !debut || fin > du; // en vigueur au moins un jour de la période
+  let collectee = r2(n(v, 'caTaxable') * t);
+  etapes.push({ libelle: 'TVA collectée au taux normal', formule: `CA HT au taux normal × ${P(t)}`, valeurs: `${F(n(v, 'caTaxable'))} × ${P(t)}`, resultat: collectee, unite: 'FC', sources: [{ doc: 'FORM_TVA' }, { doc: 'CSP' }], textes: debut >= '2026-01-01' ? ['LF25060.46'] : [] });
+  const reduits: { champ: string; id: string; du: string; textes: string[] }[] = [
+    { champ: 'ca8', id: 'tva.r8', du: '2026-08-07', textes: ['LFR26032.13', 'LFR26032.51'] },
+    { champ: 'ca5', id: 'tva.r5', du: '2026-01-01', textes: ['LF25060.46', 'LFR26032.13'] },
+    { champ: 'ca1', id: 'tva.r1', du: '2026-01-01', textes: ['LF25060.46', 'LFR26032.13'] },
+  ];
+  for (const r of reduits) {
+    const base = n(v, r.champ);
+    if (!base) continue;
+    const tr = ctx.taux(r.id);
+    const tva = r2(base * tr);
+    const horsVigueur = !enVigueurPeriode(r.du);
+    collectee = r2(collectee + tva);
+    etapes.push({ libelle: `TVA collectée au taux réduit de ${P(tr)}` + (horsVigueur ? ` — taux non en vigueur pendant la période (à partir du ${r.du.split('-').reverse().join('/')}) : base à revoir` : ''), formule: `base × ${P(tr)}`, valeurs: `${F(base)} × ${P(tr)}`, resultat: tva, unite: 'FC', textes: r.textes, alerte: horsVigueur });
+    if (horsVigueur) m.push({ id: 'tva.taux.' + r.id, gravite: 'majeur', libelle: `Taux réduit de ${P(tr)} appliqué hors de sa période d’application`, faits: `Base déclarée au taux de ${P(tr)} : ${F(base)} pour la période ${ctx.periode}.`, droit: `L’art. 35 de l’O.-L. n° 10/001 ne prévoit ce taux qu’à partir du ${r.du.split('-').reverse().join('/')}.`, textes: r.textes, consequence: `Base à soumettre au taux applicable à la date des opérations (taux normal : ${P(t)}, sauf autre taux réduit justifié).` });
+  }
+  if (n(v, 'ca0')) etapes.push({ libelle: 'Exportations et opérations assimilées (taux 0 %)', formule: 'base × 0 %', valeurs: `${F(n(v, 'ca0'))} × 0 %`, resultat: 0, unite: 'FC', textes: ['LF25060.46', 'LFR26032.13'], alerte: !enVigueurPeriode('2026-01-01') });
+  etapes.push({ libelle: 'TVA collectée reconstituée (total)', resultat: collectee, unite: 'FC', alerte: collectee > n(v, 'b9') + 0.5 });
   const deductible = Math.min(n(v, 'g17'), n(v, 'deductibleJustifiee'));
   etapes.push({ libelle: 'TVA déductible admise', formule: 'min(déclarée, justifiée)', valeurs: `min(${F(n(v, 'g17'))}, ${F(n(v, 'deductibleJustifiee'))})`, resultat: r2(deductible), unite: 'FC', alerte: deductible + 0.5 < n(v, 'g17') });
   const solde = r2(collectee + n(v, 'd10') + n(v, 'h18') - deductible - n(v, 'h20') - n(v, 'b5'));
@@ -132,14 +165,14 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
   // Écart mesuré sur le solde (un crédit déclaré indûment est aussi une insuffisance).
   const dus = r2(declare + (solde - decl.solde));
   controleDelais({
-    impot: 'TVA', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['TVA.60'], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    impot: 'TVA', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: debut >= '2026-01-01' ? ['LF25060.48'] : ['TVA.60'], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
     apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: b(v, 'deposee') ? dus : du, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
     dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'TVA',
   });
-  if (collectee > n(v, 'b9') + 0.5) m.push({ id: 'tva.ca', gravite: 'majeur', libelle: 'TVA collectée minorée', faits: `Collectée reconstituée ${F(collectee)} ; déclarée ${F(n(v, 'b9'))}.`, droit: 'Rapprochement du chiffre d’affaires comptable et des bases déclarées (contrôle sur pièces).', textes: [], consequence: `Base éludée : ${F((collectee - n(v, 'b9')) / t)}.` });
-  if (deductible + 0.5 < n(v, 'g17')) m.push({ id: 'tva.ded', gravite: 'majeur', libelle: 'TVA déduite non justifiée', faits: `Déduite ${F(n(v, 'g17'))} ; justifiée ${F(n(v, 'deductibleJustifiee'))}.`, droit: 'Le droit à déduction suppose une facture régulière (art. 23 Loi 004/2003 ; conditions de l’O.-L. n° 10/001, articles non intégrés).', textes: ['L23052.23'], consequence: `Déduction à rejeter : ${F(n(v, 'g17') - deductible)}.` });
+  if (collectee > n(v, 'b9') + 0.5) m.push({ id: 'tva.ca', gravite: 'majeur', libelle: 'TVA collectée minorée', faits: `Collectée reconstituée ${F(collectee)} ; déclarée ${F(n(v, 'b9'))}.`, droit: 'Rapprochement du chiffre d’affaires comptable et des bases déclarées (contrôle sur pièces).' + (debut >= '2026-01-01' ? ' Taux applicables : art. 35 O.-L. n° 10/001 (LF n° 25/060, LFR n° 26/032).' : ''), textes: debut >= '2026-01-01' ? ['LF25060.46', 'LFR26032.13'] : [], consequence: `TVA éludée : ${F(collectee - n(v, 'b9'))}` + (n(v, 'ca8') || n(v, 'ca5') || n(v, 'ca1') ? '.' : ` (base correspondante au taux normal : ${F((collectee - n(v, 'b9')) / t)}).`) });
+  if (deductible + 0.5 < n(v, 'g17')) m.push({ id: 'tva.ded', gravite: 'majeur', libelle: 'TVA déduite non justifiée', faits: `Déduite ${F(n(v, 'g17'))} ; justifiée ${F(n(v, 'deductibleJustifiee'))}.`, droit: 'Le droit à déduction suppose une facture régulière (art. 23 Loi 004/2003 ; conditions de l’O.-L. n° 10/001, articles non intégrés).' + (debut >= '2026-01-01' ? ' N’est pas déductible la TVA d’une facture émise par une personne introuvable à l’adresse communiquée ou portant une adresse introuvable (art. 42 pt 4, art. 47 LF n° 25/060).' : ''), textes: debut >= '2026-01-01' ? ['LF25060.24', 'LF25060.47'] : ['L23052.23'], consequence: `Déduction à rejeter : ${F(n(v, 'g17') - deductible)}.` });
   controlePieces([
-    { id: 'tva.ventes', libelle: 'Factures de vente du mois', textes: ['L23052.23'] },
+    { id: 'tva.ventes', libelle: debut >= '2026-01-01' ? 'Factures normalisées de vente du mois' : 'Factures de vente du mois', textes: debut >= '2026-01-01' ? ['LF25060.24'] : ['L23052.23'] },
     { id: 'tva.achats', libelle: 'Factures d’achat justifiant la TVA déduite', textes: ['L004.52'] },
   ], v, ctx, m, etapes);
   const manq = manquantes(MODULE_TVA.champs, v);
@@ -147,6 +180,6 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
 }
 export const MODULE_TVA: Module = {
   id: 'TVA', impot: 'TVA', libelle: 'TVA – déclaration mensuelle', regime: 'commun', periodicite: 'mensuel',
-  resume: 'Taux général 16 % ; TVA collectée − TVA déductible justifiée ± régularisations ; déclaration et paiement au plus tard le 15 du mois suivant, même « Néant » (art. 60 O.-L. 10/001). Taux réduits de la LFR 26/032 non intégrés (texte non lu).',
-  textes: ['TVA.60', 'L23052.23'], champs: CHAMPS_TVA, pieces: [], calculer: calculerTVA,
+  resume: 'Taux normal 16 % ; depuis 2026, taux réduits et taux zéro (art. 35 O.-L. 10/001) : 1 % et 5 % (LF n° 25/060, à partir du 01/01/2026), puis 8 %, 5 % et 1 % (LFR n° 26/032, à partir du 07/08/2026), 0 % à l’exportation. TVA collectée − TVA déductible justifiée ± régularisations ; déclaration et paiement au plus tard le 15 du mois suivant, même « Néant » (art. 60).',
+  textes: ['TVA.60', 'LF25060.48', 'LF25060.46', 'LFR26032.13', 'LFR26032.12', 'LF25060.47', 'L23052.23', 'LF25060.24'], champs: CHAMPS_TVA, pieces: [], calculer: calculerTVA,
 };
