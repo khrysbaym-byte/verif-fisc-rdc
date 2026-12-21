@@ -173,7 +173,7 @@ export const MODULE_IRPP_PE: Module = {
     { id: 'datePaiement1', libelle: 'Date de paiement de la 1re quotité', type: 'date', groupe: 'declaration' },
     { id: 'paye2', libelle: '2e quotité payée', type: 'montant', groupe: 'declaration' },
     { id: 'datePaiement2', libelle: 'Date de paiement de la 2e quotité', type: 'date', groupe: 'declaration' },
-    { id: 'ca', libelle: 'Chiffre d’affaires HT de l’année', type: 'montant', groupe: 'comptabilite', requis: true },
+    { id: 'ca', libelle: 'Chiffre d’affaires HT de l’année (cumul vente + services si les deux activités sont exercées)', type: 'montant', groupe: 'comptabilite', requis: true, aide: 'Activités concomitantes : 1 % ou 2 % du cumul des chiffres d’affaires selon l’activité principale (Notions essentielles IS-IRPP, DGI, p. 6).' },
     { id: 'activite', libelle: 'Activité principale', type: 'choix', groupe: 'comptabilite', requis: true, options: [{ v: 'vente', l: 'Vente (1 %)' }, { v: 'service', l: 'Prestations de services (2 %)' }] },
   ],
   pieces: [], calculer: calculerPE,

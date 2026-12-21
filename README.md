@@ -106,12 +106,18 @@ Résolus par le texte officiel :
   - TVA calculée par taux (16 %, 8 %, 5 %, 1 %, 0 %), avec signalement d’un taux utilisé hors de sa période ;
   - fiches « Textes 2026 » dans le Guide.
 
+## Documents intégrés en v6
+
+- **Notions essentielles IS-IRPP (DGI, 8 p.)**, lues en entier : champ de l’IS et de l’IRPP, déclaration (formulaire signé et attestation bancaire), exemptions et exonérations, activités mixtes des petites entreprises (1 % ou 2 % du cumul des CA). Le document confirme les taux, le barème et les échéances d’acomptes déjà appliqués. Ajouts : fiches du Guide, pièces « justificatif d’exemption » et « fichiers comptables dématérialisés » dans le contrôle IS, liste des pièces TVA.
+- **Loi IS/IRPP, version du Sénat (novembre 2023)** : comparée au texte du JO sur toutes les valeurs utilisées. Aucune différence relevée (Guide › Écarts résolus).
+- **Rapport sur les dépenses fiscales 2024** (annexé à la LF n° 25/060) : seule la liste des régimes dérogatoires à justifier est reprise (fiche du Guide).
+
 ## Développement
 
 ```bash
 npm install
 npm run dev            # serveur local
-npm test               # 100 tests (cas chiffrés des documents et des textes)
+npm test               # 104 tests (cas chiffrés des documents et des textes)
 npm run build          # version web/PWA → dist/
 npm run build:artifact # variante pour l’aperçu claude.ai → dist-artifact/
 npm run build:native   # variante application Android/iOS → dist-native/ + synchronisation Capacitor

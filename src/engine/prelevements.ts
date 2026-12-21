@@ -110,6 +110,11 @@ export const MODULE_IM = moduleRetenue({
 });
 
 // ---------------- TVA mensuelle ----------------
+const PIECES_TVA: PieceRequise[] = [
+  { id: 'tva.ventes', libelle: 'Factures de vente du mois (factures normalisées à partir du 01/01/2026)', textes: ['L23052.23', 'LF25060.24'] },
+  { id: 'tva.achats', libelle: 'Factures d’achat justifiant la TVA déduite (fournisseurs identifiables à leur adresse)', textes: ['L004.52', 'LF25060.47'] },
+  { id: 'tva.export', libelle: 'Justificatifs des exportations (taux 0 %)', textes: ['LF25060.46'], condition: (v) => n(v, 'ca0') > 0, conditionLibelle: 'exportations déclarées' },
+];
 const CHAMPS_TVA: Champ[] = [
   ...DECL('TVA à verser (ligne 22)').map((c) => (c.id === 'declare' ? { ...c, requis: false, aide: 'Laissé vide : calculé à partir des lignes déclarées.' } : c)),
   { id: 'b9', libelle: 'TVA collectée déclarée (ligne 9)', type: 'montant', groupe: 'declaration', requis: true },
@@ -171,15 +176,12 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
   });
   if (collectee > n(v, 'b9') + 0.5) m.push({ id: 'tva.ca', gravite: 'majeur', libelle: 'TVA collectée minorée', faits: `Collectée reconstituée ${F(collectee)} ; déclarée ${F(n(v, 'b9'))}.`, droit: 'Rapprochement du chiffre d’affaires comptable et des bases déclarées (contrôle sur pièces).' + (debut >= '2026-01-01' ? ' Taux applicables : art. 35 O.-L. n° 10/001 (LF n° 25/060, LFR n° 26/032).' : ''), textes: debut >= '2026-01-01' ? ['LF25060.46', 'LFR26032.13'] : [], consequence: `TVA éludée : ${F(collectee - n(v, 'b9'))}` + (n(v, 'ca8') || n(v, 'ca5') || n(v, 'ca1') ? '.' : ` (base correspondante au taux normal : ${F((collectee - n(v, 'b9')) / t)}).`) });
   if (deductible + 0.5 < n(v, 'g17')) m.push({ id: 'tva.ded', gravite: 'majeur', libelle: 'TVA déduite non justifiée', faits: `Déduite ${F(n(v, 'g17'))} ; justifiée ${F(n(v, 'deductibleJustifiee'))}.`, droit: 'Le droit à déduction suppose une facture régulière (art. 23 Loi 004/2003 ; conditions de l’O.-L. n° 10/001, articles non intégrés).' + (debut >= '2026-01-01' ? ' N’est pas déductible la TVA d’une facture émise par une personne introuvable à l’adresse communiquée ou portant une adresse introuvable (art. 42 pt 4, art. 47 LF n° 25/060).' : ''), textes: debut >= '2026-01-01' ? ['LF25060.24', 'LF25060.47'] : ['L23052.23'], consequence: `Déduction à rejeter : ${F(n(v, 'g17') - deductible)}.` });
-  controlePieces([
-    { id: 'tva.ventes', libelle: debut >= '2026-01-01' ? 'Factures normalisées de vente du mois' : 'Factures de vente du mois', textes: debut >= '2026-01-01' ? ['LF25060.24'] : ['L23052.23'] },
-    { id: 'tva.achats', libelle: 'Factures d’achat justifiant la TVA déduite', textes: ['L004.52'] },
-  ], v, ctx, m, etapes);
+  controlePieces(PIECES_TVA, v, ctx, m, etapes);
   const manq = manquantes(MODULE_TVA.champs, v);
   return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [{ libelle: 'Solde reconstitué', montant: solde }, { libelle: 'Solde déclaré', montant: decl.solde }, { libelle: 'Écart', montant: r2(solde - decl.solde) }] };
 }
 export const MODULE_TVA: Module = {
   id: 'TVA', impot: 'TVA', libelle: 'TVA – déclaration mensuelle', regime: 'commun', periodicite: 'mensuel',
   resume: 'Taux normal 16 % ; depuis 2026, taux réduits et taux zéro (art. 35 O.-L. 10/001) : 1 % et 5 % (LF n° 25/060, à partir du 01/01/2026), puis 8 %, 5 % et 1 % (LFR n° 26/032, à partir du 07/08/2026), 0 % à l’exportation. TVA collectée − TVA déductible justifiée ± régularisations ; déclaration et paiement au plus tard le 15 du mois suivant, même « Néant » (art. 60).',
-  textes: ['TVA.60', 'LF25060.48', 'LF25060.46', 'LFR26032.13', 'LFR26032.12', 'LF25060.47', 'L23052.23', 'LF25060.24'], champs: CHAMPS_TVA, pieces: [], calculer: calculerTVA,
+  textes: ['TVA.60', 'LF25060.48', 'LF25060.46', 'LFR26032.13', 'LFR26032.12', 'LF25060.47', 'L23052.23', 'LF25060.24'], champs: CHAMPS_TVA, pieces: PIECES_TVA, calculer: calculerTVA,
 };

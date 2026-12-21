@@ -35,6 +35,42 @@ export const FICHES: Fiche[] = [
       'Prestataires de services non-résidents : 14 % du montant brut des factures, retenu à la source par le bénéficiaire des services (art. 144) ; déclaration et paiement au 15 du mois qui suit le paiement des factures (art. 22 bis).',
       'Personnel expatrié : prélèvement exceptionnel de 25 % du montant brut des rémunérations (art. 148), versé dans les quinze jours du mois suivant (art. 19).',
     ], sources: [{ doc: 'LOI23053', loc: 'p. 43', art: 'art. 144 et 148' }, { doc: 'LOI23052', loc: 'p. 5', art: 'art. 19 et 22 bis' }] },
+  // ------------------------------------------------------------------ NOTIONS ESSENTIELLES IS-IRPP (DGI)
+  { id: 'ne.is.champ', theme: 'Notions essentielles IS-IRPP (DGI)', titre: 'IS : qui est concerné, où et comment déclarer',
+    points: [
+      'L’IS est un prélèvement assis sur l’ensemble des bénéfices réalisés par les sociétés et autres personnes morales.',
+      'En raison de leur forme : sociétés anonymes, SARL, sociétés par actions simplifiées.',
+      'En raison de leur activité : sociétés coopératives ; personnes morales de droit public se livrant à une exploitation ou à des opérations à caractère lucratif ; sociétés de fait ou créées de fait ; associations momentanées ; sociétés civiles exerçant une activité économique.',
+      'Sur option pour l’IS : sociétés en nom collectif, sociétés en commandite simple, sociétés en participation.',
+      'Déclaration au plus tard le 30 avril de l’année suivante, sur le formulaire obtenu auprès de l’Administration, rempli, daté et signé par le redevable ou son représentant, accompagné de l’attestation de paiement délivrée par la banque ; dépôt auprès du service gestionnaire territorialement compétent.',
+      'Taux 30 % du bénéfice net imposable ; 1 % du CA annuel en cas de résultat déficitaire ou si l’impôt au taux est inférieur à 1 % du CA. Trois acomptes (30 %, 30 %, 20 %) au plus tard les 25 juillet, 25 septembre et 25 novembre ; solde au 30 avril.',
+    ], sources: [{ doc: 'ISIRPP', loc: 'p. 2-3 (rubriques I à VII de la partie IS)' }] },
+  { id: 'ne.is.exempt', theme: 'Notions essentielles IS-IRPP (DGI)', titre: 'IS : exemptions et exonérations',
+    points: [
+      'Exemptés : l’État, les Provinces, les ETD, les établissements publics (selon leurs statuts) et les organismes de droit public financés uniquement par des subventions budgétaires.',
+      'Exemptées : les coopératives de production, transformation, conservation et vente de produits agricoles, de l’élevage et de la pêche.',
+      'Exemptées : les associations sans but lucratif constituées conformément à la loi ; ainsi que, pour les profits réalisés lors de foires, expositions, réunions sportives et autres manifestations publiques correspondant à leur objet statutaire, organisées avec le concours des ETD ou d’organismes publics locaux.',
+      'Exemptés : les établissements d’utilité publique et les ONG (conditions fixées par voie réglementaire) ; les établissements privés d’enseignement national organisant exclusivement un enseignement technique, professionnel ou spécial.',
+      'Exonérés : les groupements d’intérêt économique, pour la quote-part du bénéfice distribuée à leurs membres personnes physiques ; sous réserve de réciprocité, les entreprises étrangères pour les bénéfices tirés de navires, aéronefs, véhicules ou autres moyens de transport faisant escale en RDC pour y charger marchandises ou passagers.',
+      'En contrôle : demander les statuts et la pièce justifiant l’exemption invoquée. Le document DGI ne cite pas les articles de la Loi 23/053 correspondants.',
+    ], sources: [{ doc: 'ISIRPP', loc: 'p. 3-4 (rubriques VIII et IX)' }] },
+  { id: 'ne.irpp', theme: 'Notions essentielles IS-IRPP (DGI)', titre: 'IRPP : personnes, revenus, paiement, exemptions',
+    points: [
+      'L’IRPP frappe le revenu net global, somme des revenus nets catégoriels dont dispose une personne physique au cours de l’année d’imposition.',
+      'Concernés : les résidents (quelle que soit leur nationalité et la source de leurs revenus) ; les non-résidents ayant des revenus de source congolaise ; les salariés résidant hors de RDC qui y exercent une activité rétribuée, si l’employeur y est résident ou établi.',
+      'Revenus catégoriels : salaires et assimilés ; revenus de capitaux mobiliers ; plus-values ; bénéfices des activités commerciales, industrielles, immobilières et artisanales ; bénéfices des professions non commerciales ; bénéfices agricoles.',
+      'Barème : 3 % jusqu’à 1 944 000 FC ; 15 % de 1 944 001 à 21 600 000 FC ; 30 % de 21 600 001 à 43 200 000 FC ; 40 % au-delà ; impôt plafonné à 30 % de la base imposable.',
+      'Retenues à la source : barème pour les salaires ; 20 % pour les RCM ; 20 % pour les plus-values. Grandes et moyennes entreprises, et petites entreprises ayant opté pour le réel : trois acomptes 30/30/20 % au 25 juillet, 25 septembre, 25 novembre.',
+      'Petites entreprises au forfait : deux quotités de 60 % et 40 % de 1 % du CA (vente) ou 2 % (services). Activités de vente et de service exercées ensemble : 1 % ou 2 % du cumul des chiffres d’affaires selon que l’activité principale est la vente ou le service.',
+      'Micro-entreprises : forfait équivalent en FC de 30 USD, payé au plus tard le 30 avril.',
+      'Exemptés : fonctionnaires et agents internationaux des organisations internationales ; diplomates et agents consulaires accrédités en RDC (sous réserve de réciprocité) ; contribuables dispensés de patente selon la législation sur le petit commerce.',
+    ], sources: [{ doc: 'ISIRPP', loc: 'p. 4 à 7 (partie IRPP)' }] },
+  { id: 'ne.derog', theme: 'Notions essentielles IS-IRPP (DGI)', titre: 'Régimes dérogatoires : avantages à justifier',
+    points: [
+      'Le rapport sur les dépenses fiscales 2024 (annexé à la LF n° 25/060) recense des avantages fiscaux sous plusieurs formes : abattement, crédit d’impôt, charge forfaitaire, déduction, exonération, exemption, non-imposition, prise en charge de la fiscalité par l’État, taux réduit, report d’imposition, suspension de la perception.',
+      'Principaux régimes dérogatoires qui génèrent ces avantages : Code minier, zones économiques, Code des investissements, ONG, ASBL et établissements d’utilité publique, marchés publics à financement extérieur, projets de coopération, conventions particulières, suspension de la TVA sur les produits de première nécessité.',
+      'En contrôle : tout avantage invoqué (exonération, taux réduit, suspension) doit reposer sur un texte ou un acte d’agrément en vigueur pour la période, et être justifié par une pièce. À défaut, le droit commun s’applique.',
+    ], sources: [{ doc: 'DF2024', loc: 'p. 227-228', art: 'chapitre 2' }] },
   // ------------------------------------------------------------------ TEXTES 2026 (LF 25/060, LFR 26/032)
   { id: 't26.vigueur', theme: 'Textes 2026 : LF n° 25/060 et LFR n° 26/032', titre: 'Entrée en vigueur et portée',
     points: [

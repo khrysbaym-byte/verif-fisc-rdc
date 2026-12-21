@@ -41,6 +41,8 @@ function champsBenefice(is: boolean): Champ[] {
       { id: 'interetsLies', libelle: 'Intérêts versés à des entités liées (art. 42)', type: 'montant', groupe: 'comptabilite', textes: ['L23053.42'] },
       { id: 'resultatRetraite', libelle: 'Résultat retraité (art. 42 : résultat des activités ordinaires + intérêts, IS, provisions et amortissements déductibles)', type: 'montant', groupe: 'comptabilite' },
       { id: 'entitesLiees', libelle: 'Entreprise dépendante d’un groupe étranger (prix de transfert)', type: 'bool', groupe: 'controle', textes: ['L23052.24ter', 'L23053.53'] },
+      { id: 'exemption', libelle: 'Exemption ou exonération d’IS invoquée par le contribuable', type: 'bool', groupe: 'controle', aide: 'Cas listés dans Guide › Notions essentielles IS-IRPP : État et organismes publics, coopératives agricoles, ASBL, ONG, enseignement technique, GIE, transport international sous réciprocité.' },
+      { id: 'comptaInformatisee', libelle: 'Comptabilité tenue au moyen d’un système informatisé', type: 'bool', groupe: 'controle', textes: ['LFR26032.11'] },
       { id: 'impotReference', libelle: 'IS de l’exercice précédent + suppléments (base des acomptes, art. 57 bis)', type: 'montant', groupe: 'controle', textes: ['LF25060.31'] },
       { id: 'acompte1', libelle: '1er acompte versé', type: 'montant', groupe: 'declaration' },
       { id: 'dateAcompte1', libelle: 'Date du 1er acompte', type: 'date', groupe: 'declaration' },
@@ -67,7 +69,9 @@ const PIECES_IS: PieceRequise[] = [
   { id: 'is.dons', libelle: 'Relevé des versements (montants, dates, bénéficiaires)', textes: ['L23053.44'], condition: (v) => n(v, 'dons') > 0, conditionLibelle: 'dons déduits' },
   { id: 'is.tp', libelle: 'Déclaration annuelle des prix de transfert, par voie électronique, dans le délai de la déclaration IS', textes: ['LF25060.26', 'LF25060.25'], condition: (v) => b(v, 'entitesLiees'), conditionLibelle: 'entreprise liée à des entreprises situées hors de RDC et soumise à l’obligation documentaire (CA HT ou actif brut ≥ 10 milliards FC, art. 24 bis)', sanction: 'Amende de 100 000 000 FC (art. 93 bis, modifié par l’art. 34 LF n° 25/060).' },
   { id: 'is.pvag', libelle: 'Procès-verbal de l’Assemblée générale ordinaire approuvant les états financiers (dépôt dans les dix jours)', textes: ['LF25060.19'] },
-  { id: 'is.paiement', libelle: 'Attestation de paiement délivrée par la banque', textes: [], sources: [{ doc: 'DEPLIANT_IS' }] },
+  { id: 'is.paiement', libelle: 'Formulaire de déclaration daté et signé, accompagné de l’attestation de paiement délivrée par la banque', textes: [], sources: [{ doc: 'ISIRPP', loc: 'p. 2' }, { doc: 'DEPLIANT_IS' }] },
+  { id: 'is.exemption', libelle: 'Statuts et justificatif de l’exemption ou de l’exonération invoquée', textes: [], sources: [{ doc: 'ISIRPP', loc: 'p. 3-4' }], condition: (v) => b(v, 'exemption'), conditionLibelle: 'exemption ou exonération invoquée' },
+  { id: 'is.fichiers', libelle: 'Copie des fichiers des écritures comptables sous forme dématérialisée (vérifications à partir du 07/08/2026)', textes: ['LFR26032.11'], condition: (v) => b(v, 'comptaInformatisee'), conditionLibelle: 'comptabilité informatisée' },
 ];
 const PIECES_IBP: PieceRequise[] = [
   { id: 'ibp.ef', libelle: 'États financiers (bilan, compte de résultat, TFT, notes)', textes: ['L004.13'], sanction: 'Absence d’annexes : 100 000 FC par annexe, 200 000 FC en récidive (art. 93).' },

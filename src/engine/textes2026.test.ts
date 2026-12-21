@@ -109,3 +109,31 @@ describe('Prélèvement de 20 % sur RCM et revenus passifs des non-résidents', 
     expect(MODULE_RCMNR.textes).toEqual(expect.arrayContaining(['LF25060.39', 'LFR26032.18', 'LF25060.35']));
   });
 });
+
+describe('v6 : Notions essentielles IS-IRPP, version du Sénat, pièces', () => {
+  it('fiches DGI présentes, sourcées avec la page', async () => {
+    const { FICHES } = await import('../knowledge/guide');
+    const ne = FICHES.filter((f) => f.id.startsWith('ne.'));
+    expect(ne.length).toBeGreaterThanOrEqual(4);
+    for (const f of ne) expect(f.sources.every((s) => !!s.loc), f.id).toBe(true);
+    expect(FICHES.find((f) => f.id === 'ne.irpp')!.points.join(' ')).toContain('cumul des chiffres d’affaires');
+  });
+  it('comparaison Sénat / JO consignée', () => {
+    expect(ECARTS_RESOLUS.find((e) => e.id === 'ecart.senat')).toBeDefined();
+    expect(DOCS.SENAT23).toBeDefined();
+  });
+  it('TVA : liste de pièces affichable, justificatif d’exportation si taux 0 %', () => {
+    expect(MODULE_TVA.pieces.map((p) => p.id)).toEqual(['tva.ventes', 'tva.achats', 'tva.export']);
+    const sans = MODULE_TVA.calculer({ deposee: true, dateDepot: '2026-10-10', b9: 0, g17: 0, caTaxable: 0, deductibleJustifiee: 0 }, ctx('2026-09'));
+    const avec = MODULE_TVA.calculer({ deposee: true, dateDepot: '2026-10-10', b9: 0, g17: 0, caTaxable: 0, ca0: 1_000_000, deductibleJustifiee: 0 }, ctx('2026-09'));
+    expect(sans.manquements.map((m) => m.id)).not.toContain('piece:tva.export');
+    expect(avec.manquements.map((m) => m.id)).toContain('piece:tva.export');
+  });
+  it('IS : justificatif d’exemption et fichiers comptables exigés selon la situation', () => {
+    const ids = MODULE_IS.pieces.map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['is.exemption', 'is.fichiers']));
+    const r = MODULE_IS.calculer({ deposee: true, dateDepot: '2027-04-20', exemption: true, comptaInformatisee: true }, ctx('2026'));
+    const m = r.manquements.map((x) => x.id);
+    expect(m).toEqual(expect.arrayContaining(['piece:is.exemption', 'piece:is.fichiers']));
+  });
+});
