@@ -1,5 +1,7 @@
 // GÉNÉRÉ par scratchpad/scripts/gen_textes.py — ne pas éditer à la main (sauf l'import de textes2026.ts, maintenu à la main).
 import { TEXTES_2026, REMPLACES_2026 } from './textes2026';
+import { TEXTES_MINIER } from './textesMinier';
+import { TEXTES_23053 } from './textes23053';
 // « extrait » = texte copié de l'édition officielle DGI du Code des impôts (à jour au 10/07/2023).
 // « résumé » = reformulation fidèle d'un article lu dans le Journal officiel (n° spécial du 29/12/2023, scan),
 // les montants ayant été vérifiés sur l'image. Les articles fiscaux de la LF n° 25/060 et de la LFR n° 26/032
@@ -1050,6 +1052,8 @@ export const TEXTES: Texte[] = [
 ];
 
 TEXTES.push(...TEXTES_2026);
+TEXTES.push(...TEXTES_MINIER);
+for (const t of TEXTES_23053) if (!TEXTES.some((x) => x.id === t.id)) TEXTES.push(t);
 for (const t of TEXTES) if (REMPLACES_2026[t.id]) t.modifie = t.modifie ? `${t.modifie} ; ${REMPLACES_2026[t.id]}` : REMPLACES_2026[t.id];
 
 let IDX = new Map(TEXTES.map((t) => [t.id, t]));

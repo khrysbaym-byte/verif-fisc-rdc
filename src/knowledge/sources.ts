@@ -27,6 +27,8 @@ export const DOCS: Record<string, DocRef> = {
   NS0025: { id: 'NS0025', titre: 'Note de service n° 0025 – missions de contre-vérification', nature: 'Note de service DGI' },
   NS093: { id: 'NS093', titre: 'Note de service NS-093 du 03/08/2020 – orientation du contrôle fiscal', nature: 'Note de service DGI' },
   JJL: { id: 'JJL', titre: 'Procédures fiscales (Prof. JJL, 49 p.)', nature: 'Cours ENF' },
+  KABWA_IS: { id: 'KABWA_IS', titre: 'Module de formation DGI – Impôt sur les sociétés (Loi n° 23/053), 100 p.', nature: 'Support de formation (le Journal officiel prévaut)' },
+  KABWA_IRPP: { id: 'KABWA_IRPP', titre: 'Module de formation DGI – Impôt sur le revenu des personnes physiques (Loi n° 23/053), 89 p.', nature: 'Support de formation (le Journal officiel prévaut)' },
   ISIRPP: { id: 'ISIRPP', titre: 'Notions essentielles IS-IRPP – Loi n° 23/053 du 30/11/2023 (DGI, www.dgi.gouv.cd, 8 p.)', nature: 'Document DGI' },
   DF2024: { id: 'DF2024', titre: 'Rapport sur les dépenses fiscales 2024 – annexé à la LF n° 25/060 (Tome I Recettes, partie V)', nature: 'Document budgétaire officiel' },
   SENAT23: { id: 'SENAT23', titre: 'Loi relative à l’IS et à l’IRPP – version adoptée par le Sénat (novembre 2023, 65 p.) : sert uniquement à comparer avec le JO', nature: 'Texte parlementaire (non promulgué)' },

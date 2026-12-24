@@ -14,6 +14,35 @@ const COLS_PERTES = [
   { id: 'exercice', libelle: 'Exercice déficitaire (AAAA)', type: 'nombre' as const },
   { id: 'montant', libelle: 'Perte restant à reporter (FC)', type: 'montant' as const },
 ];
+const COLS_PERTES_IS = [
+  ...COLS_PERTES,
+  { id: 'nonDeclaree', libelle: 'Déclaration non déposée malgré la mise en demeure', type: 'bool' as const },
+  { id: 'etranger', libelle: 'Perte d’une entreprise exploitée hors RDC', type: 'bool' as const },
+];
+const M = (id: string, libelle: string, textes: string[], aide?: string): Champ => ({ id, libelle, type: 'montant', groupe: 'controle', textes, ...(aide ? { aide } : {}) });
+/** Réintégrations légales v7 (Loi 23/053), chacune réintégrée en totalité. */
+export const REINT_TOTALES: { id: string; libelle: string; textes: string[]; motif: string }[] = [
+  { id: 'r.isComptabilise', libelle: 'IS, minimum de perception ou impôts établis d’office comptabilisés en charges', textes: ['L23053.45'], motif: 'non déductibles (art. 45)' },
+  { id: 'r.impotsTardifs', libelle: 'Autres impôts, droits et taxes acquittés hors délai', textes: ['L23053.45'], motif: 'seuls les impôts acquittés dans le délai sont déductibles (art. 45)' },
+  { id: 'r.amendes', libelle: 'Amendes, transactions, confiscations, pénalités et honoraires y afférents', textes: ['L23053.50'], motif: 'non déductibles (art. 50, 3°)' },
+  { id: 'r.provisions', libelle: 'Provisions non admises (hors gisements miniers, crédit et microfinance, assurances certifiées)', textes: ['L23053.50'], motif: 'non déductibles (art. 50, 5°)' },
+  { id: 'r.personnelles', libelle: 'Dépenses personnelles et dépenses somptuaires (chasse, pêche, plaisance, résidences d’agrément…)', textes: ['L23053.50'], motif: 'non déductibles (art. 50, 1° et 6°)' },
+  { id: 'r.location', libelle: 'Charges et amortissements de biens donnés en location (hors crédit-bail agréé BCC)', textes: ['L23053.50'], motif: 'non déductibles (art. 50, 4°)' },
+  { id: 'r.siegeEtranger', libelle: 'Établissement stable : frais du siège étranger et frais exposés à l’étranger', textes: ['L23053.50'], motif: 'non déductibles (art. 50, 7°)' },
+  { id: 'r.etnc', libelle: 'Sommes versées à des personnes établies dans un État ou territoire non coopératif', textes: ['L23053.48'], motif: 'non déductibles (art. 48)' },
+  { id: 'r.lieesSansPreuve', libelle: 'Sommes versées à des personnes liées sans preuve du service, de sa non-disponibilité en RDC ou du prix de pleine concurrence', textes: ['L23053.46'], motif: 'triple condition non remplie (art. 46)' },
+  { id: 'r.privilegie', libelle: 'Sommes versées à des personnes situées dans un pays à régime fiscal privilégié sans preuve de réalité ou de pleine concurrence', textes: ['L23053.47'], motif: 'conditions non remplies (art. 47)' },
+  { id: 'r.donsNonEligibles', libelle: 'Dons à des bénéficiaires non éligibles ou établis hors RDC (avant plafond de 0,5 %)', textes: ['L23053.44'], motif: 'bénéficiaires non visés par l’art. 44' },
+  { id: 'r.commissionsAnonymes', libelle: 'Commissions, honoraires et rétributions sans identification des bénéficiaires', textes: ['L23053.26', 'L23053.117'], motif: 'ajoutés au bénéfice (art. 26) ; IRPP au taux le plus élevé à charge de la société (art. 117)' },
+  { id: 'r.remNonDeclarees', libelle: 'Rémunérations non soumises à l’IRPP ou non déclarées aux impôts correspondants', textes: ['L23053.21', 'L23053.24'], motif: 'non déductibles (art. 21 et 24)' },
+  { id: 'r.remExcessives', libelle: 'Rémunérations exagérées ou fictives d’associés dirigeants', textes: ['L23053.22'], motif: 'considérées comme bénéfices distribués (art. 22) : retenue RCM à examiner' },
+  { id: 'r.fondsPropres', libelle: 'Rémunération des fonds propres, intérêts des capitaux de l’associé unique', textes: ['L23053.39'], motif: 'non déductibles (art. 39)' },
+  { id: 'r.reevaluation', libelle: 'Supplément d’amortissement résultant d’une réévaluation', textes: ['L23053.133'], motif: 'neutralité de la réévaluation (art. 133)' },
+  { id: 'r.subventionNonRapportee', libelle: 'Quote-part de subvention d’équipement non rapportée au résultat (art. 18)', textes: ['L23053.18'], motif: 'à rapporter au rythme des amortissements ou par fractions (art. 18)' },
+  { id: 'r.ecartsConversion', libelle: 'Écarts de conversion mal traités (gain latent sur avoirs non pris en compte, perte latente sur créances ou dettes déduite)', textes: ['L23053.17'], motif: 'art. 17' },
+  { id: 'r.degrevement', libelle: 'Dégrèvement d’un impôt déductible non porté en produit', textes: ['L23053.14', 'L23053.45'], motif: 'produit imposable de l’exercice où la société en est avisée (art. 14, 10° et 45)' },
+  { id: 'r.interetsLiesConditions', libelle: 'Intérêts à une entité liée : principal non remboursé dans les 5 ans ou taux supérieur à la moyenne du pays du prêteur', textes: ['L23053.42'], motif: 'conditions 1° et 2° de l’art. 42 non remplies' },
+];
 
 function champsBenefice(is: boolean): Champ[] {
   const c: Champ[] = [
@@ -29,7 +58,7 @@ function champsBenefice(is: boolean): Champ[] {
     { id: 'caComptable', libelle: 'Chiffre d’affaires HT selon la comptabilité', type: 'montant', groupe: 'comptabilite', requis: true },
     { id: 'reintegrations', libelle: 'Autres réintégrations (charges non déductibles, produits omis…)', type: 'table', groupe: 'controle', colonnes: COLS_REINT },
     { id: 'deductions', libelle: 'Déductions (produits non imposables justifiés…)', type: 'table', groupe: 'controle', colonnes: COLS_REINT },
-    { id: 'pertes', libelle: 'Pertes antérieures reportables', type: 'table', groupe: 'comptabilite', colonnes: COLS_PERTES },
+    { id: 'pertes', libelle: 'Pertes antérieures reportables', type: 'table', groupe: 'comptabilite', colonnes: is ? COLS_PERTES_IS : COLS_PERTES },
   ];
   if (is) {
     c.push(
@@ -40,6 +69,25 @@ function champsBenefice(is: boolean): Champ[] {
       { id: 'redevancesLiees', libelle: 'Redevances versées à des entités liées (art. 43)', type: 'montant', groupe: 'comptabilite', textes: ['L23053.43'] },
       { id: 'interetsLies', libelle: 'Intérêts versés à des entités liées (art. 42)', type: 'montant', groupe: 'comptabilite', textes: ['L23053.42'] },
       { id: 'resultatRetraite', libelle: 'Résultat retraité (art. 42 : résultat des activités ordinaires + intérêts, IS, provisions et amortissements déductibles)', type: 'montant', groupe: 'comptabilite' },
+      ...REINT_TOTALES.map((r) => M(r.id, r.libelle, r.textes)),
+      M('rdDeduite', 'R&D appliquée (projets individualisés) déduite sur l’exercice', ['L23053.49']),
+      M('rdBase', 'Total des dépenses de R&D engagées à l’exercice précédent et aux trois antérieurs (base d’amortissement)', ['L23053.49'], 'Amortissement de 25 % l’an sur les 4 exercices suivant l’engagement.'),
+      M('interetsAssocies', 'Intérêts des comptes courants d’associés comptabilisés', ['L23053.40']),
+      M('avancesAssocies', 'Sommes mises à disposition par les associés (moyenne de l’exercice)', ['L23053.40']),
+      { id: 'tauxBCC', libelle: 'Taux des avances de la BCC pendant l’exercice', type: 'taux', groupe: 'controle', textes: ['L23053.40'] },
+      { id: 'conventionAssocies', libelle: 'Convention de prêt écrite et enregistrée', type: 'bool', groupe: 'controle', textes: ['L23053.40'] },
+      { id: 'capitalLibere', libelle: 'Capital social entièrement libéré', type: 'bool', groupe: 'controle', textes: ['L23053.40'] },
+      M('avancesDirigeants', 'Dont sommes mises à disposition par les associés dirigeants', ['L23053.40']),
+      M('capitalLibereMontant', 'Capital social libéré', ['L23053.40']),
+      M('dejaImposes', 'Revenus déjà imposés inclus dans le résultat (retenue libératoire subie)', ['L23053.55']),
+      { id: 'changementExploitation', libelle: 'Achat d’une entreprise déficitaire, changement complet d’activité ou transformation profonde', type: 'bool', groupe: 'controle', textes: ['L23053.52'] },
+      { id: 'nonResident', libelle: 'Société non-résidente', type: 'bool', groupe: 'controle', textes: ['L23053.7'] },
+      { id: 'es.installation', libelle: 'Non-résident : installation fixe en RDC (bureau, agence, dépôt, chantier d’extraction…)', type: 'bool', groupe: 'controle', textes: ['L23053.8'] },
+      { id: 'es.moisActivite', libelle: 'Non-résident : durée d’activité ou de services en RDC (mois)', type: 'nombre', groupe: 'controle', textes: ['L23053.8'] },
+      { id: 'es.moisChantier', libelle: 'Non-résident : durée du chantier, du montage ou de la supervision (mois)', type: 'nombre', groupe: 'controle', textes: ['L23053.8'] },
+      { id: 'es.agent', libelle: 'Non-résident : agent dépendant concluant des contrats ou gérant un stock en RDC', type: 'bool', groupe: 'controle', textes: ['L23053.8'] },
+      { id: 'optionIS', libelle: 'Société de personnes ayant opté pour l’IS', type: 'bool', groupe: 'controle', textes: ['L23053.4'] },
+      { id: 'optionNotifiee3mois', libelle: 'PV d’option notifié dans les trois mois du début de l’exercice', type: 'bool', groupe: 'controle', textes: ['L23053.4'] },
       { id: 'entitesLiees', libelle: 'Entreprise dépendante d’un groupe étranger (prix de transfert)', type: 'bool', groupe: 'controle', textes: ['L23052.24ter', 'L23053.53'] },
       { id: 'exemption', libelle: 'Exemption ou exonération d’IS invoquée par le contribuable', type: 'bool', groupe: 'controle', aide: 'Cas listés dans Guide › Notions essentielles IS-IRPP : État et organismes publics, coopératives agricoles, ASBL, ONG, enseignement technique, GIE, transport international sous réciprocité.' },
       { id: 'comptaInformatisee', libelle: 'Comptabilité tenue au moyen d’un système informatisé', type: 'bool', groupe: 'controle', textes: ['LFR26032.11'] },
@@ -69,6 +117,9 @@ const PIECES_IS: PieceRequise[] = [
   { id: 'is.dons', libelle: 'Relevé des versements (montants, dates, bénéficiaires)', textes: ['L23053.44'], condition: (v) => n(v, 'dons') > 0, conditionLibelle: 'dons déduits' },
   { id: 'is.tp', libelle: 'Déclaration annuelle des prix de transfert, par voie électronique, dans le délai de la déclaration IS', textes: ['LF25060.26', 'LF25060.25'], condition: (v) => b(v, 'entitesLiees'), conditionLibelle: 'entreprise liée à des entreprises situées hors de RDC et soumise à l’obligation documentaire (CA HT ou actif brut ≥ 10 milliards FC, art. 24 bis)', sanction: 'Amende de 100 000 000 FC (art. 93 bis, modifié par l’art. 34 LF n° 25/060).' },
   { id: 'is.pvag', libelle: 'Procès-verbal de l’Assemblée générale ordinaire approuvant les états financiers (dépôt dans les dix jours)', textes: ['LF25060.19'] },
+  { id: 'is.convention', libelle: 'Convention de prêt d’associé écrite et enregistrée', textes: ['L23053.40'], condition: (v) => n(v, 'interetsAssocies') > 0, conditionLibelle: 'intérêts de comptes d’associés' },
+  { id: 'is.intragroupe', libelle: 'Contrats et preuves des services rendus par les entités liées', textes: ['L23053.46'], condition: (v) => b(v, 'entitesLiees'), conditionLibelle: 'entreprise liée' },
+  { id: 'is.subvention', libelle: 'Acte d’octroi de la subvention d’équipement', textes: ['L23053.18'], condition: (v) => n(v, 'r.subventionNonRapportee') > 0, conditionLibelle: 'subvention d’équipement' },
   { id: 'is.paiement', libelle: 'Formulaire de déclaration daté et signé, accompagné de l’attestation de paiement délivrée par la banque', textes: [], sources: [{ doc: 'ISIRPP', loc: 'p. 2' }, { doc: 'DEPLIANT_IS' }] },
   { id: 'is.exemption', libelle: 'Statuts et justificatif de l’exemption ou de l’exonération invoquée', textes: [], sources: [{ doc: 'ISIRPP', loc: 'p. 3-4' }], condition: (v) => b(v, 'exemption'), conditionLibelle: 'exemption ou exonération invoquée' },
   { id: 'is.fichiers', libelle: 'Copie des fichiers des écritures comptables sous forme dématérialisée (vérifications à partir du 07/08/2026)', textes: ['LFR26032.11'], condition: (v) => b(v, 'comptaInformatisee'), conditionLibelle: 'comptabilité informatisée' },
@@ -114,13 +165,58 @@ function calculer(is: boolean) {
         if (!n(v, 'resultatRetraite')) etapes.push({ libelle: 'Intérêts versés à des entités liées : résultat retraité non saisi, plafond de 15 % non vérifiable', resultat: '—', textes: ['L23053.42'], alerte: true });
         else rq('Intérêts à des entités liées : excédent sur 15 % du résultat retraité', n(v, 'interetsLies') - n(v, 'resultatRetraite') * ctx.taux('is.int.liees'), 'intérêts − 15 % × résultat retraité', `${F(n(v, 'interetsLies'))} − 15 % × ${F(n(v, 'resultatRetraite'))}`, ['L23053.42']);
       }
+      // v7 : réintégrations totales (Loi 23/053), chacune motivée
+      const v7: { l: string; x: number; t: string[]; motif: string }[] = [];
+      for (const r of REINT_TOTALES) {
+        const x = n(v, r.id);
+        if (x > 0) { rq('Réintégration : ' + r.libelle, x, 'montant × 100 %', F(x), r.textes); v7.push({ l: r.libelle, x, t: r.textes, motif: r.motif }); }
+      }
+      // R&D (art. 49, 6°) : 25 % l'an
+      if (n(v, 'rdDeduite') > 0) {
+        const adm = n(v, 'rdBase') * ctx.taux('is.rd.annuite');
+        const x = rq('R&D : déduction au-delà de l’annuité de 25 %', n(v, 'rdDeduite') - adm, 'R&D déduite − 25 % × dépenses des 4 exercices précédents', `${F(n(v, 'rdDeduite'))} − ${P(ctx.taux('is.rd.annuite'))} × ${F(n(v, 'rdBase'))}`, ['L23053.49']);
+        if (x > 0) v7.push({ l: 'R&D déduite au-delà de 25 % l’an', x, t: ['L23053.49'], motif: 'amortie sur les quatre exercices suivant l’engagement, à raison de 25 % l’an (art. 49, 6°)' });
+      }
+      // Comptes courants d'associés (art. 40)
+      const ia = n(v, 'interetsAssocies');
+      if (ia > 0) {
+        let x = 0; let detail = '';
+        if (!b(v, 'conventionAssocies') || !b(v, 'capitalLibere')) { x = ia; detail = 'convention écrite enregistrée ou libération totale du capital manquante'; }
+        else {
+          const tx = n(v, 'tauxBCC');
+          const adm0 = tx > 0 ? n(v, 'avancesAssocies') * (tx + ctx.taux('is.int.associes')) : ia;
+          let adm = Math.min(ia, adm0);
+          const dir = n(v, 'avancesDirigeants'), cap = n(v, 'capitalLibereMontant');
+          if (dir > 0 && cap > 0 && dir > cap && n(v, 'avancesAssocies') > 0) {
+            // Art. 40, al. 2 (lecture littérale) : sommes des dirigeants > capital libéré → leurs intérêts ne sont pas déductibles
+            adm -= adm * Math.min(1, dir / n(v, 'avancesAssocies'));
+            detail = `sommes des associés dirigeants (${F(dir)}) supérieures au capital libéré (${F(cap)}) : intérêts afférents non déductibles ; `;
+          }
+          x = ia - adm;
+          detail += tx > 0 ? `taux plafond : BCC ${P(tx)} + 2 points` : 'taux BCC non saisi : plafond non vérifiable';
+        }
+        const r = rq('Intérêts des comptes d’associés non déductibles', x, 'intérêts − intérêts admis', `${F(ia)} − ${F(ia - x)}`, ['L23053.40']);
+        if (r > 0) v7.push({ l: 'Intérêts des comptes d’associés', x: r, t: ['L23053.40'], motif: detail });
+      }
+      if (v7.length) m.push({ id: 'is.v7.reint', gravite: 'majeur', libelle: 'Charges non déductibles ou produits omis (Loi n° 23/053)',
+        faits: v7.map((x) => `${x.l} : ${F(x.x)}`).join(' ; ') + '.',
+        droit: v7.map((x) => `${x.l} – ${x.motif}`).join(' ; ') + '.', textes: [...new Set(v7.flatMap((x) => x.t))],
+        consequence: `Réintégration de ${F(v7.reduce((t, x) => t + x.x, 0))} dans la base (voir les étapes).` });
+      if (n(v, 'r.commissionsAnonymes') > 0) m.push({ id: 'is.v7.occultes', gravite: 'majeur', libelle: 'Rémunérations occultes : IRPP à charge de la société',
+        faits: `Sommes versées sans révéler l’identité des bénéficiaires : ${F(n(v, 'r.commissionsAnonymes'))}.`,
+        droit: 'Art. 117 : la société est assujettie à l’IRPP sur ces sommes au taux le plus élevé du barème (40 %), sans préjudice de l’imposition des bénéficiaires identifiés.',
+        textes: ['L23053.117', 'L23053.118'], consequence: `IRPP indicatif : ${F(r2(n(v, 'r.commissionsAnonymes') * 0.4))} (à établir dans le module IRPP).` });
+      if (n(v, 'r.remExcessives') > 0) m.push({ id: 'is.v7.distribution', gravite: 'mineur', libelle: 'Rémunérations d’associés requalifiées en distribution',
+        faits: `Montant requalifié : ${F(n(v, 'r.remExcessives'))}.`, droit: 'Art. 22 : bénéfices distribués et traités comme tels ; retenue de 20 % sur les revenus des capitaux mobiliers (art. 120).',
+        textes: ['L23053.22', 'L23053.120'], consequence: `Retenue RCM indicative : ${F(r2(n(v, 'r.remExcessives') * 0.2))} (module IRPP – RCM).` });
     }
     const autres = lignes(v, 'reintegrations').reduce((t, l) => t + ln(l, 'montant'), 0);
     const ded = lignes(v, 'deductions').reduce((t, l) => t + ln(l, 'montant'), 0);
     for (const l of lignes(v, 'reintegrations')) etapes.push({ libelle: `Réintégration : ${l.libelle || '—'}${l.article ? ` (${l.article})` : ''}`, resultat: ln(l, 'montant'), unite: 'FC', textes: is ? ['L23053.20'] : [] });
+    if (is && n(v, 'dejaImposes') > 0) etapes.push({ libelle: 'Déduction : revenus déjà imposés (art. 55)', resultat: -n(v, 'dejaImposes'), unite: 'FC', textes: ['L23053.55'] });
     for (const l of lignes(v, 'deductions')) etapes.push({ libelle: `Déduction : ${l.libelle || '—'}${l.article ? ` (${l.article})` : ''}`, resultat: -ln(l, 'montant'), unite: 'FC' });
-    const avantPertes = r2(RC + reintLegales + autres - ded);
-    etapes.push({ libelle: 'Résultat fiscal avant imputation des pertes', formule: 'résultat comptable + réintégrations − déductions', valeurs: `${F(RC)} + ${F(reintLegales + autres)} − ${F(ded)}`, resultat: avantPertes, unite: 'FC' });
+    const avantPertes = r2(RC + reintLegales + autres - ded - (is ? n(v, 'dejaImposes') : 0));
+    etapes.push({ libelle: 'Résultat fiscal avant imputation des pertes', formule: 'résultat comptable + réintégrations − déductions', valeurs: `${F(RC)} + ${F(reintLegales + autres)} − ${F(ded + (is ? n(v, 'dejaImposes') : 0))}`, resultat: avantPertes, unite: 'FC' });
 
     // Pertes
     let imputation = 0;
@@ -129,11 +225,15 @@ function calculer(is: boolean) {
       if (is) {
         const duree = ctx.taux('is.pertes.duree');
         let reste = avantPertes;
+        const chg = b(v, 'changementExploitation');
         for (const p of [...pertes].sort((a, c) => ln(a, 'exercice') - ln(c, 'exercice'))) {
           const e = ln(p, 'exercice');
-          const ok = e < an && an - e <= duree;
+          const delai = e < an && an - e <= duree;
+          const nd = p.nonDeclaree === true, et = p.etranger === true;
+          const ok = delai && !nd && !et && !chg;
           const x = ok ? Math.min(reste, ln(p, 'montant')) : 0;
-          etapes.push({ libelle: `Perte ${e || '?'} : ${ok ? 'imputable' : `non imputable (au-delà du ${duree}e exercice suivant)`}`, resultat: -r2(x), unite: 'FC', textes: ['L23053.51'], alerte: !ok });
+          const motif = !delai ? `non imputable (au-delà du ${duree}e exercice suivant)` : nd ? 'non imputable (exercice non déclaré après mise en demeure, art. 51)' : et ? 'non imputable (perte d’une entreprise exploitée hors RDC, art. 51)' : chg ? 'non imputable (changement d’exploitant ou d’activité, art. 52)' : 'imputable';
+          etapes.push({ libelle: `Perte ${e || '?'} : ${motif}`, resultat: -r2(x), unite: 'FC', textes: chg && delai ? ['L23053.51', 'L23053.52'] : ['L23053.51'], alerte: !ok });
           reste -= x; imputation += x;
         }
       } else {
@@ -198,6 +298,19 @@ function calculer(is: boolean) {
     if (b(v, 'deposee') && n(v, 'beneficeDeclare') + 0.5 < bni) {
       m.push({ id: 'base', gravite: 'majeur', libelle: 'Bénéfice imposable minoré', faits: `Bénéfice déclaré ${F(n(v, 'beneficeDeclare'))} ; bénéfice net imposable reconstitué ${F(bni)}.`, droit: 'Réintégrations et limites de déduction exposées dans les étapes.', textes: is ? ['L23053.20', 'L23053.56'] : [], consequence: `Base éludée : ${F(bni - n(v, 'beneficeDeclare'))}.` });
     }
+    if (is && b(v, 'nonResident')) {
+      const mo = n(v, 'es.moisActivite'), mc = n(v, 'es.moisChantier');
+      const motifs: string[] = [];
+      if (b(v, 'es.installation')) motifs.push('installation matérielle en RDC (art. 8, 1°)');
+      if (mo >= ctx.taux('is.es.mois')) motifs.push(`activité ou services pendant ${mo} mois (≥ 3 mois, art. 8, 2° et 3°)`);
+      if (mc > ctx.taux('is.chantier.mois')) motifs.push(`chantier ou supervision de ${mc} mois (> 6 mois, art. 8, 4°)`);
+      if (b(v, 'es.agent')) motifs.push('agent dépendant (art. 8, al. 2)');
+      etapes.push({ libelle: `Établissement stable : ${motifs.length ? 'caractérisé' : 'non caractérisé par les éléments saisis'}`, resultat: motifs.length ? 'oui' : 'non', textes: ['L23053.7', 'L23053.8'], alerte: motifs.length > 0 });
+      if (motifs.length && !b(v, 'deposee')) m.push({ id: 'is.es', gravite: 'majeur', libelle: 'Société non-résidente disposant d’un établissement stable non déclaré à l’IS',
+        faits: motifs.join(' ; ') + '.', droit: 'Art. 7 et 8 : les bénéfices de l’établissement stable sont passibles de l’IS en RDC.', textes: ['L23053.7', 'L23053.8'], consequence: 'Assujettissement à l’IS et taxation des bénéfices de l’établissement stable.' });
+    }
+    if (is && b(v, 'optionIS') && !b(v, 'optionNotifiee3mois')) m.push({ id: 'is.option', gravite: 'mineur', libelle: 'Option pour l’IS non notifiée dans les trois mois',
+      faits: 'Procès-verbal d’option non notifié au service compétent dans les trois mois du début de l’exercice.', droit: 'Art. 4 : l’option n’est valable que si le PV d’assemblée est notifié dans les trois mois du début de l’exercice fiscal.', textes: ['L23053.4'], consequence: 'Option inopposable pour l’exercice : régime de l’IRPP des associés à examiner.' });
     controlePieces(is ? PIECES_IS : PIECES_IBP, v, ctx, m, etapes);
     const manq = manquantes(MODS[is ? 'IS' : 'IBP'].champs, v);
     return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [

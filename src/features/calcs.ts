@@ -8,6 +8,8 @@ import * as TVA from '../engine/tva';
 import * as AM from '../engine/amort';
 import * as CSP from '../engine/csp';
 import * as PEN from '../engine/penalites';
+import * as MIN from '../engine/minier';
+import { basePlusValue } from '../engine/plusValues';
 import { taux, type Parametres } from '../state/store';
 
 export interface Champ { k: string; l: string; pct?: boolean; date?: boolean; choix?: { v: string; l: string }[]; def?: number | string }
@@ -236,13 +238,62 @@ export const CALCS: Calc[] = [
     sources: [{ doc: 'SP2', loc: 'chap. 6', art: 'art. 20 O.-L. 89-017' }],
     champs: () => [{ k: 'val', l: 'Valeur des immobilisations non réévaluées' }, { k: 'rec', l: 'Infraction', choix: [{ v: 'non', l: 'Première infraction (2 %)' }, { v: 'oui', l: 'Récidive (4 %)' }], def: 'non' }],
     calcul: (v, p) => ({ resultats: [{ l: 'Amende', v: AM.amendeReevaluation(n(v, 'val'), v.rec === 'oui', { normal: taux(p, 'reeval.amende'), recidive: taux(p, 'reeval.amende.recidive') }), fort: true }] }) },
-  { id: 'minier', groupe: 'Amortissements et provisions', titre: 'Provisions minières (art. 257 et 258 Code minier)',
-    sources: [{ doc: 'SP2', loc: 'diapos 72-73' }],
-    champs: () => [{ k: 'ben', l: 'Bénéfice imposable de l’exercice' }, { k: 'ca', l: 'Chiffre d’affaires' }, { k: 'g', l: 'Dotation provision reconstitution des gisements' }, { k: 'r', l: 'Dotation provision réhabilitation du site' }],
+  { id: 'minier', groupe: 'Amortissements et provisions', titre: 'Provisions minières (art. 257, 258 et 258 bis Code minier)',
+    sources: [{ doc: 'SP2', loc: 'diapos 72-73' }, { doc: 'CM2018', loc: 'JO 3/05/2018, p. 145-146', art: 'art. 257, 258, 258 bis' }, { doc: 'RM2018', art: 'art. 410' }],
+    champs: () => [
+      { k: 'exo', l: 'Exercice', choix: [{ v: '2018', l: 'Clos depuis le 9/03/2018 (Loi 18/001 : gisement 0,5 % du CA)' }, { v: '2002', l: 'Antérieur (rédaction 2002 : gisement 5 % du bénéfice)' }], def: '2018' },
+      { k: 'ben', l: 'Bénéfice imposable de l’exercice (rédaction 2002 seulement)' }, { k: 'ca', l: 'Chiffre d’affaires' },
+      { k: 'g', l: 'Dotation provision reconstitution des gisements' }, { k: 'r', l: 'Dotation provision réhabilitation du site' },
+      { k: 'sur', l: 'Provision ou sûreté financière environnementale déjà constituée (art. 258 al. 4)' }, { k: 'com', l: 'Dotation développement communautaire (art. 258 bis)' }],
     calcul: (v, p) => {
-      const r = AM.provisionsMinieres({ beneficeImposable: n(v, 'ben'), ca: n(v, 'ca'), dotationGisement: n(v, 'g'), dotationRehabilitation: n(v, 'r') }, { gisement: taux(p, 'min.prov.benef'), rehab: taux(p, 'min.prov.ca') });
-      return { resultats: [{ l: 'Plafond gisement (5 % bénéfice)', v: r.plafondGisement }, { l: 'Excédent à réintégrer', v: r.excedentGisement, fort: true }, { l: 'Plafond réhabilitation (0,5 % CA)', v: r.plafondRehabilitation }, { l: 'Excédent à réintégrer', v: r.excedentRehabilitation, fort: true }],
-        alertes: [{ niveau: 'info', t: 'Gisement : emploi sous 3 ans, sinon réintégration au 4e exercice. Réhabilitation : emploi sous 10 ans, sinon réintégration au 11e exercice.' }] };
+      if (v.exo === '2002') {
+        const r = AM.provisionsMinieres({ beneficeImposable: n(v, 'ben'), ca: n(v, 'ca'), dotationGisement: n(v, 'g'), dotationRehabilitation: n(v, 'r') }, { gisement: taux(p, 'min.prov.benef'), rehab: taux(p, 'min.prov.ca') });
+        return { resultats: [{ l: 'Plafond gisement (5 % bénéfice)', v: r.plafondGisement }, { l: 'Excédent à réintégrer', v: r.excedentGisement, fort: true }, { l: 'Plafond réhabilitation (0,5 % CA)', v: r.plafondRehabilitation }, { l: 'Excédent à réintégrer', v: r.excedentRehabilitation, fort: true }],
+          alertes: [{ niveau: 'info', t: 'Gisement : emploi sous 3 ans, sinon réintégration au 4e exercice. Réhabilitation : emploi sous 10 ans, sinon réintégration au 11e exercice.' }] };
+      }
+      const ca = n(v, 'ca');
+      const tg = taux(p, 'min.prov.gisement.ca'), tr = taux(p, 'min.prov.ca'), tc = taux(p, 'min.prov.communautaire');
+      const pg = r2(ca * tg), prb = r2(ca * tr), pr = r2(Math.max(0, prb - n(v, 'sur'))), mc = r2(ca * tc);
+      const al: { niveau: 'info' | 'alerte' | 'erreur' | 'ok'; t: string }[] = [{ niveau: 'info', t: 'Art. 257 : emploi en recherches sur le territoire national sous 3 ans, sinon réintégration au 4e exercice. Art. 258 : emploi sous 10 ans, sinon réintégration au 11e exercice.' }];
+      if (n(v, 'com') > 0 && n(v, 'com') < mc) al.push({ niveau: 'alerte', t: `Dotation communautaire inférieure au minimum de ${(tc * 100).toFixed(1)} % du CA (art. 258 bis) : obligation du cahier des charges à vérifier.` });
+      return { resultats: [
+        { l: `Plafond gisement (${(tg * 100).toFixed(1)} % du CA, art. 257)`, v: pg }, { l: 'Excédent à réintégrer', v: r2(Math.max(0, n(v, 'g') - pg)), fort: true },
+        { l: `Plafond réhabilitation brut (${(tr * 100).toFixed(1)} % du CA)`, v: prb }, { l: 'Plafond après déduction de la sûreté (art. 258 al. 4)', v: pr },
+        { l: 'Excédent à réintégrer', v: r2(Math.max(0, n(v, 'r') - pr)), fort: true },
+        { l: `Dotation communautaire minimale (${(tc * 100).toFixed(1)} % du CA)`, v: mc },
+      ], alertes: al };
+    } },
+  { id: 'minier.redevance', groupe: 'Fiscalité minière', titre: 'Redevance minière et répartition (art. 240-242 ; décret 23/32)',
+    sources: [{ doc: 'CM2018', loc: 'JO 3/05/2018, p. 137-138', art: 'art. 240 à 242' }, { doc: 'D23032', art: 'art. 526 RM' }],
+    champs: () => [{ k: 'vcb', l: 'Valeur commerciale brute du produit marchand' }, { k: 'cat', l: 'Catégorie (art. 241)', choix: MIN.CATEGORIES_REDEVANCE.map((c) => ({ v: c.id, l: `${c.lettre}. ${c.libelle} – ${(c.taux * 100).toFixed(1).replace('.0', '')} %` })), def: 'nonferreux' }, { k: 'decl', l: 'Redevance déclarée / payée' }],
+    calcul: (v) => {
+      const r = MIN.redevanceMiniere(n(v, 'vcb'), String(v.cat) as MIN.CategorieRedevance);
+      const rep = MIN.repartitionRedevance(r.montant);
+      const ecart = r2(r.montant - n(v, 'decl'));
+      return { resultats: [{ l: `Redevance due (${(r.taux * 100).toFixed(1)} %)`, v: r.montant, fort: true }, { l: 'Écart dû − déclaré', v: ecart, fort: true }],
+        table: { cols: ['Bénéficiaire', 'Art. 242 CM (loi)', 'Décret 23/32'], rows: [0, 1, 2, 3, 4].map((i) => [rep.decret[i]?.beneficiaire ?? '', rep.loi[i]?.montant ?? '—', rep.decret[i]?.montant ?? '—']) },
+        alertes: [{ niveau: 'info', t: 'Répartition : l’art. 242 du Code minier (loi) et le décret n° 23/32 divergent ; les deux sont affichés, la hiérarchie des normes est à apprécier par le service. Redevance déductible de l’IBP (art. 255).' }, ...(ecart > 0.5 ? [{ niveau: 'alerte' as const, t: 'Redevance insuffisante : recoupement avec les notes de débit et de perception et la déclaration d’origine et de vente (RM art. 523).' }] : [])] };
+    } },
+  { id: 'minier.superprofits', groupe: 'Fiscalité minière', titre: 'Impôt spécial sur les profits excédentaires (art. 251 bis ; RM 530 bis)',
+    sources: [{ doc: 'CM2018', loc: 'JO 3/05/2018, p. 141', art: 'art. 251 bis' }, { doc: 'RM2018', loc: 'JO 12/06/2018, p. 297', art: 'art. 530 bis' }],
+    champs: () => [{ k: 'pe', l: 'Prix de vente moyen de l’étude de faisabilité' }, { k: 'pm', l: 'Prix de vente moyen effectif de l’exercice' }, { k: 'ebee', l: 'EBE prévu par l’étude pour l’exercice' }, { k: 'ebex', l: 'EBE effectif de l’exercice' }, { k: 'decl', l: 'Impôt spécial déclaré' }],
+    calcul: (v, p) => {
+      const r = MIN.superprofits({ ebeExercice: n(v, 'ebex'), ebeEtude: n(v, 'ebee'), prixMoyen: n(v, 'pm'), prixEtude: n(v, 'pe') }, { seuil: taux(p, 'min.sp.seuil'), taux: taux(p, 'min.sp.taux') });
+      return { resultats: [{ l: 'Hausse des prix par rapport à l’étude', v: r.ecartPrix, pct: true }, { l: 'Assiette (EBE − EBE étude × 1,25)', v: r.assiette }, { l: 'Impôt spécial (50 %)', v: r.impot, fort: true }, { l: 'Écart dû − déclaré', v: r2(r.impot - n(v, 'decl')), fort: true }],
+        alertes: [{ niveau: r.applicable ? 'alerte' : 'info', t: r.applicable ? 'Hausse supérieure à 25 % : impôt applicable, par produit ; ni R&D ni déficits antérieurs (RM art. 530 bis) ; le revenu soumis n’est pas imposable à l’IBP.' : 'Hausse inférieure ou égale à 25 % : impôt spécial non applicable.' }] };
+    } },
+  { id: 'irpp.pv84', groupe: 'IPR / IRPP / IERE', titre: 'Plus-value d’un particulier : base (art. 84) et retenue de 20 %',
+    sources: [{ doc: 'LOI23053', loc: 'p. 33', art: 'art. 83-84' }, { doc: 'LOI23053', loc: 'p. 40', art: 'art. 120' }, { doc: 'KABWA_IRPP', loc: 'p. 23-24' }],
+    champs: () => [{ k: 'pc', l: 'Prix de cession' }, { k: 'fc', l: 'Frais du vendeur' }, { k: 'pa', l: 'Prix d’acquisition (0 si indéterminable)' }, { k: 'fa', l: 'Frais d’acquisition justifiés (vide = forfait 10 %)' },
+      { k: 'nat', l: 'Nature', choix: [{ v: 'immeuble', l: 'Immeuble' }, { v: 'autre', l: 'Autre bien ou droit' }, { v: 'gratuit', l: 'Bien reçu à titre gratuit' }], def: 'immeuble' }, { k: 'tr', l: 'Travaux justifiés (vide = forfait 15 %, immeuble)' }],
+    calcul: (v, p) => {
+      const t = { frais: taux(p, 'irpp.pv.frais'), travaux: taux(p, 'irpp.pv.travaux'), forfait: taux(p, 'irpp.pv.forfait') };
+      const vide = (k: string) => v[k] === undefined || v[k] === '';
+      const r = basePlusValue({ prixCession: n(v, 'pc'), fraisCession: n(v, 'fc'), prixAcquisition: n(v, 'pa'), acquisInconnue: !n(v, 'pa'), gratuit: v.nat === 'gratuit',
+        fraisJustifies: !vide('fa'), fraisAcquisition: n(v, 'fa'), immobilier: v.nat === 'immeuble', travauxJustifies: !vide('tr'), travaux: n(v, 'tr') }, t);
+      const retenue = r2(r.plusValue * taux(p, 'irpp.pv'));
+      return { resultats: [{ l: 'Prix de cession net', v: r.cessionNette }, { l: 'Frais d’acquisition retenus', v: r.frais }, { l: 'Travaux retenus', v: r.travaux }, { l: 'Prix d’acquisition majoré', v: r.acquisition }, { l: 'Plus-value imposable', v: r.plusValue, fort: true }, { l: 'Retenue de 20 % (avant arrondi)', v: retenue, fort: true }],
+        alertes: [{ niveau: 'info', t: r.forfaitTotal ? 'Prix d’acquisition indéterminable : 75 % de la valeur de cession (art. 84, 5°).' : 'Exonérations à vérifier avant tout calcul : résidence principale, meubles, voiture, terrain agricole, indemnité d’assurance (art. 83).' }] };
     } },
   // ---------------------------------------------------------------- ANALYSE FINANCIÈRE
   { id: 'cafg', groupe: 'Analyse des états financiers', titre: 'CAFG – méthodes additive et soustractive', csp: true,

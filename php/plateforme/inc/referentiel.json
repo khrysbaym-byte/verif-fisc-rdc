@@ -1,5 +1,5 @@
 {
- "genereLe": "2026-12-24T19:28:13.709Z",
+ "genereLe": "2026-12-24T19:43:40.175Z",
  "docs": [
   {
    "id": "NOTIONS",
@@ -80,6 +80,14 @@
   {
    "id": "JJL",
    "titre": "Procédures fiscales (Prof. JJL, 49 p.)"
+  },
+  {
+   "id": "KABWA_IS",
+   "titre": "Module de formation DGI – Impôt sur les sociétés (Loi n° 23/053), 100 p."
+  },
+  {
+   "id": "KABWA_IRPP",
+   "titre": "Module de formation DGI – Impôt sur le revenu des personnes physiques (Loi n° 23/053), 89 p."
   },
   {
    "id": "ISIRPP",

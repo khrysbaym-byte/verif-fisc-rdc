@@ -208,3 +208,123 @@ export const MODULE_IRPP_MICRO: Module = {
   ],
   pieces: [], calculer: calculerMicro,
 };
+
+// ---------------- IRPP au régime réel (BIC, BNC, agricole) – v7 ----------------
+const COLS_PERTES_REEL = [
+  { id: 'exercice', libelle: 'Exercice déficitaire (AAAA)', type: 'nombre' as const },
+  { id: 'montant', libelle: 'Excédent de dépenses restant à reporter (FC)', type: 'montant' as const },
+];
+const COLS_LIG = [
+  { id: 'libelle', libelle: 'Libellé', type: 'texte' as const },
+  { id: 'montant', libelle: 'Montant (FC)', type: 'montant' as const },
+  { id: 'article', libelle: 'Article / motif', type: 'texte' as const },
+];
+const MR = (id: string, libelle: string, groupe: 'declaration' | 'comptabilite' | 'controle', textes: string[], requis = false) => ({ id, libelle, type: 'montant' as const, groupe, textes, ...(requis ? { requis } : {}) });
+const CHAMPS_REEL = [
+  { id: 'deposee', libelle: 'Déclaration souscrite', type: 'bool' as const, groupe: 'declaration' as const, requis: true },
+  MR('declare', 'IRPP déclaré', 'declaration', [], true),
+  MR('ca', 'Chiffre d’affaires HT de l’exercice', 'comptabilite', ['L23053.112'], true),
+  { id: 'optionReel', libelle: 'Petite entreprise ayant opté par écrit pour le réel avant le 1er février', type: 'bool' as const, groupe: 'controle' as const, textes: ['L23053.110'] },
+  MR('resultatComptable', 'Résultat comptable de l’exploitation (BIC, BNC ou agricole)', 'comptabilite', ['L23053.89'], true),
+  { id: 'reintegrations', libelle: 'Réintégrations (mêmes règles qu’à l’IS, art. 89)', type: 'table' as const, groupe: 'controle' as const, colonnes: COLS_LIG, textes: ['L23053.89'] },
+  MR('mixtes', 'Dépenses mixtes (profession et besoins personnels) non ventilées, passées en charges', 'controle', ['L23053.89']),
+  MR('cotisationsPrev', 'Versements rente, pension, assurance maladie ou chômage du redevable', 'comptabilite', ['L23053.90']),
+  MR('revenusAnterieurs', 'Revenus de la catégorie imposés pour l’année antérieure', 'comptabilite', ['L23053.90']),
+  MR('fraisMedicaux', 'Frais médicaux du redevable et de sa famille effectivement payés et justifiés', 'comptabilite', ['L23053.90']),
+  { id: 'pertes', libelle: 'Excédents de dépenses antérieurs', type: 'table' as const, groupe: 'comptabilite' as const, colonnes: COLS_PERTES_REEL, textes: ['L23053.101'] },
+  MR('autresRevenus', 'Autres revenus nets imposables du contribuable (autres catégories)', 'comptabilite', ['L23053.116']),
+  MR('revenuBrut', 'Revenu brut imposable (base des plafonds de 5 % et 10 %)', 'comptabilite', ['L23053.116']),
+  MR('rentesAssurance', 'Rentes obligatoires et primes d’assurance-vie', 'comptabilite', ['L23053.116']),
+  MR('pensionsAlimentaires', 'Pensions alimentaires versées sur décision de justice', 'comptabilite', ['L23053.116']),
+  MR('retraiteVolontaire', 'Cotisations de retraite complémentaire volontaire', 'comptabilite', ['L23053.116']),
+  MR('cnssDomestiques', 'Cotisations sociales des employés de maison', 'comptabilite', ['L23053.116']),
+  MR('deficitFoncier', 'Déficit foncier déduit du revenu global', 'controle', ['L23053.116']),
+  { id: 'personnes', libelle: 'Personnes à charge (art. 124)', type: 'nombre' as const, groupe: 'comptabilite' as const, textes: ['L23053.123'] },
+  MR('retenuesSubies', 'Retenues à la source subies sur des revenus de l’art. 58', 'declaration', ['L23053.121']),
+  MR('impotReference', 'IRPP de l’exercice précédent + suppléments (base des acomptes)', 'controle', ['LF25060.31']),
+  MR('acomptes', 'Acomptes versés pendant l’exercice', 'declaration', ['LF25060.31']),
+];
+const PIECES_REEL: PieceRequise[] = [
+  { id: 'reel.ef', libelle: 'États financiers de l’exploitation', textes: ['L23053.89'] },
+  { id: 'reel.medical', libelle: 'Reçus et factures acquittées des frais médicaux', textes: ['L23053.90'], condition: (v) => n(v, 'fraisMedicaux') > 0, conditionLibelle: 'frais médicaux déduits' },
+  { id: 'reel.option', libelle: 'Lettre d’option pour le régime réel déposée avant le 1er février', textes: ['L23053.110'], condition: (v) => b(v, 'optionReel'), conditionLibelle: 'option pour le réel' },
+  { id: 'reel.pension', libelle: 'Décision de justice fixant la pension alimentaire', textes: ['L23053.116'], condition: (v) => n(v, 'pensionsAlimentaires') > 0, conditionLibelle: 'pension alimentaire déduite' },
+];
+
+function calculerReel(v: Valeurs, ctx: Contexte) {
+  const etapes: Etape[] = [];
+  const m: Manquement[] = [];
+  const chefs: ChefPropose[] = [];
+  const an = Number(ctx.periode.slice(0, 4));
+  const ca = n(v, 'ca');
+  if (ca > 0 && ca <= ctx.taux('seuil.pe') && !b(v, 'optionReel')) m.push({ id: 'reel.regime', gravite: 'information', libelle: 'CA dans la limite du régime des petites entreprises sans option pour le réel', faits: `CA ${F(ca)} ≤ ${F(ctx.taux('seuil.pe'))}.`, droit: 'Art. 109 à 113 : le régime réel s’applique au-delà de 300 000 000 FC ou sur option écrite avant le 1er février (valable 3 ans).', textes: ['L23053.110', 'L23053.112', 'L23053.113'], consequence: 'Vérifier le régime applicable (module « IRPP – petites entreprises ») et les deux exercices précédents.' });
+  const RC = n(v, 'resultatComptable');
+  etapes.push({ libelle: 'Résultat comptable de l’exploitation', resultat: RC, unite: 'FC', textes: ['L23053.89'] });
+  const reint = lignes(v, 'reintegrations');
+  for (const l of reint) etapes.push({ libelle: `Réintégration : ${l.libelle || '—'}${l.article ? ` (${l.article})` : ''}`, resultat: ln(l, 'montant'), unite: 'FC', textes: ['L23053.89'] });
+  const totR = reint.reduce((t, l) => t + ln(l, 'montant'), 0);
+  const tm = ctx.taux('irpp.mixtes');
+  const mixtes = r2(n(v, 'mixtes') * (1 - tm));
+  if (mixtes > 0) etapes.push({ libelle: 'Dépenses mixtes non ventilées : part personnelle réintégrée', formule: 'dépenses mixtes × (1 − 50 %)', valeurs: `${F(n(v, 'mixtes'))} × ${P(1 - tm)}`, resultat: mixtes, unite: 'FC', textes: ['L23053.89'], alerte: true });
+  const plafCot = r2(n(v, 'revenusAnterieurs') * ctx.taux('irpp.bic.cotisations'));
+  const cot = Math.min(n(v, 'cotisationsPrev'), plafCot);
+  if (n(v, 'cotisationsPrev') > 0) etapes.push({ libelle: 'Déduction rente, pension, assurance maladie ou chômage (plafond 20 %)', formule: 'min(versements, 20 % × revenus imposés l’année antérieure)', valeurs: `min(${F(n(v, 'cotisationsPrev'))}, ${P(ctx.taux('irpp.bic.cotisations'))} × ${F(n(v, 'revenusAnterieurs'))})`, resultat: -r2(cot), unite: 'FC', textes: ['L23053.90'] });
+  if (n(v, 'fraisMedicaux') > 0) etapes.push({ libelle: 'Déduction des frais médicaux justifiés', resultat: -n(v, 'fraisMedicaux'), unite: 'FC', textes: ['L23053.90'] });
+  const avant = r2(RC + totR + mixtes - cot - n(v, 'fraisMedicaux'));
+  etapes.push({ libelle: 'Bénéfice de la catégorie avant report', formule: 'résultat + réintégrations + part personnelle − déductions art. 90', resultat: avant, unite: 'FC' });
+  let imput = 0, reste = Math.max(0, avant);
+  for (const p of [...lignes(v, 'pertes')].sort((a, c) => ln(a, 'exercice') - ln(c, 'exercice'))) {
+    const e = ln(p, 'exercice');
+    const ok = e < an && an - e <= 3;
+    const x = ok ? Math.min(reste, ln(p, 'montant')) : 0;
+    etapes.push({ libelle: `Excédent de dépenses ${e || '?'} : ${ok ? 'imputable' : 'non imputable (au-delà du 3e exercice suivant)'}`, resultat: -r2(x), unite: 'FC', textes: ['L23053.101'], alerte: !ok });
+    reste -= x; imput += x;
+  }
+  const benef = r2(avant - imput);
+  etapes.push({ libelle: 'Revenu net de la catégorie', resultat: benef, unite: 'FC' });
+  const brut = n(v, 'revenuBrut') || Math.max(0, benef) + n(v, 'autresRevenus');
+  const ass = Math.min(n(v, 'rentesAssurance'), brut * ctx.taux('irpp.glob.assurance'));
+  const ret = Math.min(n(v, 'retraiteVolontaire'), brut * ctx.taux('irpp.glob.retraite'));
+  const chargesGlob = r2(ass + n(v, 'pensionsAlimentaires') + ret + n(v, 'cnssDomestiques'));
+  if (n(v, 'rentesAssurance') > 0) etapes.push({ libelle: 'Rentes et assurance-vie (plafond 5 % du revenu brut)', formule: 'min(montant, 5 % × revenu brut)', valeurs: `min(${F(n(v, 'rentesAssurance'))}, ${P(ctx.taux('irpp.glob.assurance'))} × ${F(brut)})`, resultat: -r2(ass), unite: 'FC', textes: ['L23053.116'] });
+  if (n(v, 'retraiteVolontaire') > 0) etapes.push({ libelle: 'Retraite complémentaire volontaire (plafond 10 % du revenu brut)', formule: 'min(montant, 10 % × revenu brut)', valeurs: `min(${F(n(v, 'retraiteVolontaire'))}, ${P(ctx.taux('irpp.glob.retraite'))} × ${F(brut)})`, resultat: -r2(ret), unite: 'FC', textes: ['L23053.116'] });
+  if (n(v, 'pensionsAlimentaires') + n(v, 'cnssDomestiques') > 0) etapes.push({ libelle: 'Pensions alimentaires et cotisations des employés de maison', resultat: -r2(n(v, 'pensionsAlimentaires') + n(v, 'cnssDomestiques')), unite: 'FC', textes: ['L23053.116'] });
+  if (n(v, 'deficitFoncier') > 0) etapes.push({ libelle: 'Déficit foncier : non déductible du revenu global (réintégré)', resultat: n(v, 'deficitFoncier'), unite: 'FC', textes: ['L23053.116'], alerte: true });
+  const rng = r2(Math.max(0, benef + n(v, 'autresRevenus') - chargesGlob));
+  etapes.push({ libelle: 'Revenu net global imposable', formule: 'revenu de la catégorie + autres revenus − charges déductibles (art. 116)', valeurs: `${F(benef)} + ${F(n(v, 'autresRevenus'))} − ${F(chargesGlob)}`, resultat: rng, unite: 'FC', textes: ['L23053.116'] });
+  const r = irppAnnuel(rng, n(v, 'personnes'), { plafond: ctx.taux('ipr.plafond'), famille: ctx.taux('irpp.famille'), max: ctx.taux('irpp.famille.max') });
+  etapes.push({ libelle: `Impôt au barème${r.plafonne ? ' (plafonné à 30 % du revenu)' : ''}`, formule: 'barème progressif (art. 118) sur le revenu arrondi au millier', valeurs: F(r.R), resultat: r.impot118, unite: 'FC', textes: ['L23053.118'] });
+  if (r.reduction) etapes.push({ libelle: 'Réduction pour charges de famille (2 % par personne, 9 au plus)', resultat: -r.reduction, unite: 'FC', textes: ['L23053.123'] });
+  const minimum = r2(ca * ctx.taux('irpp.minimum'));
+  etapes.push({ libelle: 'Minimum de perception (1 % du CA)', formule: '1 % × CA', valeurs: `${P(ctx.taux('irpp.minimum'))} × ${F(ca)}`, resultat: minimum, unite: 'FC', textes: ['L23053.122'] });
+  const du = arrondi150(Math.max(r.impot, minimum));
+  etapes.push({ libelle: 'IRPP dû (le plus élevé), arrondi', formule: 'max(impôt au barème, minimum)', valeurs: `max(${F(r.impot)}, ${F(minimum)})`, resultat: du, unite: 'FC', textes: ['L23053.122', 'L23053.150'] });
+  const imputations = n(v, 'retenuesSubies') + n(v, 'acomptes');
+  etapes.push({ libelle: 'Solde après retenues subies et acomptes', formule: 'IRPP dû − retenues (art. 121) − acomptes (art. 57 bis)', valeurs: `${F(du)} − ${F(n(v, 'retenuesSubies'))} − ${F(n(v, 'acomptes'))}`, resultat: r2(du - imputations), unite: 'FC', textes: ['L23053.121', 'LF25060.31'] });
+  const ref = n(v, 'impotReference');
+  if (ref > 0) {
+    const att = r2(ref * (ctx.taux('is.acompte1') + ctx.taux('is.acompte2') + ctx.taux('is.acompte3')));
+    etapes.push({ libelle: 'Acomptes attendus (30 % + 30 % + 20 % de l’impôt de référence)', resultat: att, unite: 'FC', textes: ['LF25060.31'] });
+    if (n(v, 'acomptes') + 0.5 < att) m.push({ id: 'reel.acomptes', gravite: 'majeur', libelle: 'Acomptes provisionnels insuffisants', faits: `Attendus ${F(att)} ; versés ${F(n(v, 'acomptes'))}.`, droit: 'Art. 57 bis Loi 004/2003 (modifié par l’art. 31 LF n° 25/060) : 30 %, 30 % et 20 % de l’impôt de l’exercice précédent.', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(att - n(v, 'acomptes'))}.` });
+  }
+  if (n(v, 'deficitFoncier') > 0) m.push({ id: 'reel.foncier', gravite: 'mineur', libelle: 'Déficit foncier imputé sur le revenu global', faits: `Montant : ${F(n(v, 'deficitFoncier'))}.`, droit: 'Art. 116 : les déficits fonciers ne sont pas des charges déductibles du revenu net global.', textes: ['L23053.116'], consequence: 'Rejet de la déduction (pris en compte si le revenu déclaré l’incluait).' });
+  const decl = n(v, 'declare');
+  if (b(v, 'deposee') && du - decl > 0.5) {
+    const ec = r2(du - decl);
+    m.push({ id: 'reel.insuff', gravite: 'majeur', libelle: 'IRPP au régime réel insuffisamment déclaré', faits: `IRPP reconstitué ${F(du)} ; déclaré ${F(decl)}.`, droit: 'Bénéfice déterminé selon les règles de l’IS (art. 89), déductions des art. 90 et 116, barème (art. 118), minimum (art. 122) ; rectification selon la Loi 004/2003 (art. 36-37).', textes: ['L23053.89', 'L23053.116', 'L23053.118', 'L23053.122', 'L004.36'], consequence: `Droits éludés : ${F(ec)}.`, montantDroits: ec, procedure: 'contradictoire' });
+    chefs.push({ impot: 'IRPP', exercice: ctx.periode, libelle: `IRPP régime réel ${ctx.periode}`, faits: `Revenu net global reconstitué ${F(rng)} ; IRPP ${F(du)} ; déclaré ${F(decl)}.`, droit: 'Art. 89, 90, 116, 118, 122 Loi n° 23/053.', conclusion: `Supplément de ${F(ec)}.`, montant: ec, procedure: 'contradictoire' });
+  }
+  if (!b(v, 'deposee')) m.push({ id: 'reel.nondepot', gravite: 'majeur', libelle: 'Déclaration IRPP non souscrite', faits: 'Aucune déclaration pour l’exercice.', droit: 'Obligation déclarative (Loi 004/2003) ; taxation d’office.', textes: ['L004.36'], consequence: `IRPP reconstitué : ${F(du)}. Date limite et pénalités : à vérifier dans le module de procédure (échéance du régime réel non reprise ici).`, montantDroits: du });
+  controlePieces(PIECES_REEL, v, ctx, m, etapes);
+  const manq = manquantes(CHAMPS_REEL, v);
+  return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [
+    { libelle: 'Revenu net global', montant: rng }, { libelle: 'IRPP dû selon le contrôle', montant: du }, { libelle: 'IRPP déclaré', montant: decl }, { libelle: 'Écart', montant: r2(du - decl) },
+  ] };
+}
+
+export const MODULE_IRPP_REEL: Module = {
+  id: 'IRPP-REEL', impot: 'IRPP', libelle: 'IRPP – régime réel (BIC, BNC, agricole)', regime: 'L23053', periodicite: 'annuel',
+  resume: 'Bénéfice selon les règles de l’IS (art. 89, dépenses mixtes à 50 %), déductions art. 90 (20 %, frais médicaux), report sur 3 exercices (art. 101), revenu global et charges (art. 116 : 5 %, 10 %), barème et plafond (art. 118), famille (art. 123), minimum 1 % du CA (art. 122), retenues (art. 121), acomptes (art. 57 bis).',
+  textes: ['L23053.89', 'L23053.90', 'L23053.101', 'L23053.116', 'L23053.118', 'L23053.121', 'L23053.122', 'L23053.123', 'LF25060.31'],
+  champs: CHAMPS_REEL, pieces: PIECES_REEL, calculer: calculerReel,
+};
