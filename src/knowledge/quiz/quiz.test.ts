@@ -74,7 +74,7 @@ describe('Gabarits de cas aléatoires', () => {
         expect(a.enonce).toBe(b2.enonce);
       }
     }
-  });
+  }, 120_000);
   it('recalcul indépendant : rapprochement TVA/IBP (H = C + D − E − F + G ; L = H − K)', () => {
     const g = GABARITS.find((x) => x.id === 'tva.rapprochement')!;
     for (let s = 1; s <= 200; s++) {

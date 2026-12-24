@@ -51,8 +51,12 @@ export function tirer(f: Filtre, nombre: number, graine: number = Date.now() >>>
   const neuves = fixes.filter((q) => !dejaVues.has(q.id));
   let pile = melanger(r, neuves.length ? neuves : fixes);
   const out: Question[] = [];
+  // Part des cas générés : 1/3 par défaut ; 1/2 pour les cas de calcul seuls (« Cas générés ») ou les niveaux Confirmé et Expert.
+  const calculSeul = f.types?.length === 1 && f.types[0] === 'calcul';
+  const niveauxHauts = !!f.niveaux?.length && f.niveaux.every((n) => n >= 3);
+  const part = f.dossiers ? 1 : calculSeul || niveauxHauts ? 0.5 : 0.34;
   for (let i = 0; i < nombre; i++) {
-    const veutGenere = gabs.length > 0 && (pile.length === 0 || r() < (f.dossiers ? 1 : 0.34));
+    const veutGenere = gabs.length > 0 && (pile.length === 0 || r() < part);
     if (veutGenere) {
       const { g, niveau } = gabs[entier(r, 0, gabs.length - 1)];
       out.push(genererCas(g, niveau, (r() * 2 ** 32) >>> 0));

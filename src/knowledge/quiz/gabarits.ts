@@ -14,6 +14,7 @@ import { MODULE_IS } from '../../engine/is';
 import { CATEGORIES_REDEVANCE, plafondsMiniers, redevanceMiniere, repartitionRedevance, superprofits } from '../../engine/minier';
 import type { Contexte } from '../../engine/controle';
 import { alea, choisir, entier, type Alea } from './alea';
+import { GABARITS_V7 } from './gabaritsV7';
 import { VALIDEE, type Etape, type Fiche, type Formule, type Lettre, type Matiere, type Niveau, type Question, type Regime } from './types';
 
 export function tx(id: string): number {
@@ -127,8 +128,22 @@ export const GABARITS: Gabarit[] = [
   },
   // ---------------------------------------------------------------- Régularisation TVA
   {
-    id: 'tva.regul', titre: 'Régularisation de la TVA déduite sur un bien cédé', matiere: 'tva', regime: 'permanent', niveaux: [3],
-    generer: (r) => {
+    id: 'tva.regul', titre: 'Régularisation de la TVA déduite sur un bien cédé', matiere: 'tva', regime: 'permanent', niveaux: [3, 4],
+    generer: (r, niveau) => {
+      if (niveau === 4) {
+        // Expert : un bien meuble et un immeuble, dates en limite d'année, total à régulariser
+        const t1 = montant(r, 4, 100_000, 30_000_000), t2 = montant(r, 4, 1_000_000, 200_000_000);
+        const a1 = entier(r, 2018, 2023), a2 = entier(r, 2008, 2022);
+        const d1 = `${a1}-12-${String(entier(r, 20, 31)).padStart(2, '0')}`, d2 = `${a2}-01-${String(entier(r, 2, 10)).padStart(2, '0')}`;
+        const dc = `${entier(r, 2024, 2026)}-01-${String(entier(r, 2, 15)).padStart(2, '0')}`;
+        const r1 = regularisationTVA(t1, 'meuble', d1, dc), r2b = regularisationTVA(t2, 'immeuble', d2, dc);
+        const tot = r2(r1.montant + r2b.montant);
+        const fr = (d: string) => d.split('-').reverse().join('/');
+        return { titre: 'Régularisation de TVA : deux biens', enonce: `Le ${fr(dc)}, une société cède un véhicule (bien meuble) acquis le ${fr(d1)} (TVA déduite ${F(t1)}) et un entrepôt (immeuble) acquis le ${fr(d2)} (TVA déduite ${F(t2)}). Total de la TVA à régulariser ?`, reponse: tot,
+          formule: { expression: 'R = T1 × (5 − n1) / 5 + T2 × (20 − n2) / 20', lettres: [L('T1', 'TVA déduite – meuble', t1, 'Énoncé'), L('n1', 'Années écoulées – meuble (fraction comptée en entier)', r1.ecoulees, 'Art. 50 loi TVA ; Annexe 1 point X'), L('T2', 'TVA déduite – immeuble', t2, 'Énoncé'), L('n2', 'Années écoulées – immeuble', r2b.ecoulees, 'Art. 50 loi TVA : 20 ans pour les immeubles'), L('R', 'TVA à régulariser', tot, 'Calcul')] },
+          correction: [`Meuble : ${r1.ecoulees} année(s) écoulée(s) → ${F(r1.montant)}`, `Immeuble : ${r2b.ecoulees} année(s) écoulée(s) → ${F(r2b.montant)}`, `Total = ${F(tot)}`, 'Piège : une acquisition de fin décembre compte déjà une année écoulée.'],
+          fiche: fiche('Annexe 1 – avis de redressement type, point X', { doc: 'ANX1', loc: 'point X', art: 'art. 50 O.-L. 10/001' }) };
+      }
       const ttva = montant(r, 3, 100_000, 30_000_000);
       const an = entier(r, 2019, 2023);
       const mA = entier(r, 1, 12), mE = entier(r, 1, 12);
@@ -233,8 +248,32 @@ export const GABARITS: Gabarit[] = [
   },
   // ---------------------------------------------------------------- Pénalité d'assiette
   {
-    id: 'penalite', titre: 'Pénalité d’assiette', matiere: 'assiette', regime: 'permanent', niveaux: [2],
-    generer: (r) => {
+    id: 'penalite', titre: 'Pénalité d’assiette', matiere: 'assiette', regime: 'permanent', niveaux: [2, 3, 4],
+    generer: (r, niveau) => {
+      if (niveau >= 3) {
+        const base = montant(r, niveau, 10_000_000, 9_000_000_000);
+        const taux = choisir(r, [0.16, 0.2, 0.3] as const);
+        const P0 = r2(base * taux);
+        const proc = choisir(r, ['contradictoire', 'office'] as const);
+        const rec = r() < 0.4;
+        const t = tauxPenalite(proc, rec, { c: tx('pen.contradictoire'), cr: tx('pen.contradictoire.recidive'), o: tx('pen.office'), or: tx('pen.office.recidive') });
+        const pen = r2(P0 * t);
+        const lettres = [L('B', 'Base éludée', base, 'Énoncé'), L('t', 'Taux de l’impôt', taux, 'Énoncé'), L('P', 'Impôt éludé', P0, 'Calcul', 'B × t'), L('taux', 'Taux de pénalité', t, 'Art. 89 Loi 004/2003 (CI 2023, p. 466)'), L('Pén', 'Pénalité', pen, 'Calcul', 'P × taux')];
+        const enonce0 = `Base éludée de ${F(base)} imposable au taux de ${P(taux)}, redressée par ${proc === 'office' ? 'taxation d’office' : 'procédure contradictoire'}, ${rec ? 'en récidive' : 'première infraction'}.`;
+        if (niveau === 3) return { titre: 'Impôt éludé et pénalité', enonce: enonce0 + ` Le contribuable emploie ${entier(r, 3, 400)} salariés (sans incidence). Pénalité d’assiette ?`, reponse: pen, formule: { expression: 'P = B × t ; Pén = P × taux', lettres }, correction: [`P = ${F(base)} × ${P(taux)} = ${F(P0)}`, `Taux : ${P(t)}`, `Pén = ${F(pen)}`], fiche: fiche('Loi n° 004/2003', { doc: 'CI2023', loc: 'p. 466', art: 'art. 89' }, '89') };
+        const y = entier(r, 2020, 2024), mE = entier(r, 1, 12), ec = entier(r, 6, 40);
+        const tot = mE - 1 + ec; const yN = y + Math.floor(tot / 12), mN = (tot % 12) + 1;
+        const ech = `${y}-${String(mE).padStart(2, '0')}-15`, notif = `${yN}-${String(mN).padStart(2, '0')}-${String(entier(r, 1, 28)).padStart(2, '0')}`;
+        const mois = moisRetardAssiette(ech, notif);
+        const ir = interetRetard(P0, mois, tx('int.retard'), tx('int.retard.plafond'));
+        const totalDu = r2(P0 + pen + ir.montant);
+        return { titre: 'Dossier : droits, pénalité et intérêts', enonce: enonce0 + ` Échéance : ${MOIS[mE - 1]} ${y} ; notification : ${notif.split('-').reverse().join('/')}.`, etapes: [
+          { question: 'Impôt éludé ?', reponse: P0, formule: { expression: 'P = B × t', lettres: lettres.slice(0, 3) }, correction: [`P = ${F(base)} × ${P(taux)} = ${F(P0)}`] },
+          { question: 'Pénalité d’assiette ?', reponse: pen, formule: { expression: 'Pén = P × taux', lettres: lettres.slice(2) }, correction: [`Taux : ${P(t)} ; Pén = ${F(pen)}`] },
+          { question: 'Intérêt de retard (2 % par mois, plafond 50 %) ?', reponse: ir.montant, formule: { expression: 'I = P × min(n × 2 %, 50 %)', lettres: [L('P', 'Impôt éludé (étape 1)', P0, 'Étape 1'), L('n', 'Mois de retard (chaque mois compté en entier)', mois, 'Art. 89 Loi 004/2003'), L('I', 'Intérêt', ir.montant, 'Calcul')] }, correction: [`${mois} mois → ${P(ir.taux)}${ir.plafonne ? ' (plafonné à 50 %)' : ''} ; I = ${F(ir.montant)}`] },
+          { question: 'Total à mettre en recouvrement ?', reponse: totalDu, formule: { expression: 'Total = P + Pén + I', lettres: [L('P', 'Étape 1', P0, 'Étape 1'), L('Pén', 'Étape 2', pen, 'Étape 2'), L('I', 'Étape 3', ir.montant, 'Étape 3'), L('Total', 'Total', totalDu, 'Calcul', 'P + Pén + I')] }, correction: [`${F(P0)} + ${F(pen)} + ${F(ir.montant)} = ${F(totalDu)}`] },
+        ], correction: [], fiche: fiche('Loi n° 004/2003', { doc: 'CI2023', loc: 'p. 466', art: 'art. 89' }, '89') };
+      }
       const P0 = montant(r, 2, 1_000_000, 900_000_000);
       const proc = choisir(r, ['contradictoire', 'office'] as const);
       const rec = r() < 0.5;
@@ -343,8 +382,27 @@ export const GABARITS: Gabarit[] = [
   },
   // ---------------------------------------------------------------- Mines : provision pour réhabilitation
   {
-    id: 'min.provision', titre: 'Plafond de la provision pour réhabilitation du site', matiere: 'minier', regime: 'permanent', niveaux: [3],
-    generer: (r) => {
+    id: 'min.provision', titre: 'Plafond de la provision pour réhabilitation du site', matiere: 'minier', regime: 'permanent', niveaux: [2, 3, 4],
+    generer: (r, niveau) => {
+      if (niveau === 2) {
+        const ca = montant(r, 2, 10_000_000, 3_000_000_000);
+        const p = plafondsMiniers({ ca, sureteEnvironnementale: 0 });
+        return { titre: 'Provision pour réhabilitation', enonce: `CA de l’exercice : ${F(ca)} USD. Aucune sûreté environnementale n’est constituée. Plafond de la dotation déductible à la provision pour réhabilitation ?`, reponse: p.rehab,
+          formule: { expression: 'D = CA × 0,5 %', lettres: [L('CA', 'Chiffre d’affaires', ca, 'Art. 258 al. 2'), L('0,5 %', 'Plafond', 0.005, 'Art. 258 al. 2 Code minier'), L('D', 'Plafond de dotation', p.rehab, 'Calcul', 'CA × 0,5 %')] }, correction: [`D = ${F(ca)} × 0,5 % = ${F(p.rehab)}`], fiche: fiche('Code minier art. 258', { doc: 'CM2018', art: 'art. 258' }, '258') };
+      }
+      if (niveau === 4) {
+        const ca = montant(r, 4, 10_000_000, 3_000_000_000);
+        const surete = montant(r, 4, 0, ca * 0.006);
+        const dot = montant(r, 4, ca * 0.001, ca * 0.007);
+        const p = plafondsMiniers({ ca, sureteEnvironnementale: surete });
+        const reint = r2(Math.max(0, dot - p.rehab));
+        const ibp = r2(reint * tx('min.ibp'));
+        return { titre: 'Provision pour réhabilitation : redressement', enonce: `CA : ${F(ca)} USD. Sûreté financière environnementale : ${F(surete)} USD. Dotation comptabilisée : ${F(dot)} USD.`, etapes: [
+          { question: 'Plafond de la dotation déductible ?', reponse: p.rehab, formule: { expression: 'D = max(0, CA × 0,5 % − S)', lettres: [L('CA', 'CA', ca, 'Art. 258 al. 2'), L('S', 'Sûreté', surete, 'Art. 258 al. 4 ; RM art. 410'), L('D', 'Plafond', p.rehab, 'Calcul', 'max(0, CA × 0,5 % − S)')] }, correction: [`CA × 0,5 % = ${F(p.rehabBrut)} ; D = ${F(p.rehab)}${p.rehab === 0 ? ' (piège : la sûreté absorbe tout le plafond)' : ''}`] },
+          { question: 'Montant à réintégrer ?', reponse: reint, formule: { expression: 'Réint = max(0, dotation − D)', lettres: [L('Dot', 'Dotation comptabilisée', dot, 'Énoncé'), L('D', 'Plafond (étape 1)', p.rehab, 'Étape 1'), L('Réint', 'Réintégration', reint, 'Calcul')] }, correction: [`Réint = ${F(reint)}`] },
+          { question: 'IBP supplémentaire (30 %) ?', reponse: ibp, formule: { expression: 'IBP = Réint × 30 %', lettres: [L('Réint', 'Étape 2', reint, 'Étape 2'), L('30 %', 'Taux IBP minier', tx('min.ibp'), 'Art. 247 CM'), L('IBP', 'IBP supplémentaire', ibp, 'Calcul')] }, correction: [`${F(reint)} × 30 % = ${F(ibp)}`] },
+        ], correction: [], fiche: fiche('Code minier art. 247 et 258 ; RM art. 410', { doc: 'CM2018', art: 'art. 258' }, '258') };
+      }
       const ca = montant(r, 3, 10_000_000, 3_000_000_000);
       const surete = montant(r, 3, 0, ca * 0.004);
       const p = plafondsMiniers({ ca, sureteEnvironnementale: surete });
@@ -378,6 +436,7 @@ export const GABARITS: Gabarit[] = [
     },
   },
 ];
+GABARITS.push(...GABARITS_V7);
 
 /** Génère une question à partir d'un gabarit, d'un niveau et d'une graine (même graine = même cas). */
 export function genererCas(g: Gabarit, niveau: Niveau, graine: number): Question {
