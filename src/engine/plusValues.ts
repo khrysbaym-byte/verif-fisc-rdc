@@ -91,8 +91,8 @@ export const MODULE_PV84: Module = {
 };
 
 /** Art. 76 : imputation de l'impôt supporté par les produits de participations (≥ 25 %, sièges en RDC, titres nominatifs 2 ans) sur la retenue de la société mère. */
-export function imputationMereFille(e: { retenueDue: number; impotFiliales: number; part: number; siegesRDC: boolean; nominatifs2ans: boolean; memeExercice: boolean }, seuil: number) {
-  const ok = e.part >= seuil && e.siegesRDC && e.nominatifs2ans && e.memeExercice;
+export function imputationMereFille(e: { retenueDue: number; impotFiliales: number; part: number; siegesRDC: boolean; nominatifs2ans: boolean; memeExercice: boolean; impotEquivalent?: boolean }, seuil: number) {
+  const ok = e.part >= seuil && e.siegesRDC && e.nominatifs2ans && e.memeExercice && e.impotEquivalent !== false;
   const imput = ok ? Math.min(e.retenueDue, e.impotFiliales) : 0;
   return { ok, imputation: r2(imput), solde: r2(e.retenueDue - imput) };
 }

@@ -57,6 +57,8 @@ export const DOCS: Record<string, DocRef> = {
   D23032: { id: 'D23032', titre: 'Décret n° 23/32 du 26/08/2023 modifiant l’art. 526 du Règlement minier (recouvrement et répartition de la redevance minière)', nature: 'Texte officiel' },
   D18042: { id: 'D18042', titre: 'Décret n° 18/042 du 24/11/2018 portant déclaration du cobalt, du germanium et de la colombo-tantalite (coltan) comme substances minérales stratégiques', nature: 'Texte officiel' },
   MANUEL2014: { id: 'MANUEL2014', titre: 'Manuel des procédures de traçabilité et de commercialisation des produits miniers (Mines – Finances, 2014)', nature: 'Manuel administratif' },
+  CDOUANES: { id: 'CDOUANES', titre: 'Code des douanes – Ordonnance-loi n° 10/002 du 20/08/2010 (JO n° spécial du 26/12/2010)', nature: 'Texte légal (douanes) : cité pour la procédure ; les taux préférentiels miniers appliqués sont ceux de l’art. 232 du Code minier' },
+  OL23007: { id: 'OL23007', titre: 'Ordonnance-loi n° 23/007 du 03/03/2023 modifiant la Loi n° 11/009 (protection de l’environnement)', nature: 'Texte légal (environnement) : taxes environnementales fixées par arrêtés, hors compétence DGI ; aucun taux repris' },
   ITIE_MODEL2026: { id: 'ITIE_MODEL2026', titre: 'ITIE RDC – Modélisation fiscale du secteur minier (février 2026) : risques de contrôle', nature: 'Rapport (méthode de contrôle, pas un texte de loi)' },
 };
 

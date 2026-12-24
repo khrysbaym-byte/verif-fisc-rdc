@@ -1,6 +1,7 @@
 // Contrôle guidé des retenues et prélèvements mensuels, et de la TVA.
 import { r2 } from './num';
 import { calculDeclTVA } from './tva';
+import { imputationMereFille } from './plusValues';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Champ,
   n, s, b, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois,
@@ -19,6 +20,8 @@ interface Def {
   id: string; impot: string; libelle: string; regime: 'L23053' | 'OL69'; resume: string;
   tauxId: string; textesTaux: string[]; sourcesTaux?: { doc: string; loc?: string; art?: string }[];
   textesEcheance: string[]; libelleBase: string; grossUp?: boolean; arrondi?: boolean; pieces: PieceRequise[]; libelleDroits: string;
+  /** Ajout facultatif : champs supplémentaires et ajustement de l'impôt dû (ex. imputation mère-fille, art. 76). */
+  extra?: { champs: Champ[]; ajuster: (v: Valeurs, ctx: Contexte, du: number, etapes: Etape[]) => number };
 }
 
 const COLS = (grossUp: boolean) => [
@@ -32,7 +35,7 @@ function moduleRetenue(d: Def): Module {
   const mod: Module = {
     id: d.id, impot: d.impot, libelle: d.libelle, regime: d.regime, periodicite: 'mensuel', resume: d.resume,
     textes: [...d.textesTaux, ...d.textesEcheance, ...(d.regime === 'L23053' ? ['LF25060.35'] : [])],
-    champs: [...DECL(d.libelleDroits), { id: 'lignes', libelle: d.libelleBase, type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS(!!d.grossUp) }],
+    champs: [...DECL(d.libelleDroits), { id: 'lignes', libelle: d.libelleBase, type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS(!!d.grossUp) }, ...(d.extra?.champs ?? [])],
     pieces: d.pieces,
     calculer: (v: Valeurs, ctx: Contexte) => {
       const etapes: Etape[] = [];
@@ -48,8 +51,9 @@ function moduleRetenue(d: Def): Module {
       }
       base = r2(base);
       const brutDu = base * t;
-      const du = d.arrondi ? arrondi150(brutDu) : r2(brutDu);
-      etapes.push({ libelle: `${d.libelleDroits} dû`, formule: `base × ${P(t)}`, valeurs: `${F(base)} × ${P(t)}`, resultat: du, unite: 'FC', textes: d.arrondi ? [...d.textesTaux, 'L23053.150'] : d.textesTaux, sources: d.sourcesTaux });
+      const du0 = d.arrondi ? arrondi150(brutDu) : r2(brutDu);
+      etapes.push({ libelle: `${d.libelleDroits} dû`, formule: `base × ${P(t)}`, valeurs: `${F(base)} × ${P(t)}`, resultat: du0, unite: 'FC', textes: d.arrondi ? [...d.textesTaux, 'L23053.150'] : d.textesTaux, sources: d.sourcesTaux });
+      const du = d.extra ? d.extra.ajuster(v, ctx, du0, etapes) : du0;
       controleDelais({
         impot: d.impot, exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: d.textesEcheance, deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
         apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: du, droitsDeclares: n(v, 'declare'), droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
@@ -80,7 +84,28 @@ export const MODULE_RCM = moduleRetenue({
   id: 'IRPP-RCM', impot: 'IRPP', libelle: 'IRPP – retenue sur revenus des capitaux mobiliers (20 %)', regime: 'L23053',
   resume: 'Retenue de 20 % sur les revenus des capitaux mobiliers (art. 120 ; revenus imposables : art. 72 modifié par l’art. 19 LFR n° 26/032), versée au plus tard le 15 du mois qui suit leur versement ou mise à disposition (art. 18 bis). Revenus versés à des non-résidents : module « Prélèvement sur RCM et autres revenus passifs versés à des non-résidents ».',
   tauxId: 'irpp.rcm', textesTaux: ['L23053.120', 'LFR26032.19'], textesEcheance: ['L23052.18bis'], libelleBase: 'Revenus distribués ou mis à disposition dans le mois (montant brut)', arrondi: true,
-  pieces: [{ id: 'rcm.pv', libelle: 'Procès-verbal de l’assemblée décidant la distribution', textes: ['L004.52'] }], libelleDroits: 'Retenue RCM',
+  pieces: [{ id: 'rcm.pv', libelle: 'Procès-verbal de l’assemblée décidant la distribution', textes: ['L004.52'] },
+    { id: 'rcm.filiales', libelle: 'Preuves de l’impôt supporté par les filiales et du registre des titres nominatifs (art. 76)', textes: ['L23053.76'], condition: (v) => n(v, 'mf.impotFiliales') > 0, conditionLibelle: 'imputation mère-fille demandée' }],
+  libelleDroits: 'Retenue RCM',
+  extra: {
+    champs: [
+      { id: 'mf.impotFiliales', libelle: 'Mère-fille : impôt supporté par les produits des participations encaissés au cours du même exercice (art. 76)', type: 'montant', groupe: 'controle', textes: ['L23053.76'] },
+      { id: 'mf.part', libelle: 'Mère-fille : part du capital de la filiale détenue', type: 'taux', groupe: 'controle', textes: ['L23053.76'] },
+      { id: 'mf.siegesRDC', libelle: 'Mère-fille : sièges sociaux de la mère et de la filiale en RDC', type: 'bool', groupe: 'controle', textes: ['L23053.76'] },
+      { id: 'mf.memeExercice', libelle: 'Mère-fille : sommes distribuées correspondant aux produits encaissés au cours du même exercice', type: 'bool', groupe: 'controle', textes: ['L23053.76'] },
+      { id: 'mf.impotEquivalent', libelle: 'Mère-fille : impôt de la filiale égal à celui qu’elle aurait supporté dans l’État de la mère', type: 'bool', groupe: 'controle', textes: ['L23053.76'] },
+      { id: 'mf.nominatifs2ans', libelle: 'Mère-fille : titres restés nominatifs au nom de la mère (ou engagement de conservation de deux ans)', type: 'bool', groupe: 'controle', textes: ['L23053.76'] },
+    ],
+    ajuster: (v, ctx, du, etapes) => {
+      const ifi = n(v, 'mf.impotFiliales');
+      if (!(ifi > 0)) return du;
+      const seuil = ctx.taux('irpp.mere.part');
+      const r = imputationMereFille({ retenueDue: du, impotFiliales: ifi, part: n(v, 'mf.part'), siegesRDC: b(v, 'mf.siegesRDC'), nominatifs2ans: b(v, 'mf.nominatifs2ans'), memeExercice: b(v, 'mf.memeExercice'), impotEquivalent: b(v, 'mf.impotEquivalent') }, seuil);
+      const manque = [n(v, 'mf.part') < seuil && `participation ${P(n(v, 'mf.part'))} < ${P(seuil)}`, !b(v, 'mf.siegesRDC') && 'sièges hors RDC', !b(v, 'mf.memeExercice') && 'produits non encaissés au cours du même exercice', !b(v, 'mf.impotEquivalent') && 'impôt de la filiale non équivalent', !b(v, 'mf.nominatifs2ans') && 'titres non nominatifs ou engagement de 2 ans non tenu'].filter(Boolean) as string[];
+      etapes.push({ libelle: `Régime mère-fille (art. 76) : ${r.ok ? 'conditions remplies' : 'non applicable – ' + manque.join(' ; ')}`, formule: r.ok ? 'retenue − min(retenue, impôt supporté par les filiales)' : undefined, valeurs: r.ok ? `${F(du)} − min(${F(du)}, ${F(ifi)})` : undefined, resultat: r.solde, unite: 'FC', textes: ['L23053.76'], alerte: !r.ok });
+      return r.solde;
+    },
+  },
 });
 export const MODULE_RCMNR = moduleRetenue({
   id: 'RCMNR', impot: 'RCMNR', libelle: 'Prélèvement sur RCM et autres revenus passifs versés à des non-résidents (20 %)', regime: 'L23053',

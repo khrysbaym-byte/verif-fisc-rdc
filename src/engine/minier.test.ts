@@ -54,3 +54,71 @@ describe('Contrôle minier (exemple construit sur les articles)', () => {
     expect(nouv.valeur).toBe(0.005);
   });
 });
+
+describe('Contrôle minier – compléments (art. 232, 238, 244 bis, 250-256 CM ; RM 527 bis, 529 bis, 530)', () => {
+  const v = {
+    devise: 'USD', deposee: true, ca: 0,
+    benefAvantPertes: 1_000_000, pertesImputees: 1_200_000,
+    pertesMin: [{ annee: 2018, ordinaire: 300_000, differe: 200_000 }, { annee: 2023, ordinaire: 400_000, differe: 100_000 }, { annee: 2021, ordinaire: 500_000, differe: 0 }],
+    interetsEtranger: 100_000, empruntProjet: true, tauxEmprunt: 0.08, tauxMoyenPays: 0.06,
+    servicesAffilies: 50_000, 's256.qualite': true, 's256.nonLocal': true, 's256.valeur': false,
+    cessionTitrePrix: 1_000_000, cessionTitreAffilie: true, cessionTitrePC: 1_500_000, titreAcquisTiers: true, cessionTitreCout: 400_000, cessionTitrePVD: 600_000,
+    remExpat: 1_000_000, anneeProjet: 3, impotExpatVerse: 100_000,
+    actionsPrix: 2_000_000, actionsValeurReelle: 2_500_000, actionsVNC: 1_000_000, actionsQuotite: 0.4, actionsNominal: 100_000, actionsDroitsPayes: 0,
+    superficieHa: 10_000, typeTitre: 'PE', anneeTitre: 5, taxeSuperficiePayee: 6_000,
+    importsEquipement: 1_000_000, phaseImport: 'trois', droitsEntreePayes: 20_000,
+  };
+  const c = { ...ctx('2025'), piecesFournies: new Set([...ctx().piecesFournies, 'min.emprunts', 'min.services', 'min.cession']) };
+  const r = MODULE_MINIER.calculer(v, c);
+  const et = (l: RegExp) => r.etapes.find((e) => l.test(e.libelle));
+  const reint = r.etapes.filter((e) => e.libelle.startsWith('Réintégration : '));
+  it('RM 530 : 500 000 (2021) + 400 000 (2023) puis 100 000 d’amortissements différés = 1 000 000 ; 2018 périmé ; excédent 200 000', () => {
+    expect(et(/^Imputation : 1\)/)!.resultat).toBe(1_000_000);
+    expect(et(/plus de 5 exercices/)!.resultat).toBe(300_000);
+    expect(reint.find((e) => /Pertes imputées/.test(e.libelle))!.resultat).toBe(200_000);
+    expect(et(/pertes encore imputables/)!.resultat).toBe(200_000);
+  });
+  it('RM 530 : reprise d’activités → amortissements différés non reportables (900 000 admis, 300 000 réintégrés)', () => {
+    const r2 = MODULE_MINIER.calculer({ ...v, repriseActivites: true }, c);
+    expect(r2.etapes.find((e) => e.libelle.startsWith('Réintégration : Pertes'))!.resultat).toBe(300_000);
+  });
+  it('art. 254 : taux 8 % > moyenne 6 % → 100 000 réintégrés (part de l’excédent seul : 25 000, pour information)', () => {
+    expect(reint.find((e) => /art\. 254/.test(e.libelle))!.resultat).toBe(100_000);
+    expect(et(/excédent de taux/)!.resultat).toBe(25_000);
+  });
+  it('art. 256 : condition c) non remplie → 50 000 réintégrés', () => {
+    expect(reint.find((e) => /art\. 256/.test(e.libelle))!.resultat).toBe(50_000);
+  });
+  it('art. 253 : max(1 000 000 ; 1 500 000) − 400 000 = 1 100 000 ; déclaré 600 000 → 500 000', () => {
+    expect(et(/Plus-value de cession du titre/)!.resultat).toBe(1_100_000);
+    expect(reint.find((e) => /titre minier non comprise/.test(e.libelle))!.resultat).toBe(500_000);
+  });
+  it('IBP indicatif : (200 000 + 100 000 + 50 000 + 500 000) × 30 % = 255 000', () => {
+    expect(r.manquements.find((m) => m.id === 'min.reint')!.montantDroits).toBe(255_000);
+  });
+  it('art. 244 bis : 25 % ÷ 2 = 12,5 % ; 125 000 dus − 100 000 versés = 25 000', () => {
+    expect(r.manquements.find((m) => m.id === 'min.expat')!.montantDroits).toBe(25_000);
+    const r11 = MODULE_MINIER.calculer({ ...v, anneeProjet: 11 }, c);
+    expect(r11.manquements.find((m) => m.id === 'min.expat')!.montantDroits).toBe(150_000);
+  });
+  it('art. 253 bis / RM 529 bis : (2 500 000 − 1 000 000) × 40 % = 600 000 ; droits RM 527 bis 1 % × 100 000 = 1 000', () => {
+    expect(et(/cession d’actions ou de parts sociales du titulaire/)!.resultat).toBe(600_000);
+    expect(et(/Droits proportionnels/)!.resultat).toBe(1_000);
+    expect(r.manquements.find((m) => m.id === 'min.pv.actions')!.gravite).toBe('information');
+  });
+  it('art. 238 : 10 000 ha × 0,8 USD = 8 000 (4e année et suivantes) ; art. 232 : 5 % × 1 000 000 = 50 000', () => {
+    expect(et(/Taxe de superficie/)!.resultat).toBe(8_000);
+    expect(r.manquements.find((m) => m.id === 'min.superficie')).toBeTruthy();
+    expect(et(/Droits d’entrée préférentiels/)!.resultat).toBe(50_000);
+    const r6 = MODULE_MINIER.calculer({ ...v, anneeTitre: 6 }, c);
+    expect(r6.etapes.find((e) => /Droits d’entrée/.test(e.libelle))!.resultat).toBe('droit commun');
+  });
+  it('option pour le droit commun des pertes : pas de réintégration au titre de RM 530', () => {
+    const r2 = MODULE_MINIER.calculer({ ...v, optionDroitCommunPertes: true }, c);
+    expect(r2.etapes.some((e) => e.libelle.startsWith('Réintégration : Pertes'))).toBe(false);
+  });
+  it('tous les nouveaux articles cités existent', () => {
+    const ids = new Set([...MODULE_MINIER.textes, ...MODULE_MINIER.champs.flatMap((x) => x.textes ?? []), ...r.manquements.flatMap((m) => m.textes), ...r.etapes.flatMap((e) => e.textes ?? [])]);
+    for (const id of ids) expect(texte(id), id).toBeTruthy();
+  });
+});

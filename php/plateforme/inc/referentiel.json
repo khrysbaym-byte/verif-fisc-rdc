@@ -1,5 +1,5 @@
 {
- "genereLe": "2026-12-24T20:16:26.507Z",
+ "genereLe": "2026-12-24T20:54:55.672Z",
  "docs": [
   {
    "id": "NOTIONS",
@@ -196,6 +196,14 @@
   {
    "id": "MANUEL2014",
    "titre": "Manuel des procédures de traçabilité et de commercialisation des produits miniers (Mines – Finances, 2014)"
+  },
+  {
+   "id": "CDOUANES",
+   "titre": "Code des douanes – Ordonnance-loi n° 10/002 du 20/08/2010 (JO n° spécial du 26/12/2010)"
+  },
+  {
+   "id": "OL23007",
+   "titre": "Ordonnance-loi n° 23/007 du 03/03/2023 modifiant la Loi n° 11/009 (protection de l’environnement)"
   },
   {
    "id": "ITIE_MODEL2026",

@@ -81,6 +81,16 @@ function champsBenefice(is: boolean): Champ[] {
       M('capitalLibereMontant', 'Capital social libéré', ['L23053.40']),
       M('dejaImposes', 'Revenus déjà imposés inclus dans le résultat (retenue libératoire subie)', ['L23053.55']),
       { id: 'changementExploitation', libelle: 'Achat d’une entreprise déficitaire, changement complet d’activité ou transformation profonde', type: 'bool', groupe: 'controle', textes: ['L23053.52'] },
+      { id: 'subv.montant', libelle: 'Subvention d’équipement reçue (art. 18)', type: 'montant', groupe: 'comptabilite', textes: ['L23053.18'] },
+      { id: 'subv.nature', libelle: 'Subvention affectée à une immobilisation', type: 'choix', groupe: 'comptabilite', options: [{ v: 'amort', l: 'amortissable' }, { v: 'nonAmort', l: 'non amortissable' }], textes: ['L23053.18'] },
+      { id: 'subv.prixRevient', libelle: 'Prix de revient de l’immobilisation amortissable subventionnée', type: 'montant', groupe: 'comptabilite', textes: ['L23053.18'] },
+      { id: 'subv.dotation', libelle: 'Amortissement de l’exercice sur cette immobilisation', type: 'montant', groupe: 'comptabilite', textes: ['L23053.18'] },
+      { id: 'subv.duree', libelle: 'Durée d’inaliénabilité prévue par l’acte (années ; vide = sans clause)', type: 'nombre', groupe: 'comptabilite', textes: ['L23053.18'] },
+      { id: 'subv.rapportee', libelle: 'Quote-part de subvention comprise dans le résultat comptable de l’exercice', type: 'montant', groupe: 'comptabilite', textes: ['L23053.18'] },
+      { id: 'ecart.avoirsGainNonPris', libelle: 'Gain latent de conversion sur avoirs en devises non compris dans le résultat (art. 17)', type: 'montant', groupe: 'controle', textes: ['L23053.17'] },
+      { id: 'ecart.creancesPerteDeduite', libelle: 'Perte latente de conversion sur créances ou dettes en devises déduite (art. 17)', type: 'montant', groupe: 'controle', textes: ['L23053.17'] },
+      { id: 'ecart.creancesGainCompris', libelle: 'Gain latent de conversion sur créances ou dettes en devises compris dans le résultat (art. 17)', type: 'montant', groupe: 'controle', textes: ['L23053.17'] },
+      { id: 'es.assurance', libelle: 'Non-résident : assureur percevant des primes en RDC ou y assurant des risques par un agent dépendant (hors réassurance)', type: 'bool', groupe: 'controle', textes: ['L23053.8'] },
       { id: 'nonResident', libelle: 'Société non-résidente', type: 'bool', groupe: 'controle', textes: ['L23053.7'] },
       { id: 'es.installation', libelle: 'Non-résident : installation fixe en RDC (bureau, agence, dépôt, chantier d’extraction…)', type: 'bool', groupe: 'controle', textes: ['L23053.8'] },
       { id: 'es.moisActivite', libelle: 'Non-résident : durée d’activité ou de services en RDC (mois)', type: 'nombre', groupe: 'controle', textes: ['L23053.8'] },
@@ -119,7 +129,7 @@ const PIECES_IS: PieceRequise[] = [
   { id: 'is.pvag', libelle: 'Procès-verbal de l’Assemblée générale ordinaire approuvant les états financiers (dépôt dans les dix jours)', textes: ['LF25060.19'] },
   { id: 'is.convention', libelle: 'Convention de prêt d’associé écrite et enregistrée', textes: ['L23053.40'], condition: (v) => n(v, 'interetsAssocies') > 0, conditionLibelle: 'intérêts de comptes d’associés' },
   { id: 'is.intragroupe', libelle: 'Contrats et preuves des services rendus par les entités liées', textes: ['L23053.46'], condition: (v) => b(v, 'entitesLiees'), conditionLibelle: 'entreprise liée' },
-  { id: 'is.subvention', libelle: 'Acte d’octroi de la subvention d’équipement', textes: ['L23053.18'], condition: (v) => n(v, 'r.subventionNonRapportee') > 0, conditionLibelle: 'subvention d’équipement' },
+  { id: 'is.subvention', libelle: 'Acte d’octroi de la subvention d’équipement', textes: ['L23053.18'], condition: (v) => n(v, 'r.subventionNonRapportee') > 0 || n(v, 'subv.montant') > 0, conditionLibelle: 'subvention d’équipement' },
   { id: 'is.paiement', libelle: 'Formulaire de déclaration daté et signé, accompagné de l’attestation de paiement délivrée par la banque', textes: [], sources: [{ doc: 'ISIRPP', loc: 'p. 2' }, { doc: 'DEPLIANT_IS' }] },
   { id: 'is.exemption', libelle: 'Statuts et justificatif de l’exemption ou de l’exonération invoquée', textes: [], sources: [{ doc: 'ISIRPP', loc: 'p. 3-4' }], condition: (v) => b(v, 'exemption'), conditionLibelle: 'exemption ou exonération invoquée' },
   { id: 'is.fichiers', libelle: 'Copie des fichiers des écritures comptables sous forme dématérialisée (vérifications à partir du 07/08/2026)', textes: ['LFR26032.11'], condition: (v) => b(v, 'comptaInformatisee'), conditionLibelle: 'comptabilité informatisée' },
@@ -145,6 +155,7 @@ function calculer(is: boolean) {
     etapes.push({ libelle: 'Résultat comptable avant impôt', resultat: RC, unite: 'FC', textes: is ? ['L23053.9'] : [] });
     // Réintégrations légales (IS)
     let reintLegales = 0;
+    let dedLegales = 0;
     if (is) {
       const rq = (lib: string, montant: number, formule: string, valeurs: string, textes: string[]) => {
         const x = r2(Math.max(0, montant));
@@ -198,6 +209,30 @@ function calculer(is: boolean) {
         const r = rq('Intérêts des comptes d’associés non déductibles', x, 'intérêts − intérêts admis', `${F(ia)} − ${F(ia - x)}`, ['L23053.40']);
         if (r > 0) v7.push({ l: 'Intérêts des comptes d’associés', x: r, t: ['L23053.40'], motif: detail });
       }
+      // Subventions d'équipement (art. 18) : quote-part à rapporter à l'exercice
+      if (n(v, 'subv.montant') > 0) {
+        const S = n(v, 'subv.montant');
+        const amort = s(v, 'subv.nature') !== 'nonAmort';
+        const duree = n(v, 'subv.duree') > 0 ? n(v, 'subv.duree') : ctx.taux('is.subvention.duree');
+        const q = r2(amort ? (n(v, 'subv.prixRevient') > 0 ? S * Math.min(1, n(v, 'subv.dotation') / n(v, 'subv.prixRevient')) : 0) : S / duree);
+        etapes.push({ libelle: `Subvention d’équipement : quote-part à rapporter (${amort ? 'au rythme des amortissements' : n(v, 'subv.duree') > 0 ? `par fractions égales sur ${duree} ans d’inaliénabilité` : 'un dixième par an, faute de clause'})`, formule: amort ? 'subvention × amortissement de l’exercice / prix de revient' : `subvention ÷ ${duree}`, valeurs: amort ? `${F(S)} × ${F(n(v, 'subv.dotation'))} / ${F(n(v, 'subv.prixRevient'))}` : `${F(S)} ÷ ${duree}`, resultat: q, unite: 'FC', textes: ['L23053.18'] });
+        const ecartS = r2(q - n(v, 'subv.rapportee'));
+        if (n(v, 'r.subventionNonRapportee') > 0) etapes.push({ libelle: 'Subvention : montant saisi aussi en réintégration directe – calcul affiché pour contrôle, non ajouté une seconde fois', resultat: '—', textes: ['L23053.18'], alerte: true });
+        else if (ecartS > 0.5) {
+          const x = rq('Réintégration : quote-part de subvention d’équipement non rapportée (art. 18)', ecartS, 'quote-part due − quote-part rapportée', `${F(q)} − ${F(n(v, 'subv.rapportee'))}`, ['L23053.18']);
+          v7.push({ l: 'Quote-part de subvention d’équipement non rapportée', x, t: ['L23053.18'], motif: amort ? 'rapportée à concurrence des amortissements pratiqués (art. 18, al. 1)' : 'rapportée par fractions égales sur la durée d’inaliénabilité ou, à défaut de clause, un dixième par an (art. 18, al. 2)' });
+        } else if (ecartS < -0.5) { etapes.push({ libelle: 'Subvention : quote-part rapportée supérieure à la quote-part due (déduction)', resultat: -r2(-ecartS), unite: 'FC', textes: ['L23053.18'] }); dedLegales += r2(-ecartS); }
+      }
+      // Écarts de conversion (art. 17)
+      const gA = n(v, 'ecart.avoirsGainNonPris'), pC = n(v, 'ecart.creancesPerteDeduite'), gC = n(v, 'ecart.creancesGainCompris');
+      if (gA + pC + gC > 0) {
+        if (n(v, 'r.ecartsConversion') > 0) etapes.push({ libelle: 'Écarts de conversion : montant saisi aussi en réintégration directe – calcul détaillé non ajouté une seconde fois', resultat: '—', textes: ['L23053.17'], alerte: true });
+        else {
+          if (gA > 0) { const x = rq('Réintégration : gain de conversion latent sur avoirs en devises (pris en compte, art. 17 al. 2)', gA, 'gain latent × 100 %', F(gA), ['L23053.17']); v7.push({ l: 'Gain de conversion sur avoirs en devises', x, t: ['L23053.17'], motif: 'les écarts sur avoirs en devises entrent dans le résultat de l’exercice (art. 17, al. 2)' }); }
+          if (pC > 0) { const x = rq('Réintégration : perte de conversion latente sur créances ou dettes (non déductible avant dénouement, art. 17 al. 3)', pC, 'perte latente × 100 %', F(pC), ['L23053.17']); v7.push({ l: 'Perte latente sur créances ou dettes en devises', x, t: ['L23053.17'], motif: 'prise en compte à l’exercice du dénouement (art. 17, al. 3)' }); }
+          if (gC > 0) { etapes.push({ libelle: 'Déduction : gain de conversion latent sur créances ou dettes (imposé au dénouement, art. 17 al. 3)', resultat: -gC, unite: 'FC', textes: ['L23053.17'] }); dedLegales += gC; }
+        }
+      }
       if (v7.length) m.push({ id: 'is.v7.reint', gravite: 'majeur', libelle: 'Charges non déductibles ou produits omis (Loi n° 23/053)',
         faits: v7.map((x) => `${x.l} : ${F(x.x)}`).join(' ; ') + '.',
         droit: v7.map((x) => `${x.l} – ${x.motif}`).join(' ; ') + '.', textes: [...new Set(v7.flatMap((x) => x.t))],
@@ -215,8 +250,8 @@ function calculer(is: boolean) {
     for (const l of lignes(v, 'reintegrations')) etapes.push({ libelle: `Réintégration : ${l.libelle || '—'}${l.article ? ` (${l.article})` : ''}`, resultat: ln(l, 'montant'), unite: 'FC', textes: is ? ['L23053.20'] : [] });
     if (is && n(v, 'dejaImposes') > 0) etapes.push({ libelle: 'Déduction : revenus déjà imposés (art. 55)', resultat: -n(v, 'dejaImposes'), unite: 'FC', textes: ['L23053.55'] });
     for (const l of lignes(v, 'deductions')) etapes.push({ libelle: `Déduction : ${l.libelle || '—'}${l.article ? ` (${l.article})` : ''}`, resultat: -ln(l, 'montant'), unite: 'FC' });
-    const avantPertes = r2(RC + reintLegales + autres - ded - (is ? n(v, 'dejaImposes') : 0));
-    etapes.push({ libelle: 'Résultat fiscal avant imputation des pertes', formule: 'résultat comptable + réintégrations − déductions', valeurs: `${F(RC)} + ${F(reintLegales + autres)} − ${F(ded + (is ? n(v, 'dejaImposes') : 0))}`, resultat: avantPertes, unite: 'FC' });
+    const avantPertes = r2(RC + reintLegales + autres - ded - dedLegales - (is ? n(v, 'dejaImposes') : 0));
+    etapes.push({ libelle: 'Résultat fiscal avant imputation des pertes', formule: 'résultat comptable + réintégrations − déductions', valeurs: `${F(RC)} + ${F(reintLegales + autres)} − ${F(ded + dedLegales + (is ? n(v, 'dejaImposes') : 0))}`, resultat: avantPertes, unite: 'FC' });
 
     // Pertes
     let imputation = 0;
@@ -305,6 +340,7 @@ function calculer(is: boolean) {
       if (mo >= ctx.taux('is.es.mois')) motifs.push(`activité ou services pendant ${mo} mois (≥ 3 mois, art. 8, 2° et 3°)`);
       if (mc > ctx.taux('is.chantier.mois')) motifs.push(`chantier ou supervision de ${mc} mois (> 6 mois, art. 8, 4°)`);
       if (b(v, 'es.agent')) motifs.push('agent dépendant (art. 8, al. 2)');
+      if (b(v, 'es.assurance')) motifs.push('société d’assurance percevant des primes ou assurant des risques en RDC par un agent dépendant, hors réassurance (art. 8, al. 3)');
       etapes.push({ libelle: `Établissement stable : ${motifs.length ? 'caractérisé' : 'non caractérisé par les éléments saisis'}`, resultat: motifs.length ? 'oui' : 'non', textes: ['L23053.7', 'L23053.8'], alerte: motifs.length > 0 });
       if (motifs.length && !b(v, 'deposee')) m.push({ id: 'is.es', gravite: 'majeur', libelle: 'Société non-résidente disposant d’un établissement stable non déclaré à l’IS',
         faits: motifs.join(' ; ') + '.', droit: 'Art. 7 et 8 : les bénéfices de l’établissement stable sont passibles de l’IS en RDC.', textes: ['L23053.7', 'L23053.8'], consequence: 'Assujettissement à l’IS et taxation des bénéfices de l’établissement stable.' });

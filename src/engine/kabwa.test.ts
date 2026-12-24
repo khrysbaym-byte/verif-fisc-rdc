@@ -104,3 +104,51 @@ describe('KABWA IRPP – plus-values (art. 84) et régime réel', () => {
     }
   });
 });
+
+describe('IS – compléments art. 8, 17 et 18 (Loi n° 23/053)', () => {
+  const ctxIS = { periode: '2026', taux: (id: string) => tauxParId(id), piecesFournies: new Set<string>(), dateControle: '2027-06-30' };
+  const base = { deposee: true, resultatComptable: 1_000_000, caComptable: 50_000_000 };
+  const bf = (r: ReturnType<typeof MODULE_IS.calculer>) => r.etapes.find((e) => e.libelle === 'Résultat fiscal avant imputation des pertes')!.resultat;
+  it('art. 18 – exemple du module KABWA : subvention 100 000 sur bien non amortissable sans clause → 10 000 par an', () => {
+    const r = MODULE_IS.calculer({ ...base, 'subv.montant': 100_000, 'subv.nature': 'nonAmort', 'subv.rapportee': 0 } as never, ctxIS);
+    expect(r.etapes.find((e) => /quote-part à rapporter/.test(e.libelle))!.resultat).toBe(10_000);
+    expect(bf(r)).toBe(1_010_000);
+  });
+  it('art. 18 – bien amortissable : 600 000 × 50 000 / 300 000 = 100 000 ; 40 000 rapportés → 60 000 réintégrés', () => {
+    const r = MODULE_IS.calculer({ ...base, 'subv.montant': 600_000, 'subv.nature': 'amort', 'subv.prixRevient': 300_000, 'subv.dotation': 50_000, 'subv.rapportee': 40_000 } as never, ctxIS);
+    expect(r.etapes.find((e) => /quote-part à rapporter/.test(e.libelle))!.resultat).toBe(100_000);
+    expect(bf(r)).toBe(1_060_000);
+  });
+  it('art. 18 – clause d’inaliénabilité de 5 ans : 100 000 ÷ 5 = 20 000 ; trop rapporté (100 000) → déduction de 80 000', () => {
+    const r = MODULE_IS.calculer({ ...base, 'subv.montant': 100_000, 'subv.nature': 'nonAmort', 'subv.duree': 5, 'subv.rapportee': 100_000 } as never, ctxIS);
+    expect(bf(r)).toBe(920_000);
+  });
+  it('art. 18 – pas de double emploi avec la réintégration directe', () => {
+    const r = MODULE_IS.calculer({ ...base, 'subv.montant': 100_000, 'subv.nature': 'nonAmort', 'r.subventionNonRapportee': 10_000 } as never, ctxIS);
+    expect(bf(r)).toBe(1_010_000);
+  });
+  it('art. 17 – + gain latent sur avoirs 30 000 + perte latente sur dettes 20 000 − gain latent sur créances 5 000', () => {
+    const r = MODULE_IS.calculer({ ...base, 'ecart.avoirsGainNonPris': 30_000, 'ecart.creancesPerteDeduite': 20_000, 'ecart.creancesGainCompris': 5_000 } as never, ctxIS);
+    expect(bf(r)).toBe(1_045_000);
+  });
+  it('art. 8 – assureur non-résident percevant des primes en RDC : établissement stable', () => {
+    const r = MODULE_IS.calculer({ resultatComptable: 0, caComptable: 1, nonResident: true, 'es.assurance': true } as never, ctxIS);
+    expect(r.manquements.find((m) => m.id === 'is.es')!.faits).toMatch(/assurance/);
+  });
+});
+
+describe('Retenue RCM – régime mère-fille dans le contrôle (art. 76)', async () => {
+  const { MODULE_RCM } = await import('./prelevements');
+  const c = { periode: '2026-03', taux: (id: string) => tauxParId(id), piecesFournies: new Set(['rcm.pv', 'rcm.filiales']), dateControle: '2026-03-10' };
+  const v = { deposee: true, declare: 500_000, paye: 500_000, lignes: [{ ref: 'Dividendes', montant: 10_000_000 }], 'mf.impotFiliales': 1_500_000, 'mf.part': 0.3, 'mf.siegesRDC': true, 'mf.memeExercice': true, 'mf.impotEquivalent': true, 'mf.nominatifs2ans': true };
+  it('conditions remplies : 2 000 000 − min(2 000 000 ; 1 500 000) = 500 000 ; déclaration conforme', () => {
+    const r = MODULE_RCM.calculer(v, c);
+    expect(r.etapes.find((e) => /mère-fille/.test(e.libelle))!.resultat).toBe(500_000);
+    expect(r.manquements.some((m) => m.montantDroits && m.montantDroits > 0)).toBe(false);
+  });
+  it('participation de 20 % (< 25 %) : pas d’imputation, retenue de 2 000 000 due', () => {
+    const r = MODULE_RCM.calculer({ ...v, 'mf.part': 0.2 }, c);
+    expect(r.etapes.find((e) => /mère-fille/.test(e.libelle))!.resultat).toBe(2_000_000);
+    expect(r.synthese.find((x) => x.libelle === 'Écart')!.montant).toBe(1_500_000);
+  });
+});

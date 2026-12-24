@@ -5,7 +5,7 @@ import { r2, fmt } from './num';
 import { redevanceMiniere, superprofits, penaliteDOV, CATEGORIES_REDEVANCE, type CategorieRedevance } from './minier';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Champ,
-  n, s, b, controlePieces, verdict, manquantes, SOURCES_TEXTES,
+  n, s, b, lignes, ln, controlePieces, verdict, manquantes, SOURCES_TEXTES,
 } from './controle';
 
 const VCB: { id: string; cat: CategorieRedevance }[] = CATEGORIES_REDEVANCE.filter((c) => c.taux > 0).map((c) => ({ id: 'vcb.' + c.id, cat: c.id }));
@@ -40,6 +40,45 @@ const CHAMPS: Champ[] = [
   { id: 'prestNR', libelle: 'Prestations de services payées à des non-résidents (montant brut)', type: 'montant', groupe: 'comptabilite', textes: ['CM.246bis'] },
   { id: 'retenueNR', libelle: 'Impôt retenu sur ces prestations', type: 'montant', groupe: 'declaration', textes: ['CM.246bis'] },
   { id: 'interetsAffilies', libelle: 'Intérêts d’emprunts étrangers versés à des affiliés hors pleine concurrence (traités comme exonérés)', type: 'montant', groupe: 'controle', textes: ['CM.246'] },
+  // Compléments (art. 232, 238, 244 bis, 250-251, 253, 253 bis, 254, 256 CM ; RM 527 bis, 529 bis, 530)
+  { id: 'benefAvantPertes', libelle: 'Bénéfice fiscal de l’exercice après amortissement de l’exercice, avant imputation des pertes', type: 'montant', groupe: 'comptabilite', textes: ['RM.530'] },
+  { id: 'pertesMin', libelle: 'Exercices déficitaires antérieurs (déficit ordinaire et amortissements réputés différés)', type: 'table', groupe: 'comptabilite', textes: ['CM.250', 'CM.251', 'RM.530'],
+    colonnes: [{ id: 'annee', libelle: 'Exercice', type: 'nombre' }, { id: 'ordinaire', libelle: 'Déficit ordinaire restant', type: 'montant' }, { id: 'differe', libelle: 'Amortissements réputés différés restants', type: 'montant' }] },
+  { id: 'pertesImputees', libelle: 'Pertes et amortissements différés imputés dans la déclaration', type: 'montant', groupe: 'declaration', textes: ['RM.530'] },
+  { id: 'repriseActivites', libelle: 'Reprise ou transfert de tout ou partie des activités d’une autre entreprise', type: 'bool', groupe: 'controle', textes: ['RM.530'] },
+  { id: 'optionDroitCommunPertes', libelle: 'Le titulaire applique intégralement le droit commun du report déficitaire', type: 'bool', groupe: 'controle', textes: ['RM.530'] },
+  { id: 'interetsEtranger', libelle: 'Intérêts d’emprunts extérieurs payés à l’étranger et déduits', type: 'montant', groupe: 'comptabilite', textes: ['CM.254'] },
+  { id: 'empruntProjet', libelle: 'Ces emprunts ont été effectivement destinés au projet minier', type: 'bool', groupe: 'controle', textes: ['CM.254'] },
+  { id: 'tauxEmprunt', libelle: 'Taux d’intérêt effectif des emprunts extérieurs', type: 'taux', groupe: 'comptabilite', textes: ['CM.254'] },
+  { id: 'tauxMoyenPays', libelle: 'Moyenne annuelle des taux effectifs du pays du prêteur (données BCC)', type: 'taux', groupe: 'controle', textes: ['CM.254'] },
+  { id: 'servicesAffilies', libelle: 'Rémunérations de services versées à des affiliés étrangers et déduites', type: 'montant', groupe: 'comptabilite', textes: ['CM.256'] },
+  { id: 's256.qualite', libelle: 'Art. 256 a) : qualité du service clairement démontrée', type: 'bool', groupe: 'controle', textes: ['CM.256'] },
+  { id: 's256.nonLocal', libelle: 'Art. 256 b) : service ne pouvant être rendu sur le territoire national', type: 'bool', groupe: 'controle', textes: ['CM.256'] },
+  { id: 's256.valeur', libelle: 'Art. 256 c) : rémunération égale à la valeur réelle du service', type: 'bool', groupe: 'controle', textes: ['CM.256'] },
+  { id: 's256.privilegie', libelle: 'Art. 256 d) : bénéficiaire établi dans un territoire à fiscalité privilégiée', type: 'bool', groupe: 'controle', textes: ['CM.256'] },
+  { id: 'cessionTitrePrix', libelle: 'Prix total de cession d’un titre minier', type: 'montant', groupe: 'comptabilite', textes: ['CM.253'] },
+  { id: 'cessionTitreAffilie', libelle: 'Cession du titre à une entité affiliée', type: 'bool', groupe: 'controle', textes: ['CM.253'] },
+  { id: 'cessionTitrePC', libelle: 'Prix de pleine concurrence du titre cédé (si cession entre affiliés)', type: 'montant', groupe: 'controle', textes: ['CM.253'] },
+  { id: 'titreAcquisTiers', libelle: 'Titre acquis d’une autre personne que celle ayant engagé les dépenses de recherche', type: 'bool', groupe: 'controle', textes: ['CM.253'] },
+  { id: 'cessionTitreCout', libelle: 'Coût d’acquisition du titre (si acquis d’un tiers)', type: 'montant', groupe: 'comptabilite', textes: ['CM.253'] },
+  { id: 'cessionTitreRDNA', libelle: 'Dépenses de R&D non amorties afférentes au titre', type: 'montant', groupe: 'comptabilite', textes: ['CM.253'] },
+  { id: 'cessionTitrePVD', libelle: 'Plus-value de cession du titre comprise dans le résultat déclaré', type: 'montant', groupe: 'declaration', textes: ['CM.253'] },
+  { id: 'actionsPrix', libelle: 'Cession d’actions ou parts sociales du titulaire : prix de cession', type: 'montant', groupe: 'controle', textes: ['CM.253bis', 'RM.529bis'] },
+  { id: 'actionsValeurReelle', libelle: 'Valeur réelle des actifs représentatifs des titres cédés', type: 'montant', groupe: 'controle', textes: ['RM.529bis'] },
+  { id: 'actionsVNC', libelle: 'Valeur nette comptable des titres cédés', type: 'montant', groupe: 'controle', textes: ['CM.253bis'] },
+  { id: 'actionsQuotite', libelle: 'Actifs de la filiale congolaise / actifs totaux (si plusieurs juridictions)', type: 'taux', groupe: 'controle', textes: ['RM.529bis'] },
+  { id: 'actionsNominal', libelle: 'Valeur nominale des titres cédés', type: 'montant', groupe: 'controle', textes: ['RM.527bis'] },
+  { id: 'actionsDroitsPayes', libelle: 'Droits proportionnels payés sur la cession', type: 'montant', groupe: 'controle', textes: ['RM.527bis'] },
+  { id: 'remExpat', libelle: 'Rémunérations brutes versées au personnel expatrié', type: 'montant', groupe: 'comptabilite', textes: ['CM.244bis'] },
+  { id: 'anneeProjet', libelle: 'Année du projet (1 = première année)', type: 'nombre', groupe: 'controle', textes: ['CM.244bis'] },
+  { id: 'impotExpatVerse', libelle: 'Impôt exceptionnel sur les rémunérations des expatriés versé', type: 'montant', groupe: 'declaration', textes: ['CM.244bis'] },
+  { id: 'superficieHa', libelle: 'Superficie du titre (hectares)', type: 'nombre', groupe: 'controle', textes: ['CM.238'] },
+  { id: 'typeTitre', libelle: 'Nature du titre', type: 'choix', groupe: 'controle', options: [{ v: 'PE', l: 'Droit minier d’exploitation' }, { v: 'PR', l: 'Permis de recherches' }], textes: ['CM.238'] },
+  { id: 'anneeTitre', libelle: 'Année de validité du titre (1, 2, 3, 4 et plus)', type: 'nombre', groupe: 'controle', textes: ['CM.238', 'CM.232'] },
+  { id: 'taxeSuperficiePayee', libelle: 'Taxe de superficie payée (équivalent USD)', type: 'montant', groupe: 'controle', textes: ['CM.238'] },
+  { id: 'importsEquipement', libelle: 'Biens d’équipement miniers importés (valeur en douane)', type: 'montant', groupe: 'controle', textes: ['CM.232'] },
+  { id: 'phaseImport', libelle: 'Phase lors de l’importation', type: 'choix', groupe: 'controle', options: [{ v: 'avant', l: 'Avant l’exploitation effective' }, { v: 'trois', l: 'Exploitation, jusqu’à la fin de la 3e année de production' }, { v: 'apres', l: 'Au-delà' }], textes: ['CM.232'] },
+  { id: 'droitsEntreePayes', libelle: 'Droits d’entrée payés sur ces biens', type: 'montant', groupe: 'controle', textes: ['CM.232'] },
   // Repères de recoupement (modélisation fiscale ITIE de février 2026) : signalements, pas des règles légales
   { id: 'r.volumes', libelle: 'Repère : écart de volumes exportés / produits supérieur à 5 % entre sources', type: 'bool', groupe: 'controle' },
   { id: 'r.teneur', libelle: 'Repère : teneurs déclarées non concordantes avec les analyses de laboratoire', type: 'bool', groupe: 'controle' },
@@ -54,13 +93,16 @@ const PIECES: PieceRequise[] = [
   { id: 'min.dov', libelle: 'Déclarations d’origine et de vente des produits marchands', textes: ['RM.523'] },
   { id: 'min.surete', libelle: 'Justificatif de la sûreté financière de réhabilitation', textes: ['RM.410'], condition: (v) => n(v, 'dotRehab') > 0, conditionLibelle: 'provision pour réhabilitation dotée' },
   { id: 'min.recherche', libelle: 'Justificatifs d’emploi de la provision pour reconstitution de gisement en recherches', textes: ['CM.257'], condition: (v) => n(v, 'dotGisement') > 0, conditionLibelle: 'provision pour reconstitution dotée' },
+  { id: 'min.emprunts', libelle: 'Contrats d’emprunts extérieurs, affectation au projet et taux moyens BCC du pays du prêteur', textes: ['CM.254'], condition: (v) => n(v, 'interetsEtranger') > 0, conditionLibelle: 'intérêts payés à l’étranger' },
+  { id: 'min.services', libelle: 'Preuves de la quadruple condition des services rendus par des affiliés étrangers', textes: ['CM.256'], condition: (v) => n(v, 'servicesAffilies') > 0, conditionLibelle: 'services d’affiliés étrangers' },
+  { id: 'min.cession', libelle: 'Acte de cession, évaluation de pleine concurrence et justificatifs du coût ou des dépenses de R&D', textes: ['CM.253', 'CM.253bis'], condition: (v) => n(v, 'cessionTitrePrix') > 0 || n(v, 'actionsPrix') > 0, conditionLibelle: 'cession d’un titre ou de titres sociaux' },
   { id: 'min.affilies', libelle: 'Contrats et preuves de pleine concurrence des opérations avec les affiliés', textes: ['CM.246'], condition: (v) => b(v, 'r.affilies') || n(v, 'interetsAffilies') > 0, conditionLibelle: 'opérations avec des affiliés' },
 ];
 
 export const MODULE_MINIER: Module = {
   id: 'MINIER', impot: 'MINIER', libelle: 'Titulaire minier – contrôle spécifique (Code minier 2018)', regime: 'commun', periodicite: 'annuel',
   resume: 'Procédure de droit commun (art. 224) ; contenu propre aux mines : redevance (art. 240-242, 255), profits excédentaires (art. 251 bis ; RM 530 bis), provisions (art. 257, 258, 258 bis), amortissement linéaire (art. 249), R&D (art. 252), retenues (art. 246, 246 bis), déclarations d’origine et de vente (RM 523), repères de recoupement.',
-  textes: ['CM.220', 'CM.224', 'CM.276', 'CM.240', 'CM.241', 'CM.242', 'CM.255', 'CM.251bis', 'RM.530bis', 'CM.257', 'CM.258', 'CM.258bis', 'CM.249', 'CM.252', 'CM.246', 'CM.246bis', 'RM.523'],
+  textes: ['CM.220', 'CM.224', 'CM.276', 'CM.240', 'CM.241', 'CM.242', 'CM.255', 'CM.251bis', 'RM.530bis', 'CM.257', 'CM.258', 'CM.258bis', 'CM.249', 'CM.252', 'CM.246', 'CM.246bis', 'RM.523', 'CM.250', 'CM.251', 'RM.530', 'CM.253', 'CM.253bis', 'RM.529bis', 'RM.527bis', 'CM.254', 'CM.256', 'CM.244bis', 'CM.238', 'CM.232'],
   champs: CHAMPS, pieces: PIECES,
   calculer: (v: Valeurs, ctx: Contexte) => {
     const etapes: Etape[] = [];
@@ -143,6 +185,59 @@ export const MODULE_MINIER: Module = {
     if (n(v, 'rdTotal') > 0) etapes.push({ libelle: 'R&D déductible sur l’exercice (50 % l’an sur 2 exercices)', formule: 'R&D × 50 %', valeurs: `${M(n(v, 'rdTotal'))} × 50 %`, resultat: rdMax, unite: '', textes: ['CM.252'] });
     if (n(v, 'rdTotal') > 0 && n(v, 'rdDeduit') > rdMax + 0.5) reint.push({ l: 'R&D déduite au-delà de 50 % (art. 252)', x: r2(n(v, 'rdDeduit') - rdMax), t: ['CM.252'] });
 
+    // 5 bis. Charges financières et services (art. 254, 256) ; plus-value de titre minier (art. 253)
+    const ie = n(v, 'interetsEtranger');
+    if (ie > 0) {
+      const tE = n(v, 'tauxEmprunt'), tM = n(v, 'tauxMoyenPays');
+      const projet = b(v, 'empruntProjet');
+      const depasse = tM > 0 && tE > tM + 1e-9;
+      etapes.push({ libelle: 'Intérêts payés à l’étranger : conditions de l’art. 254', formule: 'emprunt affecté au projet ; taux ≤ moyenne du pays du prêteur', valeurs: `affecté : ${projet ? 'oui' : 'non'} ; taux ${tE ? P(tE) : '—'} / moyenne ${tM ? P(tM) : 'non renseignée'}`, resultat: !projet || depasse ? 'non déductibles' : tM ? 'déductibles' : 'à compléter', textes: ['CM.254'], alerte: !projet || depasse });
+      if (!projet || depasse) {
+        reint.push({ l: `Intérêts d’emprunts extérieurs non déductibles (art. 254 : ${!projet ? 'emprunt non affecté au projet' : 'taux supérieur à la moyenne du pays du prêteur'})`, x: ie, t: ['CM.254'] });
+        if (projet && depasse) etapes.push({ libelle: 'Pour information : part des intérêts correspondant au seul excédent de taux', formule: 'intérêts × (1 − moyenne / taux)', valeurs: `${M(ie)} × (1 − ${P(tM)} / ${P(tE)})`, resultat: r2(ie * (1 - tM / tE)), unite: '', textes: ['CM.254'] });
+      }
+    }
+    const sa = n(v, 'servicesAffilies');
+    if (sa > 0) {
+      const manque = [!b(v, 's256.qualite') && 'a) qualité non démontrée', !b(v, 's256.nonLocal') && 'b) service réalisable en RDC', !b(v, 's256.valeur') && 'c) rémunération supérieure à la valeur réelle', b(v, 's256.privilegie') && 'd) bénéficiaire en territoire à fiscalité privilégiée'].filter(Boolean) as string[];
+      etapes.push({ libelle: 'Services rendus par des affiliés étrangers : quadruple condition de l’art. 256', resultat: manque.length ? `${manque.length} condition(s) non remplie(s)` : 'remplies', textes: ['CM.256'], alerte: manque.length > 0 });
+      if (manque.length) reint.push({ l: `Services d’affiliés étrangers non admis (art. 256 : ${manque.join(' ; ')})`, x: sa, t: ['CM.256'] });
+    }
+    const pxT = n(v, 'cessionTitrePrix');
+    if (pxT > 0) {
+      const retenu = b(v, 'cessionTitreAffilie') ? Math.max(pxT, n(v, 'cessionTitrePC')) : pxT;
+      const baseT = b(v, 'titreAcquisTiers') ? n(v, 'cessionTitreCout') : n(v, 'cessionTitreRDNA');
+      const pv = r2(retenu - baseT);
+      etapes.push({ libelle: `Plus-value de cession du titre minier (${b(v, 'titreAcquisTiers') ? 'prix − coût d’acquisition' : 'prix − R&D non amortie'})`, formule: b(v, 'cessionTitreAffilie') ? 'max(prix, pleine concurrence) − base' : 'prix − base', valeurs: `${M(retenu)} − ${M(baseT)}`, resultat: pv, unite: '', textes: ['CM.253'], alerte: pv > n(v, 'cessionTitrePVD') + 0.5 });
+      if (pv > n(v, 'cessionTitrePVD') + 0.5) reint.push({ l: 'Plus-value de cession du titre minier non comprise dans le résultat (art. 253)', x: r2(pv - n(v, 'cessionTitrePVD')), t: ['CM.253'] });
+    }
+
+    // 5 ter. Imputation des pertes (RM art. 530 ; art. 250-251)
+    const B = n(v, 'benefAvantPertes');
+    const pl = lignes(v, 'pertesMin');
+    if ((pl.length || n(v, 'pertesImputees') > 0) && !b(v, 'optionDroitCommunPertes')) {
+      const N = Number(String(ctx.periode).slice(0, 4));
+      const tri = [...pl].sort((a, c) => ln(a, 'annee') - ln(c, 'annee'));
+      let reste = Math.max(0, B), ord = 0, perime = 0;
+      for (const l of tri) {
+        const d = ln(l, 'ordinaire');
+        if (N - ln(l, 'annee') > 5) { perime += d; continue; }
+        const u = Math.min(reste, d); ord += u; reste -= u;
+      }
+      const totDiff = tri.reduce((t, l) => t + ln(l, 'differe'), 0);
+      const diff = b(v, 'repriseActivites') ? 0 : Math.min(reste, totDiff);
+      const admis = r2(ord + diff);
+      etapes.push({ libelle: 'Imputation : 1) amortissement de l’exercice (déjà déduit) ; 2) déficits ordinaires des 5 exercices antérieurs, du plus ancien ; 3) amortissements réputés différés sans limite', formule: 'min(bénéfice, déficits ≤ 5 ans) + min(solde, amortissements différés)', valeurs: `${M(r2(ord))} + ${M(r2(diff))}`, resultat: admis, unite: '', textes: ['RM.530', 'CM.250', 'CM.251'] });
+      if (perime > 0) etapes.push({ libelle: 'Déficits ordinaires de plus de 5 exercices : non imputables', resultat: r2(perime), unite: '', textes: ['CM.251'], alerte: true });
+      if (b(v, 'repriseActivites') && totDiff > 0) etapes.push({ libelle: 'Reprise ou transfert d’activités : le report illimité des amortissements différés cesse (RM 530)', resultat: r2(totDiff), unite: '', textes: ['RM.530'], alerte: true });
+      const imp = n(v, 'pertesImputees');
+      if (imp > admis + 0.5) reint.push({ l: 'Pertes imputées au-delà de l’ordre et des délais (RM 530 ; art. 250-251)', x: r2(imp - admis), t: ['RM.530', 'CM.251'] });
+      const solde = r2(tri.filter((l) => N - ln(l, 'annee') <= 5).reduce((t, l) => t + ln(l, 'ordinaire'), 0) - ord + (b(v, 'repriseActivites') ? 0 : totDiff - diff));
+      if (solde > 0) etapes.push({ libelle: 'Pour information : pertes encore imputables (à opposer aux réintégrations dans le même ordre)', resultat: solde, unite: '', textes: ['RM.530'] });
+    } else if (b(v, 'optionDroitCommunPertes')) {
+      etapes.push({ libelle: 'Report déficitaire : le titulaire applique intégralement le droit commun (RM 530, dernier alinéa) – utiliser les règles IS/IBP', resultat: 'droit commun', textes: ['RM.530'] });
+    }
+
     // 6. Réintégrations et IBP
     for (const x of reint) etapes.push({ libelle: 'Réintégration : ' + x.l, resultat: x.x, unite: '', textes: x.t, alerte: true });
     const totR = r2(reint.reduce((t, x) => t + x.x, 0));
@@ -167,6 +262,51 @@ export const MODULE_MINIER: Module = {
     ret('min.im', n(v, 'dividendes'), ctx.taux('min.im.dividendes'), n(v, 'imRetenu'), 'Impôt mobilier sur dividendes (10 %)', ['CM.246']);
     ret('min.pnr', n(v, 'prestNR'), ctx.taux('min.pnr'), n(v, 'retenueNR'), 'Impôt sur prestations de non-résidents (14 %)', ['CM.246bis']);
     if (n(v, 'interetsAffilies') > 0) m.push({ id: 'min.int.affilies', gravite: 'mineur', libelle: 'Intérêts versés à des affiliés hors pleine concurrence', faits: `Intérêts concernés : ${M(n(v, 'interetsAffilies'))}.`, droit: 'Art. 246 a : l’exonération d’impôt mobilier des intérêts versés à des affiliés n’est acquise que si taux et conditions sont de pleine concurrence.', textes: ['CM.246'], consequence: 'Exonération à remettre en cause : impôt mobilier de droit commun à calculer (taux de droit commun applicable à l’exercice).' });
+
+    // 7 bis. Impôt sur les rémunérations des expatriés (art. 244 bis), cession d’actions (art. 253 bis ; RM 527 bis, 529 bis)
+    const re = n(v, 'remExpat');
+    if (re > 0) {
+      const an = Math.max(1, n(v, 'anneeProjet') || 1);
+      const tDC = ctx.taux(Number(String(ctx.periode).slice(0, 4)) >= 2026 ? 'expat.taux' : 'iere.taux');
+      const t = an <= 10 ? r2(tDC / 2 * 10000) / 10000 : tDC;
+      etapes.push({ libelle: `Taux applicable aux rémunérations des expatriés : ${an <= 10 ? 'moitié du droit commun (10 premières années du projet)' : 'droit commun'}`, formule: an <= 10 ? 'taux de droit commun ÷ 2' : 'taux de droit commun', valeurs: `${P(tDC)}${an <= 10 ? ' ÷ 2' : ''}`, resultat: r2(t * 100), unite: '%', textes: ['CM.244bis'] });
+      ret('min.expat', re, t, n(v, 'impotExpatVerse'), `Impôt sur les rémunérations des expatriés (${fmt(t * 100, 2)} %)`, ['CM.244bis']);
+    }
+    const pa = n(v, 'actionsPrix');
+    if (pa > 0) {
+      const prixR = Math.max(pa, n(v, 'actionsValeurReelle'));
+      const q = n(v, 'actionsQuotite') > 0 ? n(v, 'actionsQuotite') : 1;
+      const pv = r2((prixR - n(v, 'actionsVNC')) * q);
+      etapes.push({ libelle: 'Plus-value de cession d’actions ou de parts sociales du titulaire', formule: '(max(prix, valeur réelle) − VNC) × quotité des actifs congolais', valeurs: `(${M(prixR)} − ${M(n(v, 'actionsVNC'))}) × ${P(q)}`, resultat: Math.max(0, pv), unite: '', textes: ['CM.253bis', 'RM.529bis'] });
+      m.push({ id: 'min.pv.actions', gravite: 'information', libelle: 'Cession d’actions ou de parts sociales d’un titulaire minier', faits: `Base de la plus-value : ${M(Math.max(0, pv))}.`, droit: 'Art. 253 bis CM et RM art. 529 bis : retenue à la source par le cessionnaire à l’encaissement ; prix au moins égal à la valeur réelle des actifs ; moins-values non déductibles. Le taux et les modalités relèvent d’un texte réglementaire non fourni : l’application calcule la base sans chiffrer l’impôt.', textes: ['CM.253bis', 'RM.529bis'], consequence: 'Vérifier la retenue opérée par le cessionnaire au taux du texte réglementaire applicable.' });
+      const nom = n(v, 'actionsNominal');
+      if (nom > 0) {
+        const dr = r2(nom * ctx.taux('min.cession.droits'));
+        etapes.push({ libelle: 'Droits proportionnels sur la cession (1 % de la valeur nominale, à charge du cessionnaire)', formule: 'nominal × 1 %', valeurs: `${M(nom)} × 1 %`, resultat: dr, unite: '', textes: ['RM.527bis'] });
+        if (dr - n(v, 'actionsDroitsPayes') > 0.5) m.push({ id: 'min.cession.droits', gravite: 'information', libelle: 'Droits proportionnels de cession insuffisamment payés', faits: `Dus : ${M(dr)} ; payés : ${M(n(v, 'actionsDroitsPayes'))}.`, droit: 'RM art. 527 bis : 1 % de la valeur nominale, payable dans les 8 jours de la note de perception, au profit du Trésor public.', textes: ['RM.527bis'], consequence: `Écart : ${M(r2(dr - n(v, 'actionsDroitsPayes')))} (à transmettre au service ordonnateur).` });
+      }
+    }
+
+    // 7 ter. Recoupements hors IBP : taxe de superficie (art. 238), droits d’entrée (art. 232)
+    const ha = n(v, 'superficieHa');
+    if (ha > 0) {
+      const an = Math.min(4, Math.max(1, n(v, 'anneeTitre') || 1));
+      const tt = s(v, 'typeTitre') === 'PR' ? 'pr' : 'pe';
+      const tx = ctx.taux(`min.sup.${tt}${an}`);
+      const du = r2(ha * tx);
+      etapes.push({ libelle: `Taxe de superficie (${tt === 'pr' ? 'Permis de recherches' : 'droit d’exploitation'}, ${an >= 4 ? '4e année et suivantes' : an + 'e année'})`, formule: 'hectares × taux USD/ha', valeurs: `${fmt(ha, 0)} ha × ${fmt(tx, 2)} USD`, resultat: du, unite: '', textes: ['CM.238'] });
+      etapes.push({ libelle: 'Taxes environnementales dues par le titulaire (art. 238 bis : déboisement, implantation, rémunératoire annuelle, pollution des installations classées 1A) – taux fixés par arrêtés interministériels, hors calcul', resultat: 'à recouper', textes: ['CM.238bis'], sources: [{ doc: 'OL23007' }] });
+      if (du - n(v, 'taxeSuperficiePayee') > 0.5) m.push({ id: 'min.superficie', gravite: 'information', libelle: 'Taxe de superficie payée inférieure au montant calculé', faits: `Calculée : ${fmt(du, 2)} USD ; payée : ${fmt(n(v, 'taxeSuperficiePayee'), 2)} USD.`, droit: 'Art. 238 CM : taux en francs congolais équivalents aux montants en USD par hectare.', textes: ['CM.238'], consequence: 'Recoupement à transmettre au service compétent pour la perception de cette taxe.' });
+    }
+    const imp = n(v, 'importsEquipement');
+    if (imp > 0) {
+      const ph = s(v, 'phaseImport') || 'avant';
+      const fini = n(v, 'anneeTitre') >= 6;
+      const tx = ph === 'avant' ? ctx.taux('min.de.avant') : ph === 'trois' ? ctx.taux('min.de.exploit') : null;
+      etapes.push({ libelle: `Droits d’entrée préférentiels : ${fini ? 'régime préférentiel terminé (6e année après l’octroi du titre)' : tx === null ? 'au-delà de la 3e année de production : droit commun' : P(tx)}`, resultat: fini || tx === null ? 'droit commun' : r2(imp * tx), unite: fini || tx === null ? undefined : '', textes: ['CM.232'], sources: [{ doc: 'CDOUANES' }] });
+      if (!fini && tx !== null && r2(imp * tx) - n(v, 'droitsEntreePayes') > 0.5) m.push({ id: 'min.droits.entree', gravite: 'information', libelle: 'Droits d’entrée payés inférieurs au taux préférentiel', faits: `Attendus : ${M(r2(imp * tx))} ; payés : ${M(n(v, 'droitsEntreePayes'))}.`, droit: 'Art. 232 CM (biens figurant sur la liste de l’art. 225). Code des douanes (OL n° 10/002) pour la procédure.', textes: ['CM.232'], consequence: 'Recoupement à transmettre à l’administration des douanes.' });
+      if ((fini || tx === null) && n(v, 'droitsEntreePayes') < imp * ctx.taux('min.de.exploit') - 0.5) m.push({ id: 'min.droits.entree', gravite: 'information', libelle: 'Droits d’entrée à vérifier : le régime préférentiel ne s’applique plus', faits: `Droits payés : ${M(n(v, 'droitsEntreePayes'))} sur ${M(imp)}.`, droit: 'Art. 232 CM : fin du régime préférentiel à partir de la 6e année suivant l’octroi du titre, ou au-delà de la 3e année de production ; droit commun du tarif douanier.', textes: ['CM.232'], consequence: 'Recoupement à transmettre à l’administration des douanes.' });
+    }
 
     // 8. Repères de recoupement (non normatifs)
     const REP: [string, string][] = [['r.volumes', 'volumes'], ['r.teneur', 'teneurs'], ['r.prix', 'prix et taux de paiement'], ['r.affilies', 'opérations avec les affiliés'], ['r.cessions', 'cessions d’actifs ou de titres']];
