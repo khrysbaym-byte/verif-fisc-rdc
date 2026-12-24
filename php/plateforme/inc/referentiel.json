@@ -1,0 +1,246 @@
+{
+ "genereLe": "2026-12-24T19:28:13.709Z",
+ "docs": [
+  {
+   "id": "NOTIONS",
+   "titre": "Notions de contrôle fiscal (pptx)"
+  },
+  {
+   "id": "CSP",
+   "titre": "Contrôle sur pièces (pptx)"
+  },
+  {
+   "id": "SP1",
+   "titre": "Contrôle sur place 1 – chap. 1 à 5 (pptx)"
+  },
+  {
+   "id": "SP2",
+   "titre": "Contrôle sur place 2 – chap. 6 à 11 (pptx)"
+  },
+  {
+   "id": "AVIS",
+   "titre": "Avis de redressement – chap. 12 (pptx)"
+  },
+  {
+   "id": "ANX1",
+   "titre": "Annexe 1 – Avis de redressement type (PDF)"
+  },
+  {
+   "id": "ANX2",
+   "titre": "Annexe 2 – Avis rectificatif type (PDF)"
+  },
+  {
+   "id": "AUOHC",
+   "titre": "Acte uniforme OHADA relatif au droit comptable et à l’information financière"
+  },
+  {
+   "id": "PT",
+   "titre": "Cours Prix de transfert II (PDF)"
+  },
+  {
+   "id": "GUIDE_SP",
+   "titre": "Guide du contrôle sur place (éd. 114 p.)"
+  },
+  {
+   "id": "GUIDE_SP85",
+   "titre": "Guide du contrôle sur place (éd. 85 p.)"
+  },
+  {
+   "id": "GUIDE_CSP",
+   "titre": "Guide du contrôle sur pièces (52 p.)"
+  },
+  {
+   "id": "CTX",
+   "titre": "Instruction du contentieux (105 p.)"
+  },
+  {
+   "id": "RECOUV",
+   "titre": "Cours de recouvrement (Prof. Mbambu, 176 p.)"
+  },
+  {
+   "id": "CTX_RECOUV",
+   "titre": "Contentieux du recouvrement (Mbambu, 23 p.)"
+  },
+  {
+   "id": "HUISSIER",
+   "titre": "Actes établis par l’huissier du Trésor (16 p.)"
+  },
+  {
+   "id": "NS101",
+   "titre": "Note de service n° 101 du 20/05/2016 – organisation des opérations de vérification"
+  },
+  {
+   "id": "NS0025",
+   "titre": "Note de service n° 0025 – missions de contre-vérification"
+  },
+  {
+   "id": "NS093",
+   "titre": "Note de service NS-093 du 03/08/2020 – orientation du contrôle fiscal"
+  },
+  {
+   "id": "JJL",
+   "titre": "Procédures fiscales (Prof. JJL, 49 p.)"
+  },
+  {
+   "id": "ISIRPP",
+   "titre": "Notions essentielles IS-IRPP – Loi n° 23/053 du 30/11/2023 (DGI, www.dgi.gouv.cd, 8 p.)"
+  },
+  {
+   "id": "DF2024",
+   "titre": "Rapport sur les dépenses fiscales 2024 – annexé à la LF n° 25/060 (Tome I Recettes, partie V)"
+  },
+  {
+   "id": "SENAT23",
+   "titre": "Loi relative à l’IS et à l’IRPP – version adoptée par le Sénat (novembre 2023, 65 p.) : sert uniquement à comparer avec le JO"
+  },
+  {
+   "id": "SERIE_A",
+   "titre": "Corrigé exercices série A (Ewango)"
+  },
+  {
+   "id": "SERIE_C",
+   "titre": "Résolution exercice série C – IPR (ENF 2023), onglet BAREME IPR"
+  },
+  {
+   "id": "SERIE_D",
+   "titre": "Corrigé série D (avis de redressement complet)"
+  },
+  {
+   "id": "FORM_IBP",
+   "titre": "Formulaire de déclaration IBP (modèle imprimé DGI)"
+  },
+  {
+   "id": "FORM_TVA",
+   "titre": "Formulaire de déclaration mensuelle TVA (modèle DGI)"
+  },
+  {
+   "id": "FORM_DMU",
+   "titre": "Déclaration mensuelle unique IPR/IERE/ONEM/INPP/CNSS (modèle)"
+  },
+  {
+   "id": "INFO",
+   "titre": "Vérification de comptabilité informatisée (ENF, 74 diapositives)"
+  },
+  {
+   "id": "DG",
+   "titre": "Lettres / prises de position du Directeur Général des Impôts"
+  },
+  {
+   "id": "TFT",
+   "titre": "Résolution – Tableau de flux de trésorerie (xlsx)"
+  },
+  {
+   "id": "SYCEBNL",
+   "titre": "Formation SYCEBNL (ENF 2026)"
+  },
+  {
+   "id": "LOI23052",
+   "titre": "Loi n° 23/052 du 30/11/2023 modifiant la Loi n° 004/2003 (procédures fiscales) – Journal officiel n° spécial du 29/12/2023"
+  },
+  {
+   "id": "LOI23053",
+   "titre": "Loi n° 23/053 du 30/11/2023 relative à l’IS et à l’IRPP – Journal officiel n° spécial du 29/12/2023 (PDF publié par la DGI)"
+  },
+  {
+   "id": "CI2023",
+   "titre": "Code des impôts, édition DGI à jour au 10/07/2023 – Loi n° 004/2003 portant réforme des procédures fiscales (texte coordonné)"
+  },
+  {
+   "id": "DEPLIANT_IS",
+   "titre": "Dépliant DGI « Impôt sur les Sociétés » (dgi.gouv.cd, 2025)"
+  },
+  {
+   "id": "COM_ACPT1",
+   "titre": "Communiqué DGI n° 01/033 – 1er acompte IS/IRPP 2026 (dgi.gouv.cd, juillet 2026)"
+  },
+  {
+   "id": "COM_ACPT2",
+   "titre": "Communiqué DGI – échéance du 2e acompte IS/IRPP 2026 (dgi.gouv.cd, septembre 2026)"
+  },
+  {
+   "id": "GESTCPT",
+   "titre": "Gestion des comptes des contribuables (78 p.)"
+  },
+  {
+   "id": "LF25060",
+   "titre": "Loi de finances n° 25/060 du 29/12/2025 pour l’exercice 2026 – texte signé, copie certifiée conforme par le Cabinet du Président (Tome I Recettes) ; pages du texte de loi"
+  },
+  {
+   "id": "LFR26032",
+   "titre": "Loi de finances rectificative n° 26/032 du 07/08/2026 pour l’exercice 2026 – Journal officiel n° spécial du 17/08/2026 ; colonnes du JO"
+  },
+  {
+   "id": "CM2018",
+   "titre": "Code minier – Loi n° 007/2002 du 11/07/2002 modifiée et complétée par la Loi n° 18/001 du 09/03/2018 (textes coordonnés, JO n° spécial du 3 mai 2018)"
+  },
+  {
+   "id": "RM2018",
+   "titre": "Règlement minier – Décret n° 038/2003 du 26/03/2003 modifié et complété par le Décret n° 18/024 du 08/06/2018 (JO n° spécial du 12 juin 2018)"
+  },
+  {
+   "id": "D23032",
+   "titre": "Décret n° 23/32 du 26/08/2023 modifiant l’art. 526 du Règlement minier (recouvrement et répartition de la redevance minière)"
+  },
+  {
+   "id": "D18042",
+   "titre": "Décret n° 18/042 du 24/11/2018 portant déclaration du cobalt, du germanium et de la colombo-tantalite (coltan) comme substances minérales stratégiques"
+  },
+  {
+   "id": "MANUEL2014",
+   "titre": "Manuel des procédures de traçabilité et de commercialisation des produits miniers (Mines – Finances, 2014)"
+  },
+  {
+   "id": "ITIE_MODEL2026",
+   "titre": "ITIE RDC – Modélisation fiscale du secteur minier (février 2026) : risques de contrôle"
+  }
+ ],
+ "matieres": {
+  "procedure": "Procédure fiscale",
+  "is": "IS (Loi 23/053)",
+  "irpp": "IRPP",
+  "ibp": "IBP (avant 2026)",
+  "ipr": "IPR / IERE",
+  "tva": "TVA",
+  "im": "IM / RCM",
+  "ibppe": "IBPPE / non-résidents",
+  "prelevements": "Prélèvements et retenues",
+  "minier": "Fiscalité minière",
+  "recouvrement": "Recouvrement",
+  "contentieux": "Contentieux",
+  "assiette": "Assiette et pénalités",
+  "prix_transfert": "Prix de transfert",
+  "finances_publiques": "Finances publiques (LF 2026)",
+  "reformes": "Réformes 2026",
+  "facture": "Facture normalisée",
+  "comptabilite": "Comptabilité et amortissements",
+  "reconstitution": "Reconstitution du CA",
+  "social": "Charges sociales"
+ },
+ "niveaux": [
+  {
+   "n": 1,
+   "l": "Débutant",
+   "c": "#6c9a8b"
+  },
+  {
+   "n": 2,
+   "l": "Intermédiaire",
+   "c": "#457b9d"
+  },
+  {
+   "n": 3,
+   "l": "Confirmé",
+   "c": "#1d3557"
+  },
+  {
+   "n": 4,
+   "l": "Expert",
+   "c": "#7a3b52"
+  }
+ ],
+ "regimes": {
+  "2026": "Régime 2026",
+  "avant2026": "Avant 2026",
+  "permanent": "Permanent"
+ }
+}

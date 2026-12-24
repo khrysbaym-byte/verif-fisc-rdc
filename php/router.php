@@ -5,7 +5,7 @@
  * Il applique les mêmes interdictions que le fichier .htaccess.
  */
 $chemin = rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/');
-if (preg_match('#^/admin/(data|inc)(/|$)#', $chemin) || preg_match('#\.(md|jsonl|tmp)$#', $chemin) || str_contains($chemin, '/.')) {
+if (preg_match('#^/(admin|plateforme)/(data|inc)(/|$)#', $chemin) || preg_match('#\.(sqlite|sqlite-wal|sqlite-shm)$#', $chemin) || preg_match('#\.(md|jsonl|tmp)$#', $chemin) || str_contains($chemin, '/.')) {
     http_response_code(403);
     exit('Accès interdit');
 }

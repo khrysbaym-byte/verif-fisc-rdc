@@ -10,12 +10,12 @@ DirectoryIndex index.php index.html
 # Dossiers internes de l'administration : jamais accessibles depuis le navigateur
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^admin/(data|inc)(/|$) - [F,L]
+  RewriteRule ^(admin|plateforme)/(data|inc)(/|$) - [F,L]
   RewriteRule (^|/)\.git - [F,L]
 </IfModule>
 
 # Fichiers de documentation et de configuration du serveur
-<FilesMatch "\.(md|jsonl|tmp)$">
+<FilesMatch "\.(md|jsonl|tmp|sqlite|sqlite-wal|sqlite-shm)$">
   Require all denied
 </FilesMatch>
 

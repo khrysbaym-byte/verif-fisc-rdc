@@ -22,6 +22,7 @@ export default function App() {
   const [ouvert, setOuvert] = useState(estOuvert());
   const [vue, setVue] = useState<Vue>('dossiers');
   const [params, setParams] = useState<Parametres>(PARAM_DEFAUT);
+  const [ongletGuide, setOngletGuide] = useState<'fiches' | 'textes'>('fiches');
   const timer = useRef<number | undefined>(undefined);
 
   const lock = useCallback(() => {
@@ -69,7 +70,7 @@ export default function App() {
       </header>
       <nav className="nav">
         {NAV.map((n) => (
-          <button key={n.v} className={vue === n.v ? 'on' : ''} onClick={() => setVue(n.v)}>
+          <button key={n.v} className={vue === n.v ? 'on' : ''} onClick={() => { if (n.v === 'guide') setOngletGuide('fiches'); setVue(n.v); }}>
             <span className="ni">{n.i}</span>
             <span className="nl">{n.l}</span>
           </button>
@@ -78,8 +79,8 @@ export default function App() {
       <main className="main">
         {vue === 'dossiers' && <Dossiers params={params} />}
         {vue === 'calculs' && <Calculateurs params={params} />}
-        {vue === 'guide' && <Guide />}
-        {vue === 'entrainement' && <Entrainement />}
+        {vue === 'guide' && <Guide key={ongletGuide} ongletInitial={ongletGuide} />}
+        {vue === 'entrainement' && <Entrainement onGuide={(o) => { setOngletGuide(o); setVue('guide'); }} />}
         {vue === 'parametres' && <ParametresVue params={params} onChange={setParams} onDeconnexion={lock} />}
       </main>
     </div>

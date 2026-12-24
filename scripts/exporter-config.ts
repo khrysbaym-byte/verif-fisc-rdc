@@ -6,7 +6,8 @@
 import { writeFileSync } from 'node:fs';
 import { TAUX, BAREME_ANNUEL } from '../src/knowledge/rates';
 import { TEXTES } from '../src/knowledge/textes';
-import { fmtSource } from '../src/knowledge/sources';
+import { fmtSource, DOCS } from '../src/knowledge/sources';
+import { MATIERES, NIVEAUX, NOM_REGIME } from '../src/knowledge/quiz/types';
 import { MODULES_CONTROLE } from '../src/engine/modules';
 
 const sortie = process.argv[2] ?? 'php/app/config/defaults.json';
@@ -27,3 +28,14 @@ const data = {
 };
 writeFileSync(sortie, JSON.stringify(data, null, 1));
 console.log(`defaults.json : ${data.taux.length} taux, ${data.textes.length} textes, ${data.pieces.length} pièces → ${sortie}`);
+
+// Référentiel de la plateforme d'entraînement (php/plateforme) : documents sources et matières autorisés.
+const ref = process.argv[3];
+if (ref) {
+  writeFileSync(ref, JSON.stringify({
+    genereLe: data.genereLe,
+    docs: Object.entries(DOCS).map(([id, d]) => ({ id, titre: d.titre })),
+    matieres: MATIERES, niveaux: NIVEAUX, regimes: NOM_REGIME,
+  }, null, 1));
+  console.log(`referentiel.json : ${Object.keys(DOCS).length} documents → ${ref}`);
+}

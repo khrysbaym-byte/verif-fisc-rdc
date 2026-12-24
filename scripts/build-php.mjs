@@ -11,5 +11,5 @@ cpSync('dist', APP, { recursive: true });
 mkdirSync(`${APP}/config`, { recursive: true });
 if (garde) writeFileSync(CFG, garde);
 else writeFileSync(CFG, '{}\n');
-execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/exporter-config.ts', `${APP}/config/defaults.json`], { stdio: 'inherit' });
+execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/exporter-config.ts', `${APP}/config/defaults.json`, 'php/plateforme/inc/referentiel.json'], { stdio: 'inherit' });
 console.log('Dossier php/ prêt : copiez-le sur le serveur (voir php/LISEZMOI-PHP.md).');

@@ -49,6 +49,13 @@ export const DOCS: Record<string, DocRef> = {
   GESTCPT: { id: 'GESTCPT', titre: 'Gestion des comptes des contribuables (78 p.)', nature: 'Cours ENF' },
   LF25060: { id: 'LF25060', titre: 'Loi de finances n° 25/060 du 29/12/2025 pour l’exercice 2026 – texte signé, copie certifiée conforme par le Cabinet du Président (Tome I Recettes) ; pages du texte de loi', nature: 'Texte officiel' },
   LFR26032: { id: 'LFR26032', titre: 'Loi de finances rectificative n° 26/032 du 07/08/2026 pour l’exercice 2026 – Journal officiel n° spécial du 17/08/2026 ; colonnes du JO', nature: 'Texte officiel (JO)' },
+  // ---- Fiscalité minière (documents fournis par l'utilisateur, lots 4 et 8) ----
+  CM2018: { id: 'CM2018', titre: 'Code minier – Loi n° 007/2002 du 11/07/2002 modifiée et complétée par la Loi n° 18/001 du 09/03/2018 (textes coordonnés, JO n° spécial du 3 mai 2018)', nature: 'Texte officiel (JO)' },
+  RM2018: { id: 'RM2018', titre: 'Règlement minier – Décret n° 038/2003 du 26/03/2003 modifié et complété par le Décret n° 18/024 du 08/06/2018 (JO n° spécial du 12 juin 2018)', nature: 'Texte officiel (JO)' },
+  D23032: { id: 'D23032', titre: 'Décret n° 23/32 du 26/08/2023 modifiant l’art. 526 du Règlement minier (recouvrement et répartition de la redevance minière)', nature: 'Texte officiel' },
+  D18042: { id: 'D18042', titre: 'Décret n° 18/042 du 24/11/2018 portant déclaration du cobalt, du germanium et de la colombo-tantalite (coltan) comme substances minérales stratégiques', nature: 'Texte officiel' },
+  MANUEL2014: { id: 'MANUEL2014', titre: 'Manuel des procédures de traçabilité et de commercialisation des produits miniers (Mines – Finances, 2014)', nature: 'Manuel administratif' },
+  ITIE_MODEL2026: { id: 'ITIE_MODEL2026', titre: 'ITIE RDC – Modélisation fiscale du secteur minier (février 2026) : risques de contrôle', nature: 'Rapport (méthode de contrôle, pas un texte de loi)' },
 };
 
 export interface Source {

@@ -13,8 +13,8 @@ import { fmt } from '../engine/num';
 type Onglet = 'fiches' | 'textes' | 'objectifs' | 'doctrine' | 'taux' | 'ecarts' | 'docs';
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-export function Guide() {
-  const [ong, setOng] = useState<Onglet>('fiches');
+export function Guide({ ongletInitial = 'fiches' }: { ongletInitial?: 'fiches' | 'textes' } = {}) {
+  const [ong, setOng] = useState<Onglet>(ongletInitial);
   const [q, setQ] = useState('');
   const nq = norm(q.trim());
   const match = (...t: string[]) => !nq || norm(t.join(' ')).includes(nq);

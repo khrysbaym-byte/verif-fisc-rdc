@@ -81,3 +81,19 @@ Règles de fonctionnement :
 Les **formules de calcul**, les **nouveaux impôts**, les **nouvelles conditions** (par exemple « pièce exigée seulement si… ») et les **écrans** demandent de modifier le code TypeScript de l’application. Le fichier `DEVELOPPEUR.md` explique comment faire, puis comment reconstruire ce dossier avec `npm run build:php`.
 
 Le fichier `app/config/defaults.json` contient les valeurs du code. Ne le modifiez pas : il est régénéré à chaque reconstruction.
+
+## Plateforme d’entraînement en ligne (dossier `plateforme/`) – facultative
+
+Elle sert au classement entre agents, aux duels à distance, au compte commun téléphone et ordinateur, aux abonnements et aux questions ajoutées par votre équipe pédagogique.
+**Elle ne reçoit aucune donnée de contribuable** : seulement le pseudonyme, les points et les résultats des quiz.
+
+1. Copiez le dossier `plateforme/` avec le reste. Le serveur doit avoir PHP 8.1 ou plus avec l’extension `pdo_sqlite` (présente par défaut sur XAMPP, WAMP et la plupart des hébergeurs).
+2. Le dossier `plateforme/data/` doit être modifiable par PHP. La base `plateforme.sqlite` s’y crée toute seule, et elle est interdite d’accès depuis le navigateur (`.htaccess` et `router.php`).
+3. Ouvrez `https://votre-serveur/plateforme/` et créez le **premier compte administrateur**.
+4. Dans l’application, allez dans **Entraînement → Profil professionnel**. Saisissez l’adresse `https://votre-serveur/plateforme`, puis créez un compte ou connectez-vous.
+
+**Espace d’administration :**
+- **Questions.** Le circuit est : proposer → valider (par une autre personne) → publier. Une question sans fiche source (texte, document, article ou page) est refusée, ici comme dans l’application.
+- **Rôles.** Administrateur, validateur, contributeur juridique, apprenant.
+- **Abonnements.** L’administrateur les active à la main **après réception du paiement** (montant et référence notés). Aucun prestataire de paiement n’est branché : l’interface `Paiement` (dans `inc/base.php`) est prête pour un prestataire agréé, dont l’utilisateur fournira le compte et les clés.
+- Statistiques et journal.

@@ -14,3 +14,5 @@ php/admin/data/*.jsonl
 php/admin/data/historique/*.json
 VERIF-FISC-PHP.zip
 *.tsbuildinfo
+
+php/plateforme/data/*.sqlite*
