@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
+// Identifiant (heure de compilation) partagé par la page et le service worker, et numéro affiché (package.json).
+const VERSION_ID = Date.now().toString(36);
+const NUMERO = JSON.parse(readFileSync('package.json', 'utf8')).version.replace(/\.0$/, '');
 const FICHIER = process.env.CIBLE === 'fichier';
 
 /** Génère sw.js avec la liste complète des fichiers produits (fonctionnement hors-ligne dès la 1re visite). */
@@ -14,8 +17,8 @@ function serviceWorker(): Plugin {
       if (process.env.CIBLE === 'native' || FICHIER) return; // pas de service worker dans l'application installée
       const publics = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
       const fichiers = ['./', './index.html', ...publics.map((f) => './' + f), ...Object.keys(bundle).filter((f) => f !== 'index.html').map((f) => './' + f)];
-      const version = Date.now().toString(36);
-      const src = readFileSync('sw/sw.template.js', 'utf8').replace('__VERSION__', version).replace('__FICHIERS__', JSON.stringify(fichiers));
+      const entree = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry)!.fileName;
+      const src = readFileSync('sw/sw.template.js', 'utf8').replace('__VERSION__', VERSION_ID).replace('__ENTREE__', entree).replace('__FICHIERS__', JSON.stringify(fichiers));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: src });
     },
   };
@@ -43,6 +46,6 @@ export default defineConfig({
   base: './',
   plugins: [react(), serviceWorker(), cibleArtifact(), ...(FICHIER ? [viteSingleFile()] : [])],
   build: { target: 'es2022', sourcemap: false, ...(FICHIER ? { copyPublicDir: false } : {}), chunkSizeWarningLimit: 1500, outDir: FICHIER ? 'dist-fichier' : process.env.CIBLE === 'artifact' ? 'dist-artifact' : process.env.CIBLE === 'native' ? 'dist-native' : 'dist' },
-  define: { __CIBLE__: JSON.stringify(process.env.CIBLE || 'web') },
+  define: { __CIBLE__: JSON.stringify(process.env.CIBLE || 'web'), __VERSION_ID__: JSON.stringify(VERSION_ID), __VERSION_NUMERO__: JSON.stringify(NUMERO) },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 } as any);

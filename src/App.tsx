@@ -8,9 +8,10 @@ import { Calculateurs } from './features/Calculateurs';
 import { Guide } from './features/Guide';
 import { Recherche } from './features/Recherche';
 import { PageExamen } from './features/examen/Participant';
-import { quitterSalle, poserCle, salleCourante } from './features/examen/session';
+import { quitterSalle, poserCle, salleCourante, useSession } from './features/examen/session';
 import type { Matiere } from './knowledge/quiz/types';
 import { Entrainement } from './features/Entrainement';
+import { appliquerMaj, majPrete, useMajPrete } from './ui/miseAJour';
 import { ParametresVue } from './features/Parametres';
 
 type Vue = 'dossiers' | 'calculs' | 'guide' | 'recherche' | 'entrainement' | 'parametres';
@@ -41,6 +42,14 @@ function Application() {
   const [params, setParams] = useState<Parametres>(PARAM_DEFAUT);
   const [ongletGuide, setOngletGuide] = useState<'fiches' | 'textes'>('fiches');
   const [sujet, setSujet] = useState<Matiere | undefined>();
+  // Nouvelle version : appliquée seule sur l'écran de connexion (si rien n'est en cours de saisie), proposée ailleurs.
+  const maj = useMajPrete(); const { salle } = useSession();
+  useEffect(() => {
+    if (maj && !ouvert && ![...document.querySelectorAll('input')].some((x) => x.value && x.type !== 'radio' && x.type !== 'checkbox')) appliquerMaj();
+  }, [maj, ouvert]);
+  const bandeau = maj && !(salle && salle.d.phase !== 'clos') && (
+    <div className="maj" role="status"><span>Nouvelle version prête.{ouvert ? ' Vos dossiers sont conservés ; vous vous reconnecterez ensuite.' : ''}</span><button className="btn small" onClick={appliquerMaj}>Mettre à jour</button></div>
+  );
   const timer = useRef<number | undefined>(undefined);
   // Écrans quittés, avec leur position, pour le bouton « Précédent ».
   const [passe, setPasse] = useState<{ vue: Vue; onglet: 'fiches' | 'textes'; y: number }[]>([]);
@@ -59,6 +68,7 @@ function Application() {
     quitterSalle(); poserCle(null);
     verrouiller();
     setOuvert(false);
+    if (majPrete()) appliquerMaj();
   }, []);
 
   useEffect(() => {
@@ -92,11 +102,12 @@ function Application() {
     };
   }, [ouvert, params.verrouillageMinutes, lock]);
 
-  if (!ouvert) return <><Connexion onOuvert={() => setOuvert(true)} /><HoteDialogue /></>;
+  if (!ouvert) return <>{bandeau}<Connexion onOuvert={() => setOuvert(true)} /><HoteDialogue /></>;
 
   return (
     <div className="app">
       <HoteDialogue />
+      {bandeau}
       <header className="top">
         <div className="logo">VÉRIF-FISC <span>RDC</span></div>
         <span className="agent tiny" title="Agent connecté (identification locale)">{nomAgent() || 'Agent'}{agentCourant().grade ? ' — ' + agentCourant().grade : ''}</span>

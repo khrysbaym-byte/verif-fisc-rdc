@@ -1,3 +1,4 @@
+import { libelleVersion } from '../ui/miseAJour';
 import { useEffect, useState } from 'react';
 import { confirmer } from '../ui/dialogue';
 import { creerProfil, listerProfils, ouvrirProfil, toutEffacer, type ProfilIndex } from '../storage/db';
@@ -117,6 +118,7 @@ export function Connexion({ onOuvert }: { onOuvert: () => void }) {
         <button className="btn primary" disabled={busy}>{busy ? 'Calcul de la clé…' : mode === 'connexion' ? 'Se connecter' : 'Créer mon profil chiffré'}</button>
         {profils.length > 0 && <button type="button" className="btn link" onClick={reinit}>Réinitialiser l’application (tous les profils)</button>}
         <button type="button" className="btn link" onClick={() => { location.hash = '#examen/'; }}>🎓 Passer un examen avec un code (sans compte)</button>
+        <p className="tiny muted version">{libelleVersion()}</p>
       </form>
     </div>
   );

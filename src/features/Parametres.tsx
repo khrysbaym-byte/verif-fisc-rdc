@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { confirmer, telecharger } from '../ui/dialogue';
 import { TAUX } from '../knowledge/rates';
 import { sauverParametres, type Parametres } from '../state/store';
+import { libelleVersion } from '../ui/miseAJour';
 import { changerCode, exporterSauvegarde, importerSauvegarde, toutEffacer } from '../storage/db';
 import { evaluerCode } from '../storage/crypto';
 import { Alerte, Card, Num, Sources, Txt } from '../ui/kit';
@@ -114,7 +115,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
           }
         }}>Effacer toutes les données</button>
       </Card>
-      <p className="tiny muted">Version 1.0 — application hors ligne ; aucune donnée de dossier ne quitte l’appareil. Seuls les services en ligne que vous ouvrez utilisent Internet : les examens en direct (noms, réponses et notes y passent chiffrés) et, si vous la configurez, la plateforme d’entraînement. <Sources sources={[{ doc: 'NOTIONS', loc: 'devoir de confidentialité du vérificateur' }]} /></p>
+      <p className="tiny muted">{libelleVersion()} — application hors ligne ; aucune donnée de dossier ne quitte l’appareil. Seuls les services en ligne que vous ouvrez utilisent Internet : les examens en direct (noms, réponses et notes y passent chiffrés) et, si vous la configurez, la plateforme d’entraînement. <Sources sources={[{ doc: 'NOTIONS', loc: 'devoir de confidentialité du vérificateur' }]} /></p>
     </div>
   );
 }
