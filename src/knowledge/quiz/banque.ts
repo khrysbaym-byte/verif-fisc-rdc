@@ -131,4 +131,11 @@ export function definirQuestionsExternes(q: Question[]) {
   CACHE = null;
 }
 
+/** Banque identique sur tous les appareils (sans les questions d'une plateforme) : défi, duel, question du jour. */
+export function banqueCommune(): Question[] {
+  if (!EXTERNES.length) return banqueFixe();
+  const ext = new Set(EXTERNES.map((q) => q.id));
+  return banqueFixe().filter((q) => !ext.has(q.id));
+}
+
 export { GABARITS };

@@ -3,10 +3,10 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../engine/num';
 import { MATIERES, NIVEAUX, NOM_REGIME, type Matiere, type Niveau, type Question, type Regime, type TypeQ } from '../knowledge/quiz/types';
-import { compter, graineDuJour, graineDuel, type Filtre } from '../knowledge/quiz/tirage';
+import { compter, graineDuJour, graineDuel, questionDuJour, type Filtre } from '../knowledge/quiz/tirage';
 import { banqueFixe, definirQuestionsExternes } from '../knowledge/quiz/banque';
 import {
-  BONUS_DEFI, BONUS_DUEL, distinctions, enregistrerDefi, enregistrerReponse, enregistrerSession, lireProgression, niveauJoueur,
+  BONUS_DEFI, BONUS_DUEL, distinctions, enFile, enregistrerDefi, enregistrerReponse, enregistrerSession, lireProgression, niveauJoueur,
   pointsQuestion, PROGRESSION_VIDE, sauverProgression, serie, totaux, type Progression,
 } from './progression';
 import { Session, Bilan, questionsParId, type ConfigSession, type EnCours, type ResultatSession } from './entrainement/Session';
@@ -23,6 +23,7 @@ type Ecran = 'accueil' | 'filtres' | 'session' | 'bilan' | 'perf' | 'defis' | 'p
 
 const CLE_ENCOURS = 'entrainement.enCours';
 const TITRE_JOUR = 'Question du jour';
+const TITRE_REVOIR = 'À retravailler';
 
 const GROUPES: { titre: string; m: Matiere[] }[] = [
   { titre: 'Impôts', m: ['is', 'irpp', 'ibp', 'ipr', 'tva', 'im', 'ibppe', 'prelevements', 'minier'] },
@@ -38,6 +39,7 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
   const [p, setP] = useState<Progression>(PROGRESSION_VIDE());
   const pRef = useRef(p);
   pRef.current = p;
+  const [charge, setCharge] = useState(false);
   const [ecran, setEcran] = useState<Ecran>(sujet ? 'filtres' : salleCourante() ? 'examens' : 'accueil');
   const [config, setConfig] = useState<ConfigSession | null>(null);
   const [resultat, setResultat] = useState<ResultatSession | null>(null);
@@ -51,8 +53,8 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
 
   useEffect(() => preparerSon(), []);
   useEffect(() => {
-    lireProgression().then(setP);
-    lire<EnCours>(CLE_ENCOURS).then((e) => setEnCours(e ?? null)).catch(() => undefined);
+    // Rien n'est jouable avant que la progression soit relue : sinon elle serait écrasée ou incomplète.
+    Promise.all([lireProgression(), enFile(() => lire<EnCours>(CLE_ENCOURS)).catch(() => undefined)]).then(([x, e]) => { pRef.current = x; setP(x); setEnCours(e ?? null); setCharge(true); });
     PF.lireCompte().then((c) => {
       setCompte(c);
       if (c) PF.questionsPubliees(c).then(definirQuestionsExternes).catch(() => undefined);
@@ -64,11 +66,15 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
 
   const maj = (np: Progression) => { setP(np); pRef.current = np; void sauverProgression(np); };
   // Série interrompue : gardée dans le coffre chiffré pour le bouton « Reprendre » (duels exclus : deux joueurs se succèdent).
-  const garder = (e: EnCours) => { if (e.config.mode === 'duel') return; setEnCours(e); void ecrire(CLE_ENCOURS, e).catch(() => undefined); };
-  const oublier = () => { setEnCours(null); void supprimer(CLE_ENCOURS).catch(() => undefined); };
+  const garder = (e: EnCours) => { if (e.config.mode === 'duel') return; setEnCours(e); void enFile(() => ecrire(CLE_ENCOURS, e)).catch(() => undefined); };
+  const oublier = () => { setEnCours(null); void enFile(() => supprimer(CLE_ENCOURS)).catch(() => undefined); };
   const reprendre = (e: EnCours) => { setReprise(e); setConfig(e.config); setNSession((n) => n + 1); setEcran('session'); };
   const lancer = (c: ConfigSession) => { setReprise(undefined); if (c.mode !== 'duel') oublier(); setConfig(c); setNSession((n) => n + 1); setEcran('session'); };
-  const dejaVues = useMemo(() => new Set(p.vues), [p.vues]);
+  /** Une question isolée, d'abord parmi celles jamais vues. */
+  const autreQuestion = () => lancer({ mode: 'classique', titre: 'Une autre question', filtre: {}, nombre: 1 });
+  /** Questions manquées encore disponibles, les plus anciennes d'abord : on les passe toutes à tour de rôle. */
+  const aRevoirIds = (x: Progression) => questionsParId(x.ratees).map((q) => q.id).reverse();
+  const revoir = () => lancer({ mode: 'classique', titre: TITRE_REVOIR, filtre: {}, nombre: 10, auto: true, ids: aRevoirIds(pRef.current).slice(0, 10) });
 
   const fin = (r: ResultatSession) => {
     if (r.config.mode !== 'duel') oublier();
@@ -99,12 +105,30 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
   const nj = niveauJoueur(p.points);
   const tot = totaux(p);
   const jour = new Date().toISOString().slice(0, 10);
-  const idJour = useMemo(() => { const b = banqueFixe(); return b[graineDuJour() % b.length].id; }, [jour]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lancerJour = () => {
+    if (jourFaite) return autreQuestion();
+    // Déjà répondue mais pas terminée : on la termine, on ne la repose pas.
+    if (enCours?.config.titre === TITRE_JOUR && new Date(enCours.debut).toISOString().slice(0, 10) === jour) return reprendre(enCours);
+    lancer({ mode: 'classique', titre: TITRE_JOUR, filtre: {}, nombre: 1, ids: [questionDuJour().id] });
+  };
   const jourFaite = p.historique.some((s) => s.titre === TITRE_JOUR && s.date.slice(0, 10) === jour);
   const aRevoir = useMemo(() => questionsParId(p.ratees).length, [p.ratees]);
 
+  /** Que proposer après le résultat : jamais la même question en boucle. */
+  const suite = (r: ResultatSession): { onRejouer?: () => void; rejouer?: string; note?: string } => {
+    const { mode, titre } = r.config;
+    if (mode === 'defi' || mode === 'duel') return {};
+    if (titre === TITRE_JOUR) return { onRejouer: autreQuestion, rejouer: 'Une autre question', note: 'Question du jour faite. La prochaine arrive demain.' };
+    if (r.config.ids) {
+      const n = aRevoirIds(pRef.current).length;
+      return n ? { onRejouer: revoir, rejouer: `Continuer (${n})`, note: `Encore ${n} question(s) à retravailler.` } : { note: 'Plus aucune question à retravailler.' };
+    }
+    return { onRejouer: () => lancer({ ...r.config, graine: undefined }), rejouer: r.config.nombre === 1 ? 'Une autre question' : r.epuise ? 'Recommencer' : undefined };
+  };
+
+  if (!charge) return <p className="muted" role="status">Chargement…</p>;
   if (ecran === 'session' && config) return (
-    <Session key={nSession} config={config} dejaVues={dejaVues} pointsDe={pointsQuestion}
+    <Session key={nSession} config={config} dejaVues={p.vues} pointsDe={pointsQuestion}
       onReponse={(q: Question, ok: boolean) => maj(enregistrerReponse(pRef.current, q, ok))}
       reprise={reprise} onSauver={garder}
       onFin={fin} onQuitter={() => { oublier(); setEcran('accueil'); }} />
@@ -112,7 +136,8 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
   if (ecran === 'bilan' && resultat) return (
     <div>
       {config?.mode === 'duel' && duel && duel.scores.length > 1 && <DuelResultat duel={duel} />}
-      <Bilan r={resultat} onAccueil={() => { setDuel(null); setEcran('accueil'); }} onRejouer={resultat.config.mode === 'defi' || resultat.config.mode === 'duel' ? undefined : () => lancer({ ...resultat.config, graine: undefined })} />
+      <Bilan r={resultat} onAccueil={() => { setDuel(null); setEcran('accueil'); }} {...suite(resultat)}
+        onElargir={() => { setFiltre(resultat.config.filtre); setEcran('filtres'); }} />
     </div>
   );
 
@@ -155,8 +180,8 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
       </div>
       <div className="ent-actions">
         {enCours && <button className="ent-action fort" onClick={() => reprendre(enCours)}><span>▶️</span><b>Reprendre</b><small>{enCours.config.titre}, question {enCours.config.continu ? enCours.numero : Math.min(enCours.i + 1, enCours.questions.length)}</small></button>}
-        <button className="ent-action" onClick={() => lancer({ mode: 'classique', titre: TITRE_JOUR, filtre: {}, nombre: 1, ids: [idJour] })}><span>💡</span><b>Question du jour</b><small>{jourFaite ? 'faite aujourd’hui' : 'une question, 1 min 30'}</small></button>
-        <button className="ent-action" disabled={!aRevoir} onClick={() => lancer({ mode: 'classique', titre: 'À retravailler', filtre: {}, nombre: 10, auto: true, ids: p.ratees.slice(0, 10) })}><span>🔁</span><b>À retravailler</b><small>{aRevoir ? `${aRevoir} question(s) manquée(s)` : 'rien à revoir'}</small></button>
+        <button className="ent-action" onClick={lancerJour}><span>💡</span><b>{jourFaite ? 'Une autre question' : 'Question du jour'}</b><small>{jourFaite ? 'question du jour faite, revenez demain' : 'une question, 1 min 30'}</small></button>
+        <button className="ent-action" disabled={!aRevoir} onClick={revoir}><span>🔁</span><b>À retravailler</b><small>{aRevoir ? `${aRevoir} question(s) manquée(s)` : 'rien à revoir'}</small></button>
       </div>
       <div className="ent-kpis">
         <div className="ent-kpi"><b>{tot.total ? fmt((100 * tot.ok) / tot.total, 0) + ' %' : '–'}</b><small>réussite</small></div>
@@ -195,6 +220,13 @@ function Filtres({ filtre, setFiltre, mode, setMode, onLancer }: {
 }) {
   const bascule = <T,>(l: T[] | undefined, x: T) => (l?.includes(x) ? l.filter((y) => y !== x) : [...(l ?? []), x]);
   const n = compter(filtre);
+  const vide = !n.fixes && !n.gabarits;
+  const actif = !!(filtre.niveaux?.length || filtre.matieres?.length || filtre.regimes?.length || filtre.types?.length || filtre.generes === false);
+  // Choix trop étroit : quel choix enlever, seul, pour retrouver des questions ?
+  const sorties = vide ? ([
+    ['le niveau', { ...filtre, niveaux: [] }], ['les matières', { ...filtre, matieres: [] }], ['le régime', { ...filtre, regimes: [] }], ['le type', { ...filtre, types: [] }],
+    ['remettre les calculs générés', { ...filtre, generes: true }],
+  ] as [string, Filtre][]).map(([l, f]) => ({ l, f, c: compter(f) })).filter((x) => x.c.fixes || x.c.modeles) : [];
   const MODES = [
     { v: 'apprentissage' as const, l: 'Apprentissage', d: '1 min 30 par question ; correction après chaque réponse ; question suivante après 40 s (bouton « Rester »). Série sans fin.' },
     { v: 'classique' as const, l: 'Quiz classique', d: '10 questions, 1 min 30 chacune, correction après chaque réponse.' },
@@ -220,9 +252,19 @@ function Filtres({ filtre, setFiltre, mode, setMode, onLancer }: {
       <h4>Régime</h4>
       {(['permanent', 'avant2026', '2026'] as Regime[]).map((r) => <button key={r} className={'puce' + (filtre.regimes?.includes(r) ? ' on' : '')} onClick={() => setFiltre({ ...filtre, regimes: bascule(filtre.regimes, r) })}>{NOM_REGIME[r]}</button>)}
       <h4>Type</h4>
-      {([['qcm', 'QCM'], ['calcul', 'Calculs'], ['cas', 'Cas juridiques']] as [TypeQ, string][]).map(([t, l]) => <button key={t} className={'puce' + (filtre.types?.includes(t) ? ' on' : '')} onClick={() => setFiltre({ ...filtre, types: bascule(filtre.types, t) })}>{l}</button>)}
+      {([['qcm', 'QCM'], ['vraifaux', 'Vrai / Faux'], ['calcul', 'Calculs'], ['cas', 'Cas juridiques']] as [TypeQ, string][]).map(([t, l]) => {
+        const c = compter({ ...filtre, types: [t] });
+        const on = !!filtre.types?.includes(t);
+        return <button key={t} className={'puce' + (on ? ' on' : '')} aria-pressed={on} disabled={!on && !c.fixes && !c.modeles} onClick={() => setFiltre({ ...filtre, types: bascule(filtre.types, t) })}>{l} <small>{c.fixes}{c.modeles ? ` + ${c.modeles} modèle${c.modeles > 1 ? 's' : ''}` : ''}</small></button>;
+      })}
       <label className="row gap" style={{ marginTop: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={filtre.generes !== false} onChange={(e) => setFiltre({ ...filtre, generes: e.target.checked })} /> <span className="tiny">Inclure des cas de calcul générés (données nouvelles à chaque tirage)</span></label>
-      <p className="tiny muted">Rien de coché = tout. Disponibles : {n.fixes} questions vérifiées{n.gabarits ? ` et ${n.gabarits} modèles de calcul aléatoires` : ''}.</p>
+      {vide ? (
+        <div className="alerte erreur" role="status">
+          <b>Aucune question ne réunit tous ces choix.</b> {sorties.length ? 'Enlevez un choix :' : 'Enlevez plusieurs choix.'}
+          <div>{sorties.map((s) => <button key={s.l} className="puce" onClick={() => setFiltre(s.f)}>{s.l}</button>)}</div>
+        </div>
+      ) : <p className="tiny muted">Rien de coché = tout. Disponibles : {n.fixes} question{n.fixes > 1 ? 's' : ''} vérifiée{n.fixes > 1 ? 's' : ''}{n.modeles ? ` et ${n.modeles} modèle${n.modeles > 1 ? 's' : ''} de calcul (données nouvelles à chaque fois)` : ''}.{!n.modeles && n.fixes < 20 ? ' La série s’arrête quand elles sont toutes passées.' : ''}</p>}
+      {actif && <button className="btn small" onClick={() => setFiltre({})}>Tout effacer</button>}
       <h4>Mode</h4>
       {MODES.map((m) => (
         <label key={m.v} className="ent-etape" style={{ cursor: 'pointer' }}>
@@ -230,7 +272,7 @@ function Filtres({ filtre, setFiltre, mode, setMode, onLancer }: {
           <div><b>{m.l}</b><div className="tiny muted">{m.d}</div></div>
         </label>
       ))}
-      <button className="btn primary" style={{ width: '100%', marginTop: 10 }} disabled={!n.fixes && !n.gabarits} onClick={lancer}>Commencer</button>
+      <button className="btn primary" style={{ width: '100%', marginTop: 10 }} disabled={vide} onClick={lancer}>{vide ? 'Aucune question pour ce choix' : 'Commencer'}</button>
     </div>
   );
 }

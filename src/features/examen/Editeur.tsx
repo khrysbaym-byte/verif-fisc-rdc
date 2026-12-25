@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { controler, depuisBanque, dureeSujet, NOM_AFFICHAGE, nouvelId, nouvelleQuestion, sujetPour, type Affichage, type Examen, type QuestionExamen, type TypeQE } from '../../engine/examen';
-import { MATIERES, NIVEAUX, type Matiere, type Niveau } from '../../knowledge/quiz/types';
+import { intitule, MATIERES, NIVEAUX, type Matiere, type Niveau } from '../../knowledge/quiz/types';
 import { filtrerFixe, tirer } from '../../knowledge/quiz/tirage';
 import { norm } from '../../knowledge/recherche';
 import { parseNum } from '../../engine/num';
@@ -126,7 +126,7 @@ function Banque({ ex, onAjouter }: { ex: Examen; onAjouter: (l: QuestionExamen[]
   const [m, setM] = useState<Matiere | ''>(''), [n, setN] = useState<Niveau | 0>(0), [mot, setMot] = useState(''), [nb, setNb] = useState(10), [max, setMax] = useState(20), [msg, setMsg] = useState('');
   const f = useMemo(() => ({ matieres: m ? [m] : undefined, niveaux: n ? [n] : undefined }), [m, n]);
   const pris = useMemo(() => new Set(ex.questions.map((q) => q.enonce)), [ex.questions]);
-  const liste = useMemo(() => filtrerFixe(f).filter((q) => !q.etapes?.length && norm(q.enonce + (q.titre ?? '')).includes(norm(mot.trim()))), [f, mot]);
+  const liste = useMemo(() => filtrerFixe(f).filter((q) => !q.etapes?.length && norm([q.titre, q.faits, q.probleme, q.enonce].join(' ')).includes(norm(mot.trim()))), [f, mot]);
   const hasard = () => {
     const vus = new Set(pris), l: QuestionExamen[] = [];
     for (const q of tirer(f, nb * 6)) { const x = depuisBanque(q); if (x && !vus.has(x.enonce) && l.length < nb) { vus.add(x.enonce); l.push(x); } }
@@ -144,7 +144,7 @@ function Banque({ ex, onAjouter }: { ex: Examen; onAjouter: (l: QuestionExamen[]
       <input className="search" style={{ marginTop: 12 }} placeholder="Chercher dans la banque" value={mot} onChange={(e) => setMot(e.target.value)} />
       <p className="tiny muted">{liste.length} question(s) vérifiée(s), avec leur article. Temps et points restent modifiables.</p>
       {liste.slice(0, max).map((q) => { const x = depuisBanque(q)!; const deja = pris.has(x.enonce); return (
-        <div key={q.id} className="bib-d" style={{ cursor: 'default' }}><span style={{ flex: 1 }}><b>{q.enonce}</b><small>{MATIERES[q.matiere]}, {NIVEAUX[q.niveau - 1].l}. {q.fiche.texte}{q.fiche.article ? `, art. ${q.fiche.article}` : ''}</small></span><button className="btn small" disabled={deja} onClick={() => onAjouter([x])}>{deja ? '✔' : '+ Ajouter'}</button></div>); })}
+        <div key={q.id} className="bib-d" style={{ cursor: 'default' }}><span style={{ flex: 1 }}><b>{intitule(q)}</b><small>{MATIERES[q.matiere]}, {NIVEAUX[q.niveau - 1].l}. {q.fiche.texte}{q.fiche.article ? `, art. ${q.fiche.article}` : ''}</small></span><button className="btn small" disabled={deja} onClick={() => onAjouter([x])}>{deja ? '✔' : '+ Ajouter'}</button></div>); })}
       {liste.length > max && <button className="btn" onClick={() => setMax(max + 30)}>Voir plus</button>}
     </div>
   );

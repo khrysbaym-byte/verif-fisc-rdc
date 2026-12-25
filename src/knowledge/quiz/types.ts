@@ -90,4 +90,7 @@ export interface Question {
   origine: 'taux' | 'texte' | 'redigee' | 'corrige' | 'gabarit';
 }
 
+/** Ce qui distingue une question dans une liste : pour un cas juridique, son problème (l'énoncé peut être générique). */
+export const intitule = (q: Question) => q.probleme || q.enonce;
+
 export const VALIDEE = '2026-12-24';

@@ -212,6 +212,8 @@ details summary { cursor: pointer; font-weight: 600; color: var(--pri2); padding
 .ent-bandeau small { color: var(--muted); display: block; margin-top: 4px; }
 .puce { display: inline-block; border-radius: 20px; padding: 4px 11px; font-size: .78rem; margin: 2px 4px 2px 0; border: 1px solid var(--line); background: var(--plein); cursor: pointer; font-family: inherit; }
 .puce.on { background: var(--pri-f); color: var(--pri-t); border-color: var(--pri); }
+.puce small { font-size: .72rem; opacity: .75; margin-left: 3px; }
+.puce:disabled { opacity: .45; cursor: not-allowed; }
 .puce.v { background: var(--ok-p); color: var(--ok); border-color: var(--ok-l); cursor: default; }
 .puce.o { background: var(--warn-p); color: var(--warn-t); border-color: var(--warn-l); cursor: default; }
 .puce.g { background: var(--violet-p); color: var(--violet-t); border-color: transparent; cursor: default; }

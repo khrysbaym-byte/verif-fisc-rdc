@@ -1,6 +1,7 @@
 // Progression de l'agent dans l'Entraînement : points, niveaux, distinctions, historique.
 // Enregistrée dans le coffre chiffré du profil (AES-GCM), jamais envoyée sans action de l'utilisateur.
 import { ecrire, lire } from '../storage/db';
+import { marqueModele } from '../knowledge/quiz/tirage';
 import { MATIERES, type Matiere, type Niveau, type Question } from '../knowledge/quiz/types';
 
 export interface Stat { ok: number; total: number }
@@ -66,12 +67,13 @@ export function enregistrerReponse(p: Progression, q: Question, ok: boolean, mai
   m[q.niveau] = { ok: s.ok + (ok ? 1 : 0), total: s.total + 1 };
   stats[q.matiere] = m;
   const j = jour(maintenant);
+  const vu = q.genere ? marqueModele(q.genere.gabarit) : q.id; // cas généré : on retient le modèle, pour varier les modèles
   const ratees = ok ? p.ratees.filter((x) => x !== q.id) : [q.id, ...p.ratees.filter((x) => x !== q.id)].slice(0, 200);
   return {
     ...p,
     points: p.points + (ok ? pointsQuestion(q) : 0),
     stats,
-    vues: q.genere ? p.vues : [q.id, ...p.vues.filter((x) => x !== q.id)].slice(0, 1500),
+    vues: [vu, ...p.vues.filter((x) => x !== vu)].slice(0, 1500),
     jours: p.jours.includes(j) ? p.jours : [...p.jours, j].slice(-400),
     ratees,
   };
@@ -164,11 +166,18 @@ export function courbe(p: Progression, pas: 'jour' | 'semaine' | 'mois', nb = 8,
 }
 
 const CLE = 'entrainement.progression';
+// Enregistrements l'un après l'autre : une écriture ancienne ne peut pas passer après une plus récente, et une lecture attend la dernière écriture.
+let file: Promise<unknown> = Promise.resolve();
+export function enFile<T>(f: () => Promise<T>): Promise<T> {
+  const r = file.then(f, f);
+  file = r.catch(() => undefined);
+  return r;
+}
 export async function lireProgression(): Promise<Progression> {
-  try { return (await lire<Progression>(CLE)) ?? PROGRESSION_VIDE(); } catch { return PROGRESSION_VIDE(); }
+  try { return (await enFile(() => lire<Progression>(CLE))) ?? PROGRESSION_VIDE(); } catch { return PROGRESSION_VIDE(); }
 }
 export async function sauverProgression(p: Progression): Promise<void> {
-  try { await ecrire(CLE, p); } catch { /* coffre verrouillé : rien n'est écrit */ }
+  try { await enFile(() => ecrire(CLE, p)); } catch { /* coffre verrouillé : rien n'est écrit */ }
 }
 
 export const nomMatiere = (m: Matiere) => MATIERES[m];
