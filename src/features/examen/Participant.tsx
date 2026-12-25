@@ -1,3 +1,6 @@
+import { Entete } from '../../ui/decor/Entete';
+import { Filigrane } from '../../ui/decor/Marque';
+import { useTheme } from '../../ui/decor/theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmt } from '../../engine/num';
 import type { QuestionSujet } from '../../engine/examen';
@@ -49,7 +52,9 @@ export function DetailNote({ n }: { n: NoteRecue }) {
   ))}</>;
 }
 
+const TETE = { titre: 'Examen', sous: 'VÉRIF-FISC RDC, épreuve en direct' };
 export function PageExamen({ code: codeInitial, onQuitter }: { code: string; onQuitter: () => void }) {
+  useTheme('jour');
   const [code, setCode] = useState(nettoyer(codeInitial));
   const [p, setP] = useState<ClientParticipant | null>(null);
   const [err, setErr] = useState('');
@@ -63,8 +68,8 @@ export function PageExamen({ code: codeInitial, onQuitter }: { code: string; onQ
   }, [code]);
   const cadre = (c: ReactNode) => (
     <div className="exam-page"><HoteDialogue />
-      <header className="top"><div className="logo">VÉRIF-FISC <span>RDC</span></div><span className="badge">Examen</span><BoutonSon /></header>
-      <main className="main">{c}</main>
+      <Entete theme="jour" tete={TETE} droite={<><span className="badge">Examen</span><BoutonSon /></>} />
+      <div className="feuille"><Filigrane theme="jour" /><main className="main">{c}</main></div>
     </div>
   );
   if (!RESEAU_POSSIBLE) return cadre(<><Alerte niveau="alerte">Cette version de l’application n’a pas d’accès au réseau. Ouvrez le lien de l’examen sur le site ou dans l’application installée.</Alerte><button className="btn" onClick={onQuitter}>← Retour</button></>);

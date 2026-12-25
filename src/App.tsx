@@ -13,15 +13,21 @@ import type { Matiere } from './knowledge/quiz/types';
 import { Entrainement } from './features/Entrainement';
 import { appliquerMaj, majPrete, useMajPrete } from './ui/miseAJour';
 import { ParametresVue } from './features/Parametres';
+import { Entete } from './ui/decor/Entete';
+import { Filigrane } from './ui/decor/Marque';
+import { Onglets } from './ui/decor/Onglets';
+import { useTete, type Tete } from './ui/decor/tete';
+import type { Theme } from './ui/decor/dessin';
+import { useTheme } from './ui/decor/theme';
 
 type Vue = 'dossiers' | 'calculs' | 'guide' | 'recherche' | 'entrainement' | 'parametres';
-const NAV: { v: Vue; l: string; i: string }[] = [
-  { v: 'dossiers', l: 'Dossiers', i: '📁' },
-  { v: 'calculs', l: 'Calculateurs', i: '🧮' },
-  { v: 'guide', l: 'Guide', i: '📘' },
-  { v: 'recherche', l: 'Recherche', i: '🔎' },
-  { v: 'entrainement', l: 'Entraînement', i: '🎯' },
-  { v: 'parametres', l: 'Paramètres', i: '⚙️' },
+const NAV: { v: Vue; l: string; court: string; theme: Theme; tete: Tete }[] = [
+  { v: 'dossiers', l: 'Dossiers', court: 'Dossiers', theme: 'tableau', tete: { titre: 'Mes dossiers', grand: true } },
+  { v: 'calculs', l: 'Calculateurs', court: 'Calculs', theme: 'jour', tete: { titre: 'Calculateurs', sous: 'Impôts, pénalités et intérêts' } },
+  { v: 'guide', l: 'Guide', court: 'Guide', theme: 'jour', tete: { titre: 'Guide', sous: 'Fiches et textes officiels' } },
+  { v: 'recherche', l: 'Recherche', court: 'Recherche', theme: 'jour', tete: { titre: 'Recherche', sous: 'Une question, un article' } },
+  { v: 'entrainement', l: 'Entraînement', court: 'Quiz', theme: 'jour', tete: { titre: 'Entraînement', sous: 'Quiz, cas pratiques, examens' } },
+  { v: 'parametres', l: 'Paramètres', court: 'Réglages', theme: 'nuit', tete: { titre: 'Paramètres', sous: 'Profil, sécurité et sauvegarde' } },
 ];
 
 /** Lien d'examen « #examen/CODE » : ouvert sans compte, avant la connexion de l'agent. */
@@ -50,6 +56,8 @@ function Application() {
   const bandeau = maj && !(salle && salle.d.phase !== 'clos') && (
     <div className="maj" role="status"><span>Nouvelle version prête.{ouvert ? ' Vos dossiers sont conservés ; vous vous reconnecterez ensuite.' : ''}</span><button className="btn small" onClick={appliquerMaj}>Mettre à jour</button></div>
   );
+  const nav = NAV.find((n) => n.v === vue)!, posee = useTete();
+  useTheme(ouvert ? nav.theme : 'tableau');
   const timer = useRef<number | undefined>(undefined);
   // Écrans quittés, avec leur position, pour le bouton « Précédent ».
   const [passe, setPasse] = useState<{ vue: Vue; onglet: 'fiches' | 'textes'; y: number }[]>([]);
@@ -72,6 +80,7 @@ function Application() {
   }, []);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     if (ouvert) lireParametres().then(setParams);
   }, [ouvert]);
 
@@ -108,20 +117,13 @@ function Application() {
     <div className="app">
       <HoteDialogue />
       {bandeau}
-      <header className="top">
-        <div className="logo">VÉRIF-FISC <span>RDC</span></div>
-        <span className="agent tiny" title="Agent connecté (identification locale)">{nomAgent() || 'Agent'}{agentCourant().grade ? ' — ' + agentCourant().grade : ''}</span>
-        <button className="btn small" onClick={lock} title="Se déconnecter et verrouiller">🔒 Déconnexion</button>
-      </header>
-      <nav className="nav">
-        {NAV.map((n) => (
-          <button key={n.v} className={vue === n.v ? 'on' : ''} onClick={() => { setSujet(undefined); aller(n.v); }}>
-            <span className="ni">{n.i}</span>
-            <span className="nl">{n.l}</span>
-          </button>
-        ))}
-      </nav>
-      <main className="main">
+      <Entete theme={nav.theme} tete={(vue === 'dossiers' && posee) || nav.tete}
+        droite={<button className="btn small" onClick={lock} title="Se déconnecter et verrouiller">🔒 Déconnexion</button>}
+        sousLigne={<p className="agent" title="Agent connecté (identification locale)">{nomAgent() || 'Agent'}{agentCourant().grade ? ' — ' + agentCourant().grade : ''}</p>} />
+      <Onglets liste={NAV} vue={vue} theme={nav.theme} onAller={(v) => { setSujet(undefined); aller(v); }} />
+      <div className="feuille">
+      <Filigrane theme={nav.theme} />
+      <main className="main" key={vue}>
         {vue === 'dossiers' && <Dossiers params={params} />}
         {vue === 'calculs' && <Calculateurs params={params} />}
         {vue === 'guide' && <Guide key={ongletGuide} ongletInitial={ongletGuide} onAccueil={() => aller('entrainement')} onPrecedent={precedent} />}
@@ -129,6 +131,7 @@ function Application() {
         {vue === 'entrainement' && <Entrainement key={sujet ?? ''} sujet={sujet} onGuide={(o) => aller('guide', o)} />}
         {vue === 'parametres' && <ParametresVue params={params} onChange={setParams} onDeconnexion={lock} />}
       </main>
+      </div>
     </div>
   );
 }

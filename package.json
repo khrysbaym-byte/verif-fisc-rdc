@@ -1,7 +1,7 @@
 {
   "name": "verif-fisc-rdc",
   "private": true,
-  "version": "8.1.0",
+  "version": "9.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "build:artifact": "tsc -p tsconfig.json && CIBLE=artifact vite build",
     "build:php": "npm run build && node scripts/build-php.mjs",
     "build:fichier": "tsc -p tsconfig.json && CIBLE=fichier vite build && cp dist-fichier/index.html VERIF-FISC-RDC.html",
+    "build:projet": "tsc -p tsconfig.json && MARQUE=projet CIBLE=fichier vite build && cp dist-projet/index.html VERIF-FISC-PROJET.html",
     "build:native": "tsc -p tsconfig.json && CIBLE=native vite build && cap sync",
     "preview": "vite preview",
     "test": "vitest run",

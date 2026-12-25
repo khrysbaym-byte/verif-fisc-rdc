@@ -37,13 +37,13 @@ export function OngletRapport({ d, maj, params }: P) {
         <Field label="Conclusion et observations du vérificateur">
           <textarea rows={5} value={d.notes} onChange={(e) => maj({ notes: e.target.value })} />
         </Field>
-        <table className="tbl">
+        <div className="tbl-wrap"><table className="tbl">
           <thead><tr><th>Contrôle</th><th>Verdict</th><th>Manquements</th></tr></thead>
           <tbody>
             {lignes.map((l) => <tr key={l!.id}><td>{l!.lib}</td><td>{l!.r.verdict.libelle}</td><td>{l!.r.manquements.filter((m) => m.gravite === 'majeur').length} majeur(s), {l!.r.manquements.filter((m) => m.gravite !== 'majeur').length} autre(s)</td></tr>)}
             {!lignes.length && <tr><td colSpan={3} className="muted">Aucun contrôle guidé saisi (onglet Contrôle guidé).</td></tr>}
           </tbody>
-        </table>
+        </table></div>
         <button className="btn primary" onClick={pdf} disabled={busy}>{busy ? 'Génération…' : 'Générer le rapport (PDF)'}</button>
       </Card>
     </>

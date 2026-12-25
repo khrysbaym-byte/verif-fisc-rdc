@@ -169,7 +169,7 @@ export function OngletControle({ d, maj, params, horsDossier }: P) {
 
           <Card title="5. Verdict motivé">
             <Alerte niveau={VERDICT_CLASSE[res.verdict.code]}><b>{res.verdict.libelle}.</b> {res.verdict.motivation} <Arts ids={res.verdict.textes} /></Alerte>
-            <table className="tbl"><tbody>{res.synthese.map((x) => <tr key={x.libelle}><td>{x.libelle}</td><td className="num">{fmt(x.montant)}</td></tr>)}</tbody></table>
+            <div className="tbl-wrap"><table className="tbl"><tbody>{res.synthese.map((x) => <tr key={x.libelle}><td>{x.libelle}</td><td className="num">{fmt(x.montant)}</td></tr>)}</tbody></table></div>
             {res.chefs.length > 0 && !horsDossier && <button className="btn primary" onClick={creerChefs}>Créer {res.chefs.length} chef(s) de redressement → avis</button>}
             <p className="tiny muted">Les pénalités et intérêts sont calculés dans l’onglet Avis à partir des chefs (art. 89). Le verdict reste une proposition : l’agent apprécie les faits et la procédure.</p>
           </Card>

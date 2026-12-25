@@ -1,3 +1,4 @@
+import { SUGGESTIONS } from '../../knowledge/villes';
 import type { Dossier, Parametres } from '../../state/store';
 import { taux } from '../../state/store';
 import { Alerte, Card, Sel, Sources, Txt } from '../../ui/kit';
@@ -17,7 +18,7 @@ export function OngletIdentification({ d, maj, params }: P) {
           <Txt label="Sigle" value={d.sigle ?? ''} onChange={(v) => maj({ sigle: v })} />
           <Txt label="NIF – numéro impôt (2)" value={d.numeroImpot} onChange={(v) => maj({ numeroImpot: v })} hint="Format libre : le format officiel du NIF n’a pas été vérifié." />
           <Txt label="Adresse du siège (3)" value={d.adresse} onChange={(v) => maj({ adresse: v })} />
-          <Txt label="Ville et province (4)" value={d.ville} onChange={(v) => maj({ ville: v })} />
+          <Txt label="Ville et province (4)" value={d.ville} onChange={(v) => maj({ ville: v })} liste={SUGGESTIONS} />
           <Txt label="Forme juridique" value={d.formeJuridique} onChange={(v) => maj({ formeJuridique: v })} hint="Société par actions, autre que par actions, droit étranger… (incidences IM)" />
           <Txt label="Activité / secteur" value={d.activite ?? ''} onChange={(v) => maj({ activite: v })} />
         </div>

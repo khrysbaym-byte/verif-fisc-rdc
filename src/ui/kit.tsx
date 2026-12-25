@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { fmt, parseNum, type Ligne } from '../engine/num';
 import { fmtSource, type Source } from '../knowledge/sources';
 
@@ -36,10 +36,12 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export function Txt({ label, value, onChange, type = 'text', hint, placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: string; hint?: string; placeholder?: string }) {
+export function Txt({ label, value, onChange, type = 'text', hint, placeholder, liste }: { label: string; value: string; onChange: (v: string) => void; type?: string; hint?: string; placeholder?: string; liste?: string[] }) {
+  const id = useId();
   return (
     <Field label={label} hint={hint}>
-      <input type={type} value={value ?? ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <input type={type} value={value ?? ''} placeholder={placeholder} list={liste ? id : undefined} onChange={(e) => onChange(e.target.value)} />
+      {liste && <datalist id={id}>{liste.map((x) => <option key={x} value={x} />)}</datalist>}
     </Field>
   );
 }

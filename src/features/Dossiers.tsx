@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { confirmer } from '../ui/dialogue';
 import { listerDossiers, nouveauDossier, sauverDossier, supprimerDossier, type Dossier, type Parametres } from '../state/store';
 import { Alerte, Card, Tabs } from '../ui/kit';
+import { fmt } from '../engine/num';
+import { activite, anomalies, aRedresser, avancement, court, synthese } from '../state/synthese';
+import { poserTete } from '../ui/decor/tete';
+import { Icone } from '../ui/decor/icones';
 import { OngletIdentification, OngletProcedure } from './dossier/Identification';
 import { OngletCSP } from './dossier/CSP';
 import { OngletBalance } from './dossier/Balance';
@@ -14,6 +18,15 @@ import { OngletRapport } from './dossier/Rapport';
 
 type Ong = 'ident' | 'pieces' | 'controle' | 'proc' | 'csp' | 'balance' | 'place' | 'chefs' | 'avis' | 'rapport';
 
+const ACTES = { cree: { l: 'Dossier créé', i: 'dossiers' }, modifie: { l: 'Dossier modifié', i: 'dossiers' }, piece: { l: 'Pièce ajoutée', i: 'guide' }, controle: { l: 'Contrôle enregistré', i: 'calculs' } } as const;
+const montant = (v: number) => { const c = court(v); return fmt(c.v, c.d) + c.s; };
+/** Part des objectifs du contrôle sur place déjà traités (même compte que l'onglet « Sur place »). */
+function Avance({ d }: { d: Dossier }) {
+  const a = avancement(d), n = anomalies(d);
+  if (!a) return null;
+  return <span className="tdb-av"><small>Contrôle sur place : {fmt(a * 100, 0)} %{n ? `, ${n} anomalie${n > 1 ? 's' : ''}` : ''}</small><i><i style={{ width: `${a * 100}%` }} /></i></span>;
+}
+
 export function Dossiers({ params }: { params: Parametres }) {
   const [liste, setListe] = useState<Dossier[] | null>(null);
   const [courant, setCourant] = useState<Dossier | null>(null);
@@ -22,10 +35,25 @@ export function Dossiers({ params }: { params: Parametres }) {
     charger();
   }, []);
 
+  // En-tête : chiffres et carte de la liste, ou nom du dossier ouvert.
+  useEffect(() => {
+    if (courant || !liste) return;
+    const s = synthese(liste, params), t = court(s.total);
+    poserTete({
+      titre: 'Mes dossiers', grand: true, villes: s.villes,
+      chiffres: [{ v: s.dossiers, l: s.dossiers > 1 ? 'dossiers' : 'dossier' }, { v: s.anomalies, l: s.anomalies > 1 ? 'anomalies' : 'anomalie', rouge: true }, { v: t.v, d: t.d, s: t.s, l: 'FC à redresser' }],
+      note: s.nonSitues ? `${s.nonSitues} dossier${s.nonSitues > 1 ? 's' : ''} sans ville reconnue, non placé${s.nonSitues > 1 ? 's' : ''} sur la carte` : undefined,
+    });
+  }, [liste, courant, params]);
+  useEffect(() => () => poserTete(null), []);
+
   if (courant) return <DossierVue initial={courant} params={params} onFermer={() => { setCourant(null); charger(); }} />;
+  const quand = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
+  const recents = liste && liste.length > 5 ? liste.slice(0, 5) : [];
+  const evenements = liste ? activite(liste) : [];
   return (
     <div>
-      <div className="row between">
+      <div className="row between wrap gap">
         <h2 className="h2">Dossiers de contrôle</h2>
         <button className="btn primary" onClick={async () => {
           const d = nouveauDossier();
@@ -37,12 +65,19 @@ export function Dossiers({ params }: { params: Parametres }) {
       {liste?.length === 0 && (
         <Alerte niveau="info">Aucun dossier. Créez un dossier pour suivre une mission : identification du contribuable (NIF), pièces, contrôle guidé par impôt, procédure, chefs de redressement, avis et rapport de vérification (PDF).</Alerte>
       )}
+      {recents.length > 0 && <><h3 className="tdb-t">Récents</h3><div className="tdb-rec" key={recents[0].id}>{recents.map((d) => (
+        <button key={d.id} className="tdb-r" onClick={() => setCourant(d)}><b>{d.nom || '(dossier sans nom)'}</b><small>{d.ville || 'ville non indiquée'}</small><Avance d={d} /></button>
+      ))}</div></>}
+      {evenements.length > 0 && <><h3 className="tdb-t">Activité récente</h3><div className="tdb-act">{evenements.map((e, i) => (
+        <button key={i} className="tdb-e" onClick={() => setCourant(e.dossier)}><span className="tdb-i"><Icone nom={ACTES[e.quoi].i} /></span><span><b>{ACTES[e.quoi].l}</b><small>{e.dossier.nom || '(dossier sans nom)'}{e.detail ? `, ${e.detail}` : ''} · {quand(e.date)}</small></span></button>
+      ))}</div><h3 className="tdb-t">Tous les dossiers ({liste!.length})</h3></>}
       <div className="cards">
         {liste?.map((d) => (
           <button key={d.id} className="dcard" onClick={() => setCourant(d)}>
-            <b>{d.nom || '(dossier sans nom)'}</b>
+            <span className="row between gap"><b>{d.nom || '(dossier sans nom)'}</b>{d.chefs.length > 0 && <span className="st warn">{court(aRedresser(d, params)).v ? montant(aRedresser(d, params)) + ' FC' : 'à chiffrer'}</span>}</span>
             <span className="muted tiny">{d.numeroImpot ? 'NIF ' + d.numeroImpot + ' · ' : ''}{libType(d.typeControle)} · {d.periodeDebut || '…'} → {d.periodeFin || '…'}</span>
             <span className="tiny">{d.chefs.length} chef(s) de redressement · modifié le {new Date(d.modifieLe).toLocaleDateString('fr-FR')}</span>
+            <Avance d={d} />
           </button>
         ))}
       </div>
@@ -59,6 +94,8 @@ function DossierVue({ initial, params, onFermer }: { initial: Dossier; params: P
   const [etat, setEtat] = useState<'ok' | 'enregistrement' | 'erreur'>('ok');
   const t = useRef<number | undefined>(undefined);
   const premier = useRef(true);
+  useEffect(() => { poserTete({ titre: d.nom || 'Nouveau dossier', sous: [libType(d.typeControle), d.ville].filter(Boolean).join(', ') }); }, [d.nom, d.typeControle, d.ville]);
+  useEffect(() => { window.scrollTo(0, 0); }, []);
 
   useEffect(() => {
     if (premier.current) {
@@ -80,7 +117,7 @@ function DossierVue({ initial, params, onFermer }: { initial: Dossier; params: P
         <button className="btn small" onClick={async () => { window.clearTimeout(t.current); await sauverDossier(d); onFermer(); }}>← Dossiers</button>
         <span className={'tiny ' + (etat === 'erreur' ? 'err' : 'muted')}>{etat === 'ok' ? '✓ Enregistré (chiffré)' : etat === 'enregistrement' ? 'Enregistrement…' : 'Erreur d’enregistrement'}</span>
       </div>
-      <h2 className="h2">{d.nom || 'Nouveau dossier'}</h2>
+      <h2 className="hors-ecran">{d.nom || 'Nouveau dossier'}</h2>
       <Tabs value={ong} onChange={setOng} tabs={[
         { v: 'ident', l: 'Contribuable' }, { v: 'pieces', l: `Pièces et données (${d.pieces.length})` }, { v: 'controle', l: 'Contrôle guidé' },
         { v: 'proc', l: 'Procédure' }, { v: 'csp', l: 'Contrôle sur pièces' }, { v: 'balance', l: 'Balance' },

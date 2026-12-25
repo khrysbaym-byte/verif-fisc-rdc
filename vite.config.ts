@@ -1,12 +1,37 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 // Identifiant (heure de compilation) partagé par la page et le service worker, et numéro affiché (package.json).
 const VERSION_ID = Date.now().toString(36);
 const NUMERO = JSON.parse(readFileSync('package.json', 'utf8')).version.replace(/\.0$/, '');
 const FICHIER = process.env.CIBLE === 'fichier';
+
+/** « public » : emblème de VÉRIF-FISC. « projet » : logos officiels du dossier prive/ (jamais publié sans autorisation écrite). */
+const MARQUE = process.env.MARQUE === 'projet' ? 'projet' : 'public';
+const PRIVES = ['logo-blanc', 'logo-noir', 'dgi-blanc', 'dgi-couleur'];
+const donnees = (n: string) => `data:image/png;base64,${readFileSync(`prive/${n}.png`, 'base64')}`;
+function marque(): Plugin {
+  return {
+    name: 'verif-fisc-marque',
+    resolveId: (id) => (id === 'virtual:marque' ? '\0marque' : null),
+    load(id) {
+      if (id !== '\0marque') return null;
+      const v = MARQUE === 'projet' ? { logoSombre: donnees('logo-blanc'), logoClair: donnees('logo-noir'), filSombre: donnees('dgi-blanc'), filClair: donnees('dgi-couleur') } : null;
+      return `export const OFFICIEL = ${JSON.stringify(v)};`;
+    },
+    // Garde-fou : une version publique ne peut pas contenir un logo officiel.
+    generateBundle(_o, bundle) {
+      if (MARQUE === 'projet') return;
+      const traces = PRIVES.filter((n) => existsSync(`prive/${n}.png`)).map((n) => readFileSync(`prive/${n}.png`));
+      for (const f of Object.values(bundle)) {
+        const c = f.type === 'chunk' ? Buffer.from(f.code) : Buffer.from(f.source);
+        if (traces.some((t) => c.includes(t.toString('base64').slice(200, 400)) || c.includes(t.subarray(100, 300)))) this.error(`Logo officiel trouvé dans ${f.fileName} : version publique refusée.`);
+      }
+    },
+  };
+}
 
 /** Génère sw.js avec la liste complète des fichiers produits (fonctionnement hors-ligne dès la 1re visite). */
 function serviceWorker(): Plugin {
@@ -44,8 +69,8 @@ function cibleArtifact(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), serviceWorker(), cibleArtifact(), ...(FICHIER ? [viteSingleFile()] : [])],
-  build: { target: 'es2022', sourcemap: false, ...(FICHIER ? { copyPublicDir: false } : {}), chunkSizeWarningLimit: 1500, outDir: FICHIER ? 'dist-fichier' : process.env.CIBLE === 'artifact' ? 'dist-artifact' : process.env.CIBLE === 'native' ? 'dist-native' : 'dist' },
+  plugins: [react(), marque(), serviceWorker(), cibleArtifact(), ...(FICHIER ? [viteSingleFile()] : [])],
+  build: { target: 'es2022', sourcemap: false, ...(FICHIER ? { copyPublicDir: false } : {}), chunkSizeWarningLimit: 1500, outDir: MARQUE === 'projet' ? 'dist-projet' : FICHIER ? 'dist-fichier' : process.env.CIBLE === 'artifact' ? 'dist-artifact' : process.env.CIBLE === 'native' ? 'dist-native' : 'dist' },
   define: { __CIBLE__: JSON.stringify(process.env.CIBLE || 'web'), __VERSION_ID__: JSON.stringify(VERSION_ID), __VERSION_NUMERO__: JSON.stringify(NUMERO) },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 } as any);

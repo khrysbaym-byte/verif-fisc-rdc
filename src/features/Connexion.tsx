@@ -1,11 +1,14 @@
 import { libelleVersion } from '../ui/miseAJour';
 import { useEffect, useState } from 'react';
+import { Entete } from '../ui/decor/Entete';
+import { Filigrane } from '../ui/decor/Marque';
 import { confirmer } from '../ui/dialogue';
 import { creerProfil, listerProfils, ouvrirProfil, toutEffacer, type ProfilIndex } from '../storage/db';
 import { evaluerCode } from '../storage/crypto';
 import { Alerte } from '../ui/kit';
 import { AGENT_VIDE, lireAgent, sauverAgent, type Agent } from '../state/store';
 
+const TETE = { titre: 'VÉRIF-FISC RDC', sous: 'Contrôle et vérification fiscale' };
 const CHAMPS: { k: keyof Agent; l: string; req?: boolean }[] = [
   { k: 'nom', l: 'Nom', req: true }, { k: 'postnom', l: 'Post-nom' }, { k: 'prenom', l: 'Prénom' },
   { k: 'matricule', l: 'Matricule', req: true }, { k: 'grade', l: 'Grade', req: true }, { k: 'fonction', l: 'Fonction (vérificateur, chef de brigade…)' },
@@ -69,8 +72,9 @@ export function Connexion({ onOuvert }: { onOuvert: () => void }) {
   if (profils === null) return <div className="lock"><p>{err || 'Chargement…'}</p></div>;
   return (
     <div className="lock">
+      <Entete theme="tableau" tete={TETE} accueil />
       <form className="lock-card" onSubmit={mode === 'connexion' ? seConnecter : creer}>
-        <div className="logo">VÉRIF-FISC <span>RDC</span></div>
+        <Filigrane theme="tableau" />
         <p className="muted">Espace agent DGI — contrôle et vérification IS, IRPP, TVA, prélèvements (et IBP, IPR, IM pour les exercices antérieurs à 2026)</p>
         <Alerte niveau="info">
           Identification <b>locale</b> : ce profil protège vos dossiers sur cet appareil. Il ne vous connecte pas aux systèmes de la DGI,

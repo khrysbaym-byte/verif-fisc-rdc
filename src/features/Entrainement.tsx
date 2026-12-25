@@ -1,6 +1,6 @@
 // Onglet Entraînement : tableau de bord, quiz, cas générés, dossiers, examen, défi, duel, performances.
 // Les 11 cas d'origine restent accessibles tels quels (tuile « Cas pratiques » → « Cas des corrigés »).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../engine/num';
 import { MATIERES, NIVEAUX, NOM_REGIME, type Matiere, type Niveau, type Question, type Regime, type TypeQ } from '../knowledge/quiz/types';
 import { compter, graineDuJour, graineDuel, type Filtre } from '../knowledge/quiz/tirage';
@@ -31,7 +31,7 @@ const GROUPES: { titre: string; m: Matiere[] }[] = [
 ];
 
 function Tuile({ c, ic, t, s, onClick }: { c: string; ic: string; t: string; s: string; onClick: () => void }) {
-  return <button className="ent-tuile" style={{ background: c }} onClick={onClick}><span className="ic">{ic}</span><b>{t}</b><small>{s}</small></button>;
+  return <button className="ent-tuile" style={{ '--c': c } as CSSProperties} onClick={onClick}><span className="ic">{ic}</span><b>{t}</b><small>{s}</small></button>;
 }
 
 export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'textes') => void; sujet?: Matiere } = {}) {
@@ -286,7 +286,7 @@ function Defis({ p, compte, jour, onDefi, onDuel }: { p: Progression; compte: PF
         {!compte ? <p className="tiny">Le classement entre utilisateurs nécessite un compte sur la plateforme en ligne (Profil professionnel). Hors ligne, votre progression reste dans votre coffre chiffré.</p> : (
           <>
             {(['semaine', 'mois', 'tout'] as const).map((x) => <button key={x} className={'puce' + (periode === x ? ' on' : '')} onClick={() => setPeriode(x)}>{x === 'tout' ? 'Depuis le début' : x === 'mois' ? 'Ce mois' : 'Cette semaine'}</button>)}
-            {lignes && <table className="ent-tab"><thead><tr><th>#</th><th>Pseudonyme</th><th>Points</th></tr></thead><tbody>{lignes.map((l) => <tr key={l.rang} style={{ background: l.moi ? '#effaf8' : undefined }}><td>{l.rang}</td><td>{l.pseudo}{l.moi ? ' (vous)' : ''}</td><td>{fmt(l.points, 0)}</td></tr>)}</tbody></table>}
+            {lignes && <table className="ent-tab"><thead><tr><th>#</th><th>Pseudonyme</th><th>Points</th></tr></thead><tbody>{lignes.map((l) => <tr key={l.rang} style={{ background: l.moi ? 'var(--ok-p)' : undefined }}><td>{l.rang}</td><td>{l.pseudo}{l.moi ? ' (vous)' : ''}</td><td>{fmt(l.points, 0)}</td></tr>)}</tbody></table>}
           </>
         )}
         {err && <Alerte niveau="erreur">{err}</Alerte>}

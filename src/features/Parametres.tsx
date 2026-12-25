@@ -5,6 +5,7 @@ import { sauverParametres, type Parametres } from '../state/store';
 import { libelleVersion } from '../ui/miseAJour';
 import { changerCode, exporterSauvegarde, importerSauvegarde, toutEffacer } from '../storage/db';
 import { evaluerCode } from '../storage/crypto';
+import { calme, choisirAnimations } from '../ui/decor/reglage';
 import { Alerte, Card, Num, Sources, Txt } from '../ui/kit';
 import { fmt } from '../engine/num';
 import { AdminExamens } from './examen/AdminExamens';
@@ -16,6 +17,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
   const [anc, setAnc] = useState('');
   const [nouv, setNouv] = useState('');
   const [filtre, setFiltre] = useState('');
+  const [calmes, setCalmes] = useState(calme());
 
   async function maj(p: Parametres) {
     onChange(p);
@@ -66,6 +68,15 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
           setMsg((await changerCode(anc, nouv)) ? { n: 'ok', t: 'Code modifié.' } : { n: 'erreur', t: 'Code actuel incorrect.' });
           setAnc(''); setNouv('');
         }}>Modifier le code</button>
+      </Card>
+
+      <Card title="Affichage">
+        <div className="lbl">Animations</div>
+        <div className="row gap wrap">
+          {([['completes', 'Complètes'], ['calmes', 'Calmes']] as const).map(([v, l]) => <button key={v} className={'btn' + ((calmes ? 'calmes' : 'completes') === v ? ' primary' : '')} aria-pressed={(calmes ? 'calmes' : 'completes') === v} onClick={() => { choisirAnimations(v); setCalmes(v === 'calmes'); }}>{l}</button>)}
+        </div>
+        <p className="tiny muted">« Calmes » arrête la carte et les mouvements : utile si le téléphone ralentit ou pour ménager la batterie. Ce choix vaut pour tout l’appareil.</p>
+        <p className="tiny muted">Carte des provinces : geoBoundaries, © contributeurs OpenStreetMap, licence ODbL. Police : Cooper Hewitt, licence OFL.</p>
       </Card>
 
       <Card title="Sauvegarde chiffrée (.vfisc)">

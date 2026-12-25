@@ -107,7 +107,7 @@ export function OngletPieces({ d, maj }: P) {
       </Card>
 
       <Card title="Pièces exigées par les textes (toutes déclarations)">
-        <table className="tbl">
+        <div className="tbl-wrap"><table className="tbl">
           <thead><tr><th>Impôt</th><th>Pièce</th><th>Statut</th><th>Base</th></tr></thead>
           <tbody>
             {ex.map((x) => {
@@ -115,7 +115,7 @@ export function OngletPieces({ d, maj }: P) {
               return <tr key={x.id}><td>{x.module}</td><td>{x.libelle}</td><td>{f ? '✓ fichier' : pr ? '✓ présentée' : '—'}</td><td><Arts ids={x.textes} /></td></tr>;
             })}
           </tbody>
-        </table>
+        </table></div>
         <p className="tiny muted">Liste établie à partir des articles lus (art. 13 et 14 Loi 004/2003 modifiée, art. 44 Loi 23/053…) et du dépliant IS de la DGI. Elle n’est pas exhaustive : aucune liste officielle complète des pièces par déclaration n’a été trouvée.</p>
       </Card>
     </>
