@@ -86,6 +86,7 @@ Le fichier `app/config/defaults.json` contient les valeurs du code. Ne le modifi
 
 Elle sert au classement entre agents, aux duels à distance, au compte commun téléphone et ordinateur, aux abonnements et aux questions ajoutées par votre équipe pédagogique.
 **Elle ne reçoit aucune donnée de contribuable** : seulement le pseudonyme, les points et les résultats des quiz.
+Les **examens en direct** de l’application ne passent pas par elle : ils utilisent deux relais publics (`broker.emqx.io` et `broker.hivemq.com`), avec des échanges chiffrés.
 
 1. Copiez le dossier `plateforme/` avec le reste. Le serveur doit avoir PHP 8.1 ou plus avec l’extension `pdo_sqlite` (présente par défaut sur XAMPP, WAMP et la plupart des hébergeurs).
 2. Le dossier `plateforme/data/` doit être modifiable par PHP. La base `plateforme.sqlite` s’y crée toute seule, et elle est interdite d’accès depuis le navigateur (`.htaccess` et `router.php`).

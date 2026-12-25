@@ -13,8 +13,17 @@ import { fmt } from '../engine/num';
 type Onglet = 'fiches' | 'textes' | 'objectifs' | 'doctrine' | 'taux' | 'ecarts' | 'docs';
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-export function Guide({ ongletInitial = 'fiches' }: { ongletInitial?: 'fiches' | 'textes' } = {}) {
-  const [ong, setOng] = useState<Onglet>(ongletInitial);
+export function Guide({ ongletInitial = 'fiches', onAccueil, onPrecedent }: { ongletInitial?: 'fiches' | 'textes'; onAccueil?: () => void; onPrecedent?: () => void } = {}) {
+  const [ong, setOngBrut] = useState<Onglet>(ongletInitial);
+  // Onglets déjà visités (avec leur position) : « Précédent » les remonte un par un, puis revient à l'écran d'origine.
+  const [passe, setPasse] = useState<{ o: Onglet; y: number }[]>([]);
+  const setOng = (o: Onglet) => { if (o === ong) return; setPasse([...passe, { o: ong, y: window.scrollY }]); setOngBrut(o); window.scrollTo(0, 0); };
+  const precedent = () => {
+    const d = passe[passe.length - 1];
+    if (!d) return onPrecedent?.();
+    setPasse(passe.slice(0, -1)); setOngBrut(d.o);
+    window.setTimeout(() => window.scrollTo(0, d.y), 30);
+  };
   const [q, setQ] = useState('');
   const nq = norm(q.trim());
   const match = (...t: string[]) => !nq || norm(t.join(' ')).includes(nq);
@@ -22,6 +31,12 @@ export function Guide({ ongletInitial = 'fiches' }: { ongletInitial?: 'fiches' |
   const themes = useMemo(() => [...new Set(FICHES.map((f) => f.theme))], []);
   return (
     <div>
+      {onAccueil && (
+        <div className="barre-retour">
+          <button className="btn small" onClick={precedent}>← Précédent</button>
+          <button className="btn small" onClick={onAccueil}>🏠 Accueil</button>
+        </div>
+      )}
       <div className="row gap wrap">
         <input className="search" placeholder="Rechercher (ex. inopiné, 43 bis, surestaries, logement…)" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>

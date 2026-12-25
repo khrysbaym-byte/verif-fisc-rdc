@@ -28,7 +28,7 @@ function cibleArtifact(): Plugin {
     transformIndexHtml(html) {
       if (process.env.CIBLE === 'artifact') return html.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
       // Application native : Capacitor (Android) injecte son pont sous forme de script en ligne ; le reste de la CSP est conservé
-      // (connect-src 'self' : aucune donnée ne peut être envoyée vers un autre serveur).
+      // (connect-src : l'application elle-même et les deux relais des examens en direct, rien d'autre).
       if (process.env.CIBLE === 'native') return html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
       // Fichier unique ouvert en local (file://) : scripts et styles intégrés au HTML ; aucune connexion réseau autorisée.
       if (FICHIER) return html

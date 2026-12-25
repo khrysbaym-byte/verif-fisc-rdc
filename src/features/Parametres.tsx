@@ -6,6 +6,7 @@ import { changerCode, exporterSauvegarde, importerSauvegarde, toutEffacer } from
 import { evaluerCode } from '../storage/crypto';
 import { Alerte, Card, Num, Sources, Txt } from '../ui/kit';
 import { fmt } from '../engine/num';
+import { AdminExamens } from './examen/AdminExamens';
 import { ProfilAgent } from './ProfilAgent';
 
 export function ParametresVue({ params, onChange, onDeconnexion }: { params: Parametres; onChange: (p: Parametres) => void; onDeconnexion: () => void }) {
@@ -75,6 +76,8 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
         </div>
       </Card>
 
+      <AdminExamens />
+
       <Card title="Loi n° 23/053 (IS / IRPP)">
         <Alerte niveau="info">Les Lois n° 23/052 (art. 6) et n° 23/053 (art. 153) entrent en vigueur vingt-quatre mois après le 31 décembre 2023, soit le 01/01/2026 (Journal officiel, n° spécial du 29/12/2023). Valeur par défaut, modifiable.</Alerte>
         <div className="grid"><Txt label="Date d’entrée en vigueur (art. 153 : 01/01/2026)" type="date" value={params.dateLoi23053} onChange={(v) => maj({ ...params, dateLoi23053: v })} /></div>
@@ -111,7 +114,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
           }
         }}>Effacer toutes les données</button>
       </Card>
-      <p className="tiny muted">Version 1.0 — application hors ligne ; aucune donnée transmise. <Sources sources={[{ doc: 'NOTIONS', loc: 'devoir de confidentialité du vérificateur' }]} /></p>
+      <p className="tiny muted">Version 1.0 — application hors ligne ; aucune donnée de dossier ne quitte l’appareil. Seuls les services en ligne que vous ouvrez utilisent Internet : les examens en direct (noms, réponses et notes y passent chiffrés) et, si vous la configurez, la plateforme d’entraînement. <Sources sources={[{ doc: 'NOTIONS', loc: 'devoir de confidentialité du vérificateur' }]} /></p>
     </div>
   );
 }

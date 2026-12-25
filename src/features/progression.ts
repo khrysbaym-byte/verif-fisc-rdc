@@ -16,7 +16,7 @@ export interface Session {
 }
 export type Mode = 'apprentissage' | 'classique' | 'examen' | 'chrono' | 'defi' | 'duel' | 'dossier' | 'contribuable';
 export const NOM_MODE: Record<Mode, string> = {
-  apprentissage: 'Apprentissage', classique: 'Quiz classique', examen: 'Examen', chrono: '10 questions en 5 min',
+  apprentissage: 'Apprentissage', classique: 'Quiz classique', examen: 'Examen', chrono: '10 questions en 15 min',
   defi: 'Défi du jour', duel: 'Duel', dossier: 'Dossier complet', contribuable: 'Le contribuable face au fisc',
 };
 

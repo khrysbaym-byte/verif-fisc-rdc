@@ -48,7 +48,7 @@ Les règles, les taux, les formules et les démarches proviennent des **document
 
 ## Sécurité et confidentialité
 
-- **Aucune donnée de dossier ne quitte l’appareil.** Il n’y a ni serveur ni traqueur, et aucun script n’est chargé depuis Internet.
+- **Aucune donnée de dossier ne quitte l’appareil.** Il n’y a pas de traqueur, et aucun script n’est chargé depuis Internet. Les examens en direct utilisent Internet : noms, réponses et notes passent chiffrés par deux relais publics (voir « Examens en direct »). La plateforme d’entraînement PHP est facultative.
 - Les dossiers et les pièces sont chiffrés en **AES-256-GCM** dans IndexedDB. Chaque agent a sa propre clé, dérivée de son code par **PBKDF2-SHA256** (310 000 itérations), et le code n’est jamais enregistré.
 - L’application se verrouille automatiquement après une période d’inactivité (réglable) ou après un passage prolongé en arrière-plan. Un délai croissant s’applique après chaque code erroné.
 - **Sauvegarde `.vfisc`** : fichier chiffré par un mot de passe distinct, qui sert à changer d’appareil. **Sans sauvegarde, un code oublié rend les données irrécupérables.**
@@ -111,6 +111,20 @@ Résolus par le texte officiel :
 - **Notions essentielles IS-IRPP (DGI, 8 p.)**, lues en entier : champ de l’IS et de l’IRPP, déclaration (formulaire signé et attestation bancaire), exemptions et exonérations, activités mixtes des petites entreprises (1 % ou 2 % du cumul des CA). Le document confirme les taux, le barème et les échéances d’acomptes déjà appliqués. Ajouts : fiches du Guide, pièces « justificatif d’exemption » et « fichiers comptables dématérialisés » dans le contrôle IS, liste des pièces TVA.
 - **Loi IS/IRPP, version du Sénat (novembre 2023)** : comparée au texte du JO sur toutes les valeurs utilisées. Aucune différence relevée (Guide › Écarts résolus).
 - **Rapport sur les dépenses fiscales 2024** (annexé à la LF n° 25/060) : seule la liste des régimes dérogatoires à justifier est reprise (fiche du Guide).
+
+## Recherche et examens en direct (v8)
+
+- **Recherche** : une question, un article, la bibliothèque de A à Z ou le Code des impôts (édition DGI 2023) page par page. L’application cite les textes avec leur source ; elle ne rédige pas de réponse et signale quand elle ne trouve rien.
+- **Entraînement** : 1 min 30 par question, son à partir de 10 secondes, résultats à envoyer par mail (la messagerie s’ouvre avec le message prêt).
+- **Examens en direct** : l’examinateur prépare ses questions, leur durée et leurs points, ouvre la salle, suit les participants et corrige. Les participants entrent avec un lien ou un code, sans compte.
+
+Fonctionnement : les appareils échangent par deux relais MQTT publics (`broker.emqx.io` et `broker.hivemq.com`). Tout est chiffré avant l’envoi, et les bonnes réponses ne sont pas envoyées avec le sujet.
+
+Limites :
+- ces relais sont gratuits et sans garantie de service : ils conviennent aux examens blancs, pas à un examen officiel ;
+- l’examinateur garde l’application ouverte pour le suivi et la correction ;
+- une sortie d’écran est signalée, mais rien n’empêche l’usage d’un second appareil ;
+- tant que `ADMINS_EXAMENS` (`src/features/examen/identite.ts`) est vide, les examinateurs sont affichés « non vérifiés ».
 
 ## Développement
 

@@ -66,6 +66,23 @@ export function Performances({ p, onTravailler }: { p: Progression; onTravailler
       </div>
 
       <div className="card">
+        <h3>Carte de mes connaissances</h3>
+        <p className="tiny muted">Chaque case est une matière à un niveau donné. Touchez une case pour vous y entraîner.</p>
+        <div className="carte-c" role="grid">
+          <span />{NIVEAUX.map((n) => <b key={n.n} className="tiny">{n.l.slice(0, 5)}.</b>)}
+          {(Object.keys(MATIERES) as Matiere[]).map((m) => [
+            <span key={m} className="tiny m">{MATIERES[m]}</span>,
+            ...NIVEAUX.map((n) => {
+              const s = p.stats[m]?.[n.n];
+              const t = s?.total ? s.ok / s.total : null;
+              return <button key={m + n.n} className={t === null ? '' : t < 0.5 ? 'bas' : t < 0.8 ? 'moyen' : 'haut'} title={`${MATIERES[m]}, ${n.l} : ${t === null ? 'pas encore tenté' : `${s!.ok} sur ${s!.total}`}`} onClick={() => onTravailler(m, n.n)}>{t === null ? '·' : fmt(t * 100, 0)}</button>;
+            }),
+          ])}
+        </div>
+        <p className="tiny muted">Pourcentage de bonnes réponses : <span className="carte-l bas" /> moins de 50 · <span className="carte-l moyen" /> 50 à 79 · <span className="carte-l haut" /> 80 et plus · <b>·</b> pas encore tenté</p>
+      </div>
+
+      <div className="card">
         <h3>Historique</h3>
         {p.historique.length === 0 ? <p className="muted">Aucune série terminée.</p> : (
           <table className="ent-tab"><thead><tr><th>Date</th><th>Activité</th><th>Résultat</th><th>Points</th></tr></thead>

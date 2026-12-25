@@ -4,6 +4,7 @@ import { CAS } from '../entrainement';
 import { DOCS } from '../sources';
 import { questionsDepuisTaux, questionsDepuisTextes } from './depuisDonnees';
 import { QUESTIONS_REDIGEES } from './redigees';
+import { QUESTIONS_V8 } from './redigeesV8';
 import { GABARITS } from './gabarits';
 import { VALIDEE, type Formule, type Matiere, type Niveau, type Question, type Regime } from './types';
 
@@ -120,12 +121,12 @@ let CACHE: Question[] | null = null;
 let EXTERNES: Question[] = [];
 /** Banque fixe (hors gabarits, qui sont générés à la demande). */
 export function banqueFixe(): Question[] {
-  if (!CACHE) CACHE = [...QUESTIONS_CORRIGES, ...QUESTIONS_REDIGEES, ...questionsDepuisTaux(), ...questionsDepuisTextes(), ...EXTERNES];
+  if (!CACHE) CACHE = [...QUESTIONS_CORRIGES, ...QUESTIONS_REDIGEES, ...QUESTIONS_V8, ...questionsDepuisTaux(), ...questionsDepuisTextes(), ...EXTERNES];
   return CACHE;
 }
 /** Questions publiées sur la plateforme en ligne (validées par l'administrateur, source obligatoire). */
 export function definirQuestionsExternes(q: Question[]) {
-  const ids = new Set([...QUESTIONS_CORRIGES, ...QUESTIONS_REDIGEES].map((x) => x.id));
+  const ids = new Set([...QUESTIONS_CORRIGES, ...QUESTIONS_REDIGEES, ...QUESTIONS_V8].map((x) => x.id));
   EXTERNES = q.filter((x) => !ids.has(x.id));
   CACHE = null;
 }

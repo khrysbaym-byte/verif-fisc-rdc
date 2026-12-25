@@ -73,7 +73,7 @@ export function Connexion({ onOuvert }: { onOuvert: () => void }) {
         <p className="muted">Espace agent DGI — contrôle et vérification IS, IRPP, TVA, prélèvements (et IBP, IPR, IM pour les exercices antérieurs à 2026)</p>
         <Alerte niveau="info">
           Identification <b>locale</b> : ce profil protège vos dossiers sur cet appareil. Il ne vous connecte pas aux systèmes de la DGI,
-          qui ne publient pas d’accès pour les agents. Aucune donnée n’est envoyée sur Internet.
+          qui ne publient pas d’accès pour les agents. Vos dossiers ne quittent pas cet appareil.
         </Alerte>
         <div className="tabs" role="tablist">
           <button type="button" role="tab" className={mode === 'connexion' ? 'on' : ''} disabled={!profils.length} onClick={() => { setMode('connexion'); setErr(''); }}>Se connecter</button>
@@ -116,6 +116,7 @@ export function Connexion({ onOuvert }: { onOuvert: () => void }) {
         {err && <Alerte niveau="erreur">{err}</Alerte>}
         <button className="btn primary" disabled={busy}>{busy ? 'Calcul de la clé…' : mode === 'connexion' ? 'Se connecter' : 'Créer mon profil chiffré'}</button>
         {profils.length > 0 && <button type="button" className="btn link" onClick={reinit}>Réinitialiser l’application (tous les profils)</button>}
+        <button type="button" className="btn link" onClick={() => { location.hash = '#examen/'; }}>🎓 Passer un examen avec un code (sans compte)</button>
       </form>
     </div>
   );

@@ -9,13 +9,20 @@ import {
   BONUS_DEFI, BONUS_DUEL, distinctions, enregistrerDefi, enregistrerReponse, enregistrerSession, lireProgression, niveauJoueur,
   pointsQuestion, PROGRESSION_VIDE, sauverProgression, serie, totaux, type Progression,
 } from './progression';
-import { Session, Bilan, type ConfigSession, type ResultatSession } from './entrainement/Session';
+import { Session, Bilan, questionsParId, type ConfigSession, type EnCours, type ResultatSession } from './entrainement/Session';
+import { preparerSon } from '../ui/son';
+import { ecrire, lire, supprimer } from '../storage/db';
 import { Performances } from './entrainement/Performances';
 import { CorrigesListe } from './entrainement/Corriges';
 import * as PF from './plateforme';
 import { Alerte } from '../ui/kit';
+import { Examens } from './examen/Examens';
+import { salleCourante } from './examen/session';
 
-type Ecran = 'accueil' | 'filtres' | 'session' | 'bilan' | 'perf' | 'defis' | 'profil' | 'corriges' | 'cas';
+type Ecran = 'accueil' | 'filtres' | 'session' | 'bilan' | 'perf' | 'defis' | 'profil' | 'corriges' | 'cas' | 'examens';
+
+const CLE_ENCOURS = 'entrainement.enCours';
+const TITRE_JOUR = 'Question du jour';
 
 const GROUPES: { titre: string; m: Matiere[] }[] = [
   { titre: 'Impôts', m: ['is', 'irpp', 'ibp', 'ipr', 'tva', 'im', 'ibppe', 'prelevements', 'minier'] },
@@ -27,32 +34,44 @@ function Tuile({ c, ic, t, s, onClick }: { c: string; ic: string; t: string; s: 
   return <button className="ent-tuile" style={{ background: c }} onClick={onClick}><span className="ic">{ic}</span><b>{t}</b><small>{s}</small></button>;
 }
 
-export function Entrainement({ onGuide }: { onGuide?: (o: 'fiches' | 'textes') => void } = {}) {
+export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'textes') => void; sujet?: Matiere } = {}) {
   const [p, setP] = useState<Progression>(PROGRESSION_VIDE());
   const pRef = useRef(p);
   pRef.current = p;
-  const [ecran, setEcran] = useState<Ecran>('accueil');
+  const [ecran, setEcran] = useState<Ecran>(sujet ? 'filtres' : salleCourante() ? 'examens' : 'accueil');
   const [config, setConfig] = useState<ConfigSession | null>(null);
   const [resultat, setResultat] = useState<ResultatSession | null>(null);
   const [nSession, setNSession] = useState(0);
+  const [enCours, setEnCours] = useState<EnCours | null>(null);
+  const [reprise, setReprise] = useState<EnCours | undefined>();
   const [compte, setCompte] = useState<PF.CompteEnLigne | null>(null);
-  const [filtre, setFiltre] = useState<Filtre>({});
+  const [filtre, setFiltre] = useState<Filtre>(sujet ? { matieres: [sujet] } : {});
   const [modeFiltre, setModeFiltre] = useState<'apprentissage' | 'classique' | 'examen' | 'chrono'>('apprentissage');
   const [duel, setDuel] = useState<{ code: string; joueurs: string[]; scores: ResultatSession[] } | null>(null);
 
+  useEffect(() => preparerSon(), []);
   useEffect(() => {
     lireProgression().then(setP);
+    lire<EnCours>(CLE_ENCOURS).then((e) => setEnCours(e ?? null)).catch(() => undefined);
     PF.lireCompte().then((c) => {
       setCompte(c);
       if (c) PF.questionsPubliees(c).then(definirQuestionsExternes).catch(() => undefined);
     });
   }, []);
 
+  // Nouvel écran ou nouvelle série : on repart du haut de la page.
+  useEffect(() => { window.scrollTo(0, 0); }, [ecran, nSession]);
+
   const maj = (np: Progression) => { setP(np); pRef.current = np; void sauverProgression(np); };
-  const lancer = (c: ConfigSession) => { setConfig(c); setNSession((n) => n + 1); setEcran('session'); };
+  // Série interrompue : gardée dans le coffre chiffré pour le bouton « Reprendre » (duels exclus : deux joueurs se succèdent).
+  const garder = (e: EnCours) => { if (e.config.mode === 'duel') return; setEnCours(e); void ecrire(CLE_ENCOURS, e).catch(() => undefined); };
+  const oublier = () => { setEnCours(null); void supprimer(CLE_ENCOURS).catch(() => undefined); };
+  const reprendre = (e: EnCours) => { setReprise(e); setConfig(e.config); setNSession((n) => n + 1); setEcran('session'); };
+  const lancer = (c: ConfigSession) => { setReprise(undefined); if (c.mode !== 'duel') oublier(); setConfig(c); setNSession((n) => n + 1); setEcran('session'); };
   const dejaVues = useMemo(() => new Set(p.vues), [p.vues]);
 
   const fin = (r: ResultatSession) => {
+    if (r.config.mode !== 'duel') oublier();
     const c = r.config;
     const note20 = r.total ? (20 * r.bonnes) / r.total : 0;
     let bonus = 0;
@@ -80,11 +99,15 @@ export function Entrainement({ onGuide }: { onGuide?: (o: 'fiches' | 'textes') =
   const nj = niveauJoueur(p.points);
   const tot = totaux(p);
   const jour = new Date().toISOString().slice(0, 10);
+  const idJour = useMemo(() => { const b = banqueFixe(); return b[graineDuJour() % b.length].id; }, [jour]); // eslint-disable-line react-hooks/exhaustive-deps
+  const jourFaite = p.historique.some((s) => s.titre === TITRE_JOUR && s.date.slice(0, 10) === jour);
+  const aRevoir = useMemo(() => questionsParId(p.ratees).length, [p.ratees]);
 
   if (ecran === 'session' && config) return (
     <Session key={nSession} config={config} dejaVues={dejaVues} pointsDe={pointsQuestion}
       onReponse={(q: Question, ok: boolean) => maj(enregistrerReponse(pRef.current, q, ok))}
-      onFin={fin} onQuitter={() => setEcran('accueil')} />
+      reprise={reprise} onSauver={garder}
+      onFin={fin} onQuitter={() => { oublier(); setEcran('accueil'); }} />
   );
   if (ecran === 'bilan' && resultat) return (
     <div>
@@ -115,6 +138,7 @@ export function Entrainement({ onGuide }: { onGuide?: (o: 'fiches' | 'textes') =
       </div>
     </div>
   );
+  if (ecran === 'examens') return <Examens onRetour={() => { setEcran('accueil'); window.scrollTo(0, 0); }} />;
   if (ecran === 'filtres') return (<div>{retour}<Filtres filtre={filtre} setFiltre={setFiltre} mode={modeFiltre} setMode={setModeFiltre} onLancer={(c) => lancer(c)} /></div>);
 
   // ---------- Accueil (tableau de bord, tuiles) ----------
@@ -128,6 +152,11 @@ export function Entrainement({ onGuide }: { onGuide?: (o: 'fiches' | 'textes') =
         </div>
         <div className="ent-prog"><i style={{ width: `${nj.avance * 100}%` }} /></div>
         <div className="tiny" style={{ marginTop: 4, opacity: 0.85 }}>{nj.suivant ? `${nj.manque} points avant « ${nj.suivant.nom} »` : 'Niveau maximal atteint'}</div>
+      </div>
+      <div className="ent-actions">
+        {enCours && <button className="ent-action fort" onClick={() => reprendre(enCours)}><span>▶️</span><b>Reprendre</b><small>{enCours.config.titre}, question {enCours.config.continu ? enCours.numero : Math.min(enCours.i + 1, enCours.questions.length)}</small></button>}
+        <button className="ent-action" onClick={() => lancer({ mode: 'classique', titre: TITRE_JOUR, filtre: {}, nombre: 1, ids: [idJour] })}><span>💡</span><b>Question du jour</b><small>{jourFaite ? 'faite aujourd’hui' : 'une question, 1 min 30'}</small></button>
+        <button className="ent-action" disabled={!aRevoir} onClick={() => lancer({ mode: 'classique', titre: 'À retravailler', filtre: {}, nombre: 10, auto: true, ids: p.ratees.slice(0, 10) })}><span>🔁</span><b>À retravailler</b><small>{aRevoir ? `${aRevoir} question(s) manquée(s)` : 'rien à revoir'}</small></button>
       </div>
       <div className="ent-kpis">
         <div className="ent-kpi"><b>{tot.total ? fmt((100 * tot.ok) / tot.total, 0) + ' %' : '–'}</b><small>réussite</small></div>
@@ -144,6 +173,10 @@ export function Entrainement({ onGuide }: { onGuide?: (o: 'fiches' | 'textes') =
         <Tuile c="#6b4e2e" ic="⛏️" t="Fiscalité minière" s="Code et Règlement minier 2018, redevance, superprofits" onClick={() => { setFiltre({ matieres: ['minier'] }); setModeFiltre('apprentissage'); setEcran('filtres'); }} />
         <Tuile c="#7a3b52" ic="📝" t="Examen" s="20 questions chronométrées, note sur 20" onClick={() => { setFiltre({}); setModeFiltre('examen'); setEcran('filtres'); }} />
       </div>
+      <button className="ent-bandeau exam-bandeau" onClick={() => setEcran('examens')}>
+        <b>🎓 Examens en ligne</b>
+        <small>Examinateur : préparez votre examen et suivez-le en direct. Participant : entrez votre code.</small>
+      </button>
       <button className="ent-bandeau" onClick={() => setEcran('defis')}>
         <b>🏆 Classement et défis</b>
         <small>Défi du jour {p.defis[jour] ? `fait (${p.defis[jour].ok}/${p.defis[jour].total})` : 'disponible'} · duel · classement{compte ? '' : ' (en ligne si un serveur est configuré)'}</small>
@@ -163,10 +196,10 @@ function Filtres({ filtre, setFiltre, mode, setMode, onLancer }: {
   const bascule = <T,>(l: T[] | undefined, x: T) => (l?.includes(x) ? l.filter((y) => y !== x) : [...(l ?? []), x]);
   const n = compter(filtre);
   const MODES = [
-    { v: 'apprentissage' as const, l: 'Apprentissage', d: 'Correction après chaque réponse ; question suivante après 40 s (bouton « Rester »). Série sans fin.' },
-    { v: 'classique' as const, l: 'Quiz classique', d: '10 questions, correction après chaque réponse.' },
-    { v: 'examen' as const, l: 'Examen', d: '20 questions en 30 minutes ; correction et note sur 20 à la fin.' },
-    { v: 'chrono' as const, l: '10 questions en 5 min', d: 'Rapidité : correction à la fin.' },
+    { v: 'apprentissage' as const, l: 'Apprentissage', d: '1 min 30 par question ; correction après chaque réponse ; question suivante après 40 s (bouton « Rester »). Série sans fin.' },
+    { v: 'classique' as const, l: 'Quiz classique', d: '10 questions, 1 min 30 chacune, correction après chaque réponse.' },
+    { v: 'examen' as const, l: 'Examen', d: '20 questions en 30 minutes, 1 min 30 chacune ; correction et note sur 20 à la fin.' },
+    { v: 'chrono' as const, l: '10 questions en 15 min', d: '1 min 30 par question au plus ; correction à la fin.' },
   ];
   const lancer = () => {
     const titre = filtre.matieres?.length === 1 ? MATIERES[filtre.matieres[0]] : 'Quiz fiscal';
@@ -174,7 +207,7 @@ function Filtres({ filtre, setFiltre, mode, setMode, onLancer }: {
     if (mode === 'apprentissage') onLancer({ ...base, mode, nombre: 20, auto: true, continu: true });
     if (mode === 'classique') onLancer({ ...base, mode, nombre: 10, auto: true });
     if (mode === 'examen') onLancer({ ...base, mode, titre: 'Examen – ' + titre, nombre: 20, limiteS: 30 * 60, differe: true });
-    if (mode === 'chrono') onLancer({ ...base, mode, titre: '10 questions en 5 min', nombre: 10, limiteS: 300, differe: true });
+    if (mode === 'chrono') onLancer({ ...base, mode, titre: '10 questions en 15 min', nombre: 10, limiteS: 15 * 60, differe: true });
   };
   return (
     <div className="card">

@@ -3,6 +3,9 @@ import { fmt } from '../../engine/num';
 import { fmtSource } from '../../knowledge/sources';
 import { corriger } from '../../knowledge/quiz/tirage';
 import { MATIERES, NIVEAUX, NOM_REGIME, type Formule, type Question } from '../../knowledge/quiz/types';
+import { Anneau, DUREE_QUESTION, useCompte } from '../../ui/Chrono';
+import { jouerResultat } from '../../ui/son';
+import { pointsQuestion } from '../progression';
 
 export const DELAI_AUTO = 40; // secondes avant la question suivante (consigne de l'utilisateur)
 const LETTRES = 'ABCDEFGH';
@@ -61,6 +64,7 @@ export function FicheRef({ q }: { q: Question }) {
 /**
  * Carte d'une question. `differe` (examen) : pas de correction affichée, la réponse est seulement enregistrée.
  * `auto` : après « Vérifier », compte à rebours de 40 s puis question suivante (bouton « Rester »).
+ * Temps de réponse : 1 min 30 par question (par étape pour un dossier) ; à zéro, la question compte comme sans réponse.
  */
 export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuivante }: {
   q: Question; rang: number; total: number; differe?: boolean; auto?: boolean;
@@ -72,10 +76,13 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
   const [ok, setOk] = useState(false);
   const [reste, setReste] = useState(DELAI_AUTO);
   const [pause, setPause] = useState(false);
+  const [expire, setExpire] = useState(false);
+  const duree = DUREE_QUESTION * (q.etapes?.length ?? 1);
+  const [finA, setFinA] = useState(() => Date.now() + duree * 1000);
   const suiv = useRef(onSuivante);
   suiv.current = onSuivante;
 
-  useEffect(() => { setChoix(null); setSaisie([]); setVerifie(false); setOk(false); setReste(DELAI_AUTO); setPause(false); }, [q.id]);
+  useEffect(() => { setChoix(null); setSaisie([]); setVerifie(false); setOk(false); setReste(DELAI_AUTO); setPause(false); setExpire(false); setFinA(Date.now() + duree * 1000); }, [q.id, duree]);
 
   useEffect(() => {
     if (!verifie || !auto || pause || differe) return;
@@ -88,6 +95,12 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
   const nbSaisies = q.etapes?.length ?? 1;
   const pret = aChoix ? choix !== null : Array.from({ length: nbSaisies }, (_, i) => (saisie[i] ?? '').trim()).every(Boolean);
 
+  const tempsRestant = useCompte(finA, !verifie, () => {
+    if (verifie) return;
+    setExpire(true); setOk(false); setVerifie(true); onRepondu(false, '');
+    if (differe) onSuivante();
+  });
+
   const verifier = () => {
     let res: boolean;
     let rep: string;
@@ -95,13 +108,18 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
     else if (q.etapes) { res = q.etapes.every((_, i) => corriger(q, saisie[i] ?? '', i)); rep = saisie.join(' | '); }
     else { res = corriger(q, saisie[0] ?? ''); rep = saisie[0] ?? ''; }
     setOk(res); setVerifie(true); onRepondu(res, rep);
+    if (!differe) jouerResultat(res);
     if (differe) onSuivante();
   };
 
   const corrVisible = verifie && !differe;
   return (
-    <div className="card">
-      <div className="row between wrap gap"><span className="tiny muted">{total ? `Question ${rang} sur ${total}` : `Question ${rang} (série continue)`}</span></div>
+    <div className={'card q-carte' + (corrVisible ? (ok ? ' q-juste' : ' q-faux') : '')}>
+      <div className="row between gap">
+        <span className="tiny muted">{total ? `Question ${rang} sur ${total}` : `Question ${rang} (série continue)`}</span>
+        {!verifie && <Anneau reste={tempsRestant} total={duree} />}
+        {corrVisible && ok && <span className="q-points">+{pointsQuestion(q)}</span>}
+      </div>
       {total > 0 && <div className="ent-prog clair" style={{ margin: '4px 0 8px' }}><i style={{ width: `${(100 * rang) / total}%`, background: 'var(--pri2)' }} /></div>}
       <BadgesQ q={q} />
       {q.titre && <h3 style={{ marginTop: 8 }}>{q.titre}</h3>}
@@ -138,7 +156,7 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
       {corrVisible && (
         <>
           <div className={'alerte ' + (ok ? 'ok' : 'erreur')}>
-            {ok ? '✔ Exact.' : aChoix ? `✘ Bonne réponse : ${q.type === 'vraifaux' ? q.choix![q.bonne!] : LETTRES[q.bonne!] + ' – ' + q.choix![q.bonne!]}` : q.etapes ? '✘ Au moins une étape est inexacte (voir ci-dessus).' : `✘ Réponse attendue : ${fmt(q.reponse!, 2)}`}
+            {expire ? '⏱ Temps écoulé. ' : ''}{ok ? '✔ Exact.' : aChoix ? `✘ Bonne réponse : ${q.type === 'vraifaux' ? q.choix![q.bonne!] : LETTRES[q.bonne!] + ' – ' + q.choix![q.bonne!]}` : q.etapes ? '✘ Au moins une étape est inexacte (voir ci-dessus).' : `✘ Réponse attendue : ${fmt(q.reponse!, 2)}`}
           </div>
           {q.faits && <h4>4. La solution expliquée</h4>}
           {q.etapes ? q.etapes.map((e, i) => (
