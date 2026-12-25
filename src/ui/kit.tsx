@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
-import { fmt, parseNum, type Ligne } from '../engine/num';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { fmt, grouper, lireNombre, type Ligne } from '../engine/num';
 import { fmtSource, type Source } from '../knowledge/sources';
 
 export function Card({ title, children, actions }: { title?: ReactNode; children: ReactNode; actions?: ReactNode }) {
@@ -46,26 +46,56 @@ export function Txt({ label, value, onChange, type = 'text', hint, placeholder, 
   );
 }
 
-/** Saisie numérique tolérante (espaces, virgule décimale). */
-export function Num({ label, value, onChange, hint, pct }: { label: string; value: number | undefined; onChange: (v: number) => void; hint?: string; pct?: boolean }) {
-  const shown = value === undefined || Number.isNaN(value) ? '' : pct ? String(+(value * 100).toFixed(6)).replace('.', ',') : String(value).replace('.', ',');
-  const [txt, setTxt] = useState<string | null>(null);
+/** Saisie d'un nombre : montre ce qui est compris, signale l'illisible, et bouton « ± » (le clavier de l'iPhone n'a pas de signe moins). */
+export function SaisieNombre({ valeur, onValeur, onFin, label, pct, signe, disabled, className, placeholder }: {
+  valeur: string; onValeur: (t: string) => void; onFin?: () => void; label?: string; pct?: boolean;
+  /** Montrer « ± » en permanence (sinon pendant la saisie, ou si le nombre est négatif). */
+  signe?: boolean; disabled?: boolean; className?: string; placeholder?: string;
+}) {
+  const [foc, setFoc] = useState(false);
+  const [quitte, setQuitte] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const attente = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(attente.current), []);
+  const n = lireNombre(valeur, pct ? 'taux' : undefined);
+  const plein = valeur.trim() !== '';
+  const illisible = plein && !Number.isFinite(n) && (quitte || /[^\d\s.,'’()%+−–—-]/.test(valeur.replace(/FC|CDF|USD|\$/gi, '')));
+  const negatif = /^\s*[-−–—(]/.test(valeur);
   return (
-    <Field label={label + (pct ? ' (%)' : '')} hint={hint}>
-      <input
-        inputMode="decimal"
-        value={txt ?? shown}
-        onChange={(e) => setTxt(e.target.value)}
-        onBlur={() => {
-          if (txt !== null) {
-            const n = parseNum(txt);
-            onChange(pct ? n / 100 : n);
-            setTxt(null);
-          }
-        }}
-      />
-    </Field>
+    <span className="nombre">
+      <span className="nombre-l">
+        <input ref={ref} inputMode="decimal" aria-label={label} aria-invalid={illisible || undefined} className={className} placeholder={placeholder} value={valeur} disabled={disabled}
+          onFocus={() => { window.clearTimeout(attente.current); setFoc(true); setQuitte(false); }}
+          onBlur={() => { onFin?.(); attente.current = window.setTimeout(() => { setFoc(false); setQuitte(true); }, 250); /* le bouton touché ne doit pas bouger sous le doigt */ }} onChange={(e) => onValeur(e.target.value)} />
+        {!disabled && (signe || foc || negatif) && (
+          <button type="button" className="btn nombre-s" aria-label={negatif ? 'Rendre positif' : 'Rendre négatif'} title="Changer le signe" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => { e.preventDefault(); onValeur(negatif ? valeur.replace(/[-−–—()]/g, '').trim() : '-' + valeur.trim()); ref.current?.focus(); }}>±</button>
+        )}
+      </span>
+      {illisible ? <span className="nombre-e" role="alert">Nombre illisible : non pris en compte.</span>
+        : foc && plein && Number.isFinite(n) && (Math.abs(n) >= 1000 || /\.\d{3}/.test(valeur)) ? <span className="nombre-i">= {grouper(n)}{pct ? ' %' : ''}</span> : null}
+    </span>
   );
+}
+
+/** Champ numérique relié à une valeur : enregistré pendant la frappe ; un champ vidé redevient vide, un texte illisible ne change rien. */
+export function ChampNombre({ value, onChange, pct, label }: { value: number | undefined; onChange: (v: number | undefined) => void; pct?: boolean; label?: string }) {
+  const vide = value === undefined || value === null || Number.isNaN(value);
+  const [txt, setTxt] = useState<string | null>(null);
+  const avant = useRef(value);
+  return <SaisieNombre label={label} pct={pct} valeur={txt ?? (vide ? '' : grouper(pct ? +(value * 100).toFixed(6) : value))}
+    onValeur={(t) => {
+      if (txt === null) avant.current = value;
+      setTxt(t);
+      if (!t.trim()) return onChange(undefined);
+      const n = lireNombre(t, pct ? 'taux' : undefined);
+      onChange(Number.isFinite(n) ? (pct ? n / 100 : n) : avant.current);
+    }}
+    onFin={() => { if (txt !== null && (!txt.trim() || Number.isFinite(lireNombre(txt, pct ? 'taux' : undefined)))) setTxt(null); }} />;
+}
+
+export function Num({ label, value, onChange, hint, pct }: { label: string; value: number | undefined; onChange: (v: number | undefined) => void; hint?: string; pct?: boolean }) {
+  return <Field label={label + (pct ? ' (%)' : '')} hint={hint}><ChampNombre label={label + (pct ? ' (%)' : '')} value={value} onChange={onChange} pct={pct} /></Field>;
 }
 
 export function Sel<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { v: T; l: string }[] }) {
@@ -100,6 +130,11 @@ export function TableLignes({ lignes, highlight }: { lignes: Ligne[]; highlight?
       </table>
     </div>
   );
+}
+
+/** Choix d'un fichier. Le champ est vidé après lecture : le même fichier, corrigé, peut être choisi de nouveau. */
+export function ChoixFichier({ accept, multiple, onFichiers }: { accept: string; multiple?: boolean; onFichiers: (f: File[]) => void }) {
+  return <input type="file" hidden accept={accept} multiple={multiple} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) onFichiers(f); }} />;
 }
 
 export function Alerte({ niveau, children }: { niveau: 'erreur' | 'alerte' | 'info' | 'ok'; children: ReactNode }) {

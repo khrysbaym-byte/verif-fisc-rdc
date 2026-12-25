@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { confirmer, telecharger } from '../ui/dialogue';
 import { TAUX } from '../knowledge/rates';
-import { sauverParametres, type Parametres } from '../state/store';
+import { lireParametres, sauverParametres, type Parametres } from '../state/store';
 import { libelleVersion } from '../ui/miseAJour';
 import { changerCode, exporterSauvegarde, importerSauvegarde, toutEffacer } from '../storage/db';
 import { evaluerCode } from '../storage/crypto';
 import { calme, choisirAnimations } from '../ui/decor/reglage';
-import { Alerte, Card, Num, Sources, Txt } from '../ui/kit';
+import { Alerte, Card, ChoixFichier, Num, Sources, Txt } from '../ui/kit';
 import { fmt } from '../engine/num';
 import { AdminExamens } from './examen/AdminExamens';
 import { ProfilAgent } from './ProfilAgent';
@@ -23,7 +23,8 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
     onChange(p);
     await sauverParametres(p);
   }
-  function setOverride(id: string, v: number | null) {
+  function setOverride(id: string, v: number | null | undefined) {
+    if (v === undefined) return; // champ vidé : la valeur en vigueur reste
     const o = { ...params.overrides };
     if (v === null) delete o[id];
     else o[id] = v;
@@ -42,7 +43,8 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
   async function importer(f: File) {
     try {
       const n = await importerSauvegarde(await f.text(), mdp);
-      setMsg({ n: 'ok', t: `${n} élément(s) restauré(s). Rechargez l’onglet Dossiers.` });
+      onChange(await lireParametres());
+      setMsg({ n: 'ok', t: `${n} élément(s) restauré(s). Vos dossiers sont dans l’onglet Dossiers.` });
     } catch (e) {
       setMsg({ n: 'erreur', t: (e as Error).message });
     }
@@ -54,7 +56,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
       <ProfilAgent onSupprime={onDeconnexion} />
       <Card title="Sécurité">
         <div className="grid">
-          <Num label="Verrouillage automatique après (minutes d’inactivité)" value={params.verrouillageMinutes} onChange={(v) => maj({ ...params, verrouillageMinutes: Math.max(1, Math.round(v)) })} />
+          <Num label="Verrouillage automatique après (minutes d’inactivité)" value={params.verrouillageMinutes} onChange={(v) => v !== undefined && maj({ ...params, verrouillageMinutes: Math.max(1, Math.round(v)) })} />
         </div>
         <h4>Changer le code d’accès</h4>
         <div className="grid">
@@ -65,7 +67,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
           const m = evaluerCode(nouv);
           if (m) return setMsg({ n: 'erreur', t: m });
           setMsg({ n: 'info', t: 'Re-chiffrement en cours…' });
-          setMsg((await changerCode(anc, nouv)) ? { n: 'ok', t: 'Code modifié.' } : { n: 'erreur', t: 'Code actuel incorrect.' });
+          try { setMsg((await changerCode(anc, nouv)) ? { n: 'ok', t: 'Code modifié.' } : { n: 'erreur', t: 'Code actuel incorrect.' }); } catch { setMsg({ n: 'erreur', t: 'Changement interrompu : rien n’a été modifié, l’ancien code reste valable.' }); }
           setAnc(''); setNouv('');
         }}>Modifier le code</button>
       </Card>
@@ -84,7 +86,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
         <div className="grid"><Txt label="Mot de passe de la sauvegarde" type="password" value={mdp} onChange={setMdp} /></div>
         <div className="row gap wrap">
           <button className="btn primary" onClick={exporter}>Exporter</button>
-          <label className="btn">Importer une sauvegarde (.vfisc)<input type="file" accept=".vfisc,.json,application/json,application/octet-stream" hidden onChange={(e) => e.target.files?.[0] && importer(e.target.files[0])} /></label>
+          <label className="btn">Importer une sauvegarde (.vfisc)<ChoixFichier accept=".vfisc,.json,application/json,application/octet-stream" onFichiers={([f]) => void importer(f)} /></label>
         </div>
       </Card>
 
@@ -93,7 +95,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
       <Card title="Loi n° 23/053 (IS / IRPP)">
         <Alerte niveau="info">Les Lois n° 23/052 (art. 6) et n° 23/053 (art. 153) entrent en vigueur vingt-quatre mois après le 31 décembre 2023, soit le 01/01/2026 (Journal officiel, n° spécial du 29/12/2023). Valeur par défaut, modifiable.</Alerte>
         <div className="grid"><Txt label="Date d’entrée en vigueur (art. 153 : 01/01/2026)" type="date" value={params.dateLoi23053} onChange={(v) => maj({ ...params, dateLoi23053: v })} /></div>
-        <Num label="Seuil de variation atypique (contrôle sur pièces)" pct value={params.seuilVariation} onChange={(v) => maj({ ...params, seuilVariation: v })} hint="Le cours parle de « variations sensibles » sans chiffrer : seuil laissé à votre appréciation." />
+        <Num label="Seuil de variation atypique (contrôle sur pièces)" pct value={params.seuilVariation} onChange={(v) => v !== undefined && maj({ ...params, seuilVariation: v })} hint="Le cours parle de « variations sensibles » sans chiffrer : seuil laissé à votre appréciation." />
       </Card>
 
       <Card title="Taux et délais">

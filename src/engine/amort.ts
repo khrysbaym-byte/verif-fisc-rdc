@@ -4,8 +4,15 @@ import { r2 } from './num';
 
 export interface Annuite { annee: number; base: number; taux: number; dotation: number; cumul: number; vnc: number; note?: string }
 
+/** Garde de saisie (limite de l'application, pas une règle fiscale) : une faute de frappe ne doit pas produire un plan sans fin. */
+function verifierSaisie(valeur: number, duree: number) {
+  if (!(duree > 0 && duree <= 100)) throw new Error('Durée à vérifier : saisissez un nombre d’années entre 1 et 100.');
+  if (!(valeur > 0)) throw new Error('Valeur d’origine à vérifier : saisissez un montant positif.');
+}
+
 /** Linéaire : point de départ le 1er jour du mois de mise en service ; cumul plafonné au prix de revient. */
 export function lineaire(valeur: number, duree: number, moisMiseEnService = 1): Annuite[] {
+  verifierSaisie(valeur, duree);
   const taux = 1 / duree;
   const out: Annuite[] = [];
   let cumul = 0;
@@ -38,6 +45,7 @@ export function coefficientDegressif(duree: number): number | null {
  *   (comptées en fraction d'année), on retient cette dernière ; jamais plus que la VNC.
  */
 export function degressif(valeur: number, duree: number, exceptionnel = false, moisMiseEnService = 1, tauxExceptionnel = 0.6): Annuite[] {
+  verifierSaisie(valeur, duree);
   const coef = coefficientDegressif(duree);
   if (coef === null) throw new Error('Amortissement dégressif réservé aux biens neufs d’une durée de 4 à 20 ans (diapo 20).');
   const tauxDeg = (1 / duree) * coef;

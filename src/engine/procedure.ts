@@ -1,3 +1,4 @@
+import { ajouterJours } from './dates';
 // Contrôles de procédure (Loi 004/2003 telle que présentée dans les cours, NS 101, JJL).
 
 export interface DonneesProcedure {
@@ -12,16 +13,7 @@ export interface DonneesProcedure {
 export interface Constat { niveau: 'erreur' | 'alerte' | 'info' | 'ok'; texte: string; source: string }
 
 const jours = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
-export const ajouterJours = (d: string, n: number) => {
-  const x = new Date(d);
-  x.setDate(x.getDate() + n);
-  return x.toISOString().slice(0, 10);
-};
-export const ajouterMois = (d: string, n: number) => {
-  const x = new Date(d);
-  x.setMonth(x.getMonth() + n);
-  return x.toISOString().slice(0, 10);
-};
+export { ajouterJours, ajouterMois } from './dates';
 const moisEntre = (a: string, b: string) => {
   const x = new Date(a), y = new Date(b);
   return (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth()) + (y.getDate() >= x.getDate() ? 0 : -1);

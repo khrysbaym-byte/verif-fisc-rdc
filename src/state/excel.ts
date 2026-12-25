@@ -3,7 +3,7 @@ import type { Dossier, Contribuable } from './store';
 import { CONTRIBUABLE_VIDE } from './store';
 import type { Module, Valeurs, Ligne } from '../engine/controle';
 import { moduleParId, MODULES_CONTROLE } from '../engine/modules';
-import { parseNum } from '../engine/num';
+import { lireNombre } from '../engine/num';
 
 type Cell = string | number | boolean | Date | null;
 
@@ -60,7 +60,8 @@ export async function exporterExcel(d: Dossier, modules: { module: Module; perio
 
 function versValeur(type: string, x: unknown): number | string | boolean | undefined {
   if (x === null || x === undefined || x === '') return undefined;
-  if (type === 'montant' || type === 'nombre' || type === 'taux') return parseNum(x as string | number);
+  if (type === 'montant' || type === 'nombre') return lireNombre(x as string | number); // NaN : illisible
+  if (type === 'taux') { const n = lireNombre(x as string | number, 'taux'); return typeof x === 'string' && x.trim().endsWith('%') ? n / 100 : n; }
   if (type === 'bool') return /^(oui|o|vrai|true|1|x)$/i.test(String(x).trim());
   if (type === 'date') {
     if (x instanceof Date) return x.toISOString().slice(0, 10);
@@ -71,12 +72,15 @@ function versValeur(type: string, x: unknown): number | string | boolean | undef
   return String(x);
 }
 
+/** Excel transforme souvent « 2026-03 » en date : on retrouve AAAA-MM. */
+const periodeLue = (x: unknown) => (x instanceof Date ? x.toISOString().slice(0, 7) : String(x ?? '').trim());
+
 export interface ResultatImport {
   contribuable: Partial<Dossier>; controles: Record<string, { module: string; periode: string; valeurs: Valeurs }>; erreurs: string[]; lus: number;
 }
 
 /** Lit des feuilles (format produit par exporterExcel) ; les lignes commençant par « # » sont ignorées. */
-export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], existants: Dossier['controles']): ResultatImport {
+export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], existants: Dossier['controles'], fiche: Contribuable = CONTRIBUABLE_VIDE): ResultatImport {
   const res: ResultatImport = { contribuable: {}, controles: {}, erreurs: [], lus: 0 };
   const ctl = (mod: string, per: string) => {
     const k = mod + '|' + per;
@@ -93,7 +97,7 @@ export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], exi
       else (res.contribuable as Record<string, string>)[id] = String(v);
       res.lus++;
     }
-    if (Object.keys(contrib).length) res.contribuable.contribuable = { ...CONTRIBUABLE_VIDE, ...contrib } as Contribuable;
+    if (Object.keys(contrib).length) res.contribuable.contribuable = { ...fiche, ...contrib } as Contribuable;
   }
   const dsh = sheets.find((s) => s.sheet === 'Declarations');
   for (const r of dsh?.data.slice(1) ?? []) {
@@ -103,10 +107,12 @@ export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], exi
     if (!m) { if (mod) res.erreurs.push(`Module inconnu : ${String(mod)}`); continue; }
     const ch = m.champs.find((x) => x.id === champ);
     if (!ch) { res.erreurs.push(`${m.id} : champ inconnu ${String(champ)}`); continue; }
-    const p = String(per ?? '').trim();
+    const p = periodeLue(per);
     if (!/^\d{4}(-\d{2})?$/.test(p)) { res.erreurs.push(`${m.id}.${ch.id} : période invalide « ${p} » (AAAA ou AAAA-MM)`); continue; }
     const v = versValeur(ch.type, val);
     if (v === undefined) continue;
+    if (Number.isNaN(v)) { res.erreurs.push(`${ch.libelle} (${p}) : nombre illisible « ${String(val)} »`); continue; }
+    if (ch.type === 'choix' && !ch.options?.some((o) => o.v === v)) { res.erreurs.push(`${ch.libelle} (${p}) : choix inconnu « ${String(val)} »`); continue; }
     ctl(m.id, p).valeurs[ch.id] = v;
     res.lus++;
   }
@@ -118,14 +124,15 @@ export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], exi
     const vus = new Set<string>();
     for (const r of s.data.slice(1)) {
       if (String(r[0] ?? '').startsWith('#') || r.every((x) => x === null || x === '')) continue;
-      const p = String(r[0] ?? '').trim();
+      const p = periodeLue(r[0]);
       if (!/^\d{4}(-\d{2})?$/.test(p)) { res.erreurs.push(`${s.sheet} : période invalide « ${p} »`); continue; }
       const l: Ligne = {};
       entete.slice(1).forEach((id, i) => {
         const col = ch.colonnes?.find((x) => x.id === id);
         if (!col) return;
         const v = versValeur(col.type, r[i + 1]);
-        if (v !== undefined) l[id] = v;
+        if (Number.isNaN(v)) res.erreurs.push(`${col.libelle} (${p}) : nombre illisible « ${String(r[i + 1])} »`);
+        else if (v !== undefined) l[id] = v;
       });
       const t = ctl(m.module.id, p);
       const k = m.module.id + '|' + p;
@@ -142,8 +149,8 @@ function MODULES_PAR_FEUILLE(nom: string): { module: Module; table: string } | n
   return null;
 }
 
-export async function importerExcel(f: File, existants: Dossier['controles']): Promise<ResultatImport> {
+export async function importerExcel(f: File, existants: Dossier['controles'], fiche?: Contribuable): Promise<ResultatImport> {
   const { default: lire } = await import('read-excel-file/browser');
   const sheets = await lire(f);
-  return lireFeuilles(sheets.map((s) => ({ sheet: s.sheet, data: s.data as unknown[][] })), existants);
+  return lireFeuilles(sheets.map((s) => ({ sheet: s.sheet, data: s.data as unknown[][] })), existants, fiche);
 }

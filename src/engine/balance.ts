@@ -1,4 +1,4 @@
-import { parseNum, r2 } from './num';
+import { lireNombre, r2 } from './num';
 
 // Balance à 6 colonnes (AUOHC art. 19 ; cours « Vérification de comptabilité informatisée », diapos 20-21) :
 // solde d'ouverture débit/crédit, mouvements débit/crédit, solde de clôture débit/crédit.
@@ -49,16 +49,26 @@ export function lignesVersBalance(rows: unknown[][]): { comptes: CompteBalance[]
   }
   if (!cols) return { comptes: [], erreurs: ['En-tête introuvable : la balance doit contenir une colonne « Compte » et 6 colonnes de montants.'] };
   const comptes: CompteBalance[] = [];
+  // Écriture anglaise dans le fichier (« 1234.50 », « 1,350.00 ») : le point y est décimal partout.
+  const NUM: (keyof CompteBalance)[] = ['siD', 'siC', 'mvD', 'mvC', 'sfD', 'sfC'];
+  const c0 = cols;
+  const decimal = rows.slice(hdr + 1).some((r) => NUM.some((k) => /^-?(\d+\.\d{1,2}|\d{4,}\.\d+|\d{1,3}(,\d{3})+\.\d+|\d{1,3}(,\d{3}){2,})$/.test(String(r[c0[k]] ?? '').trim()) && typeof r[c0[k]] === 'string')) ? 'anglaise' as const : undefined;
   for (const r of rows.slice(hdr + 1)) {
     const c = String(r[cols.compte] ?? '').trim();
     if (!/^\d{2,}/.test(c)) continue; // ignore totaux et lignes vides
+    const m = (k: keyof CompteBalance) => {
+      const x = r[cols[k]] as string | number | null | undefined;
+      const n = lireNombre(x, decimal);
+      if (Number.isFinite(n)) return n;
+      if (x !== null && x !== undefined && !/^[\s-]*$/.test(String(x))) erreurs.push(`Compte ${c} : montant illisible « ${String(x)} », compté 0. Corrigez le fichier puis importez-le de nouveau.`);
+      return 0;
+    };
     comptes.push({
       compte: c.replace(/\s/g, ''), intitule: String(r[cols.intitule] ?? '').trim(),
-      siD: parseNum(r[cols.siD] as string), siC: parseNum(r[cols.siC] as string),
-      mvD: parseNum(r[cols.mvD] as string), mvC: parseNum(r[cols.mvC] as string),
-      sfD: parseNum(r[cols.sfD] as string), sfC: parseNum(r[cols.sfC] as string),
+      siD: m('siD'), siC: m('siC'), mvD: m('mvD'), mvC: m('mvC'), sfD: m('sfD'), sfC: m('sfC'),
     });
   }
+  if (erreurs.length > 8) erreurs.splice(8, erreurs.length, `… et d’autres montants illisibles (${erreurs.length - 8}).`);
   if (!comptes.length) erreurs.push('Aucune ligne de compte reconnue.');
   return { comptes, erreurs };
 }

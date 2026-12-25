@@ -3,13 +3,14 @@ import type { Dossier, Parametres } from '../../state/store';
 import { agentCourant, nomAgent } from '../../state/store';
 import { Alerte, Card, Field, Txt } from '../../ui/kit';
 import { telecharger } from '../../ui/dialogue';
+import { aujourdhui } from '../../engine/controle';
 import { moduleParId } from '../../engine/modules';
 import { executer } from './Controle';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
 export function OngletRapport({ d, maj, params }: P) {
-  const [dateRapport, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [dateRapport, setDate] = useState(aujourdhui());
   const [busy, setBusy] = useState(false);
   const agent = agentCourant();
   const lignes = useMemo(() => Object.values(d.controles).map((c) => {
@@ -22,7 +23,7 @@ export function OngletRapport({ d, maj, params }: P) {
     try {
       const { genererRapportPDF } = await import('../../pdf/rapport');
       const blob = await genererRapportPDF(d, params, agent, { conclusion: d.notes, dateRapport });
-      await telecharger(`rapport-${d.typeControle === 'csp' ? 'controle-sur-pieces' : 'verification'}-${(d.numeroImpot || d.sigle || 'dossier').replace(/[^\w-]+/g, '_')}.pdf`, blob);
+      await telecharger(`rapport-${d.typeControle === 'csp' ? 'controle-sur-pieces' : 'verification'}-${(d.numeroImpot || d.sigle || d.nom || 'dossier').replace(/[^\w-]+/g, '_')}.pdf`, blob);
     } finally { setBusy(false); }
   }
 

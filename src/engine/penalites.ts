@@ -1,3 +1,4 @@
+import { ajouterMois } from './dates';
 import { r2 } from './num';
 
 /** Date ISO (AAAA-MM-JJ) → [année, mois 1-12]. */
@@ -60,12 +61,8 @@ export function penaliteProrata(principal: number, reintegrationsPremiere: numbe
 /** Délai de récidive (art. 89, annexe 1) : 2 ans pour les impôts annuels, 6 mois pour les impôts mensuels. */
 export function estRecidive(datePrecedenteSanction: string | null, dateNouvelle: string, periodicite: 'annuel' | 'mensuel'): boolean {
   if (!datePrecedenteSanction) return false;
-  const d1 = new Date(datePrecedenteSanction);
-  const lim = new Date(d1);
-  if (periodicite === 'annuel') lim.setFullYear(lim.getFullYear() + 2);
-  else lim.setMonth(lim.getMonth() + 6);
-  const d2 = new Date(dateNouvelle);
-  return d2 >= d1 && d2 <= lim;
+  const lim = ajouterMois(datePrecedenteSanction, periodicite === 'annuel' ? 24 : 6);
+  return dateNouvelle >= datePrecedenteSanction && dateNouvelle <= lim;
 }
 
 export interface LigneRecap { impot: string; principal: number; penalites: number }

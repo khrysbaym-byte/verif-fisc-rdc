@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import type { Dossier } from '../../state/store';
+import type { Dossier, PieceMeta } from '../../state/store';
 import { lirePiece, sauverPiece, supprimerPiece, TAILLE_MAX_PIECE } from '../../state/store';
 import { exporterExcel, importerExcel } from '../../state/excel';
 import { MODULES_CONTROLE, moduleParId } from '../../engine/modules';
-import { Alerte, Card, Field, Txt } from '../../ui/kit';
+import { Alerte, Card, ChoixFichier, Field, Txt } from '../../ui/kit';
 import { confirmer, informer, telecharger } from '../../ui/dialogue';
 import { Arts } from './Controle';
+import { aujourdhui } from '../../engine/controle';
 import { piecesEffectives } from '../../knowledge/config';
 
-type P = { d: Dossier; maj: (p: Partial<Dossier>) => void };
+type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void };
 
 const toutesExigences = () => {
   const vus = new Map<string, { id: string; libelle: string; module: string; textes: string[] }>();
@@ -21,18 +22,18 @@ export function OngletPieces({ d, maj }: P) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ n: 'ok' | 'erreur' | 'info'; t: string } | null>(null);
   const [tplMod, setTplMod] = useState('IS');
-  const [tplPer, setTplPer] = useState((d.periodeFin || new Date().toISOString()).slice(0, 4));
+  const [tplPer, setTplPer] = useState((d.periodeFin || aujourdhui()).slice(0, 4));
   const ex = toutesExigences();
   const occupe = d.pieces.reduce((s, p) => s + p.taille, 0);
 
-  async function charger(fs: FileList) {
+  async function charger(fs: File[]) {
     setBusy(true); setMsg(null);
-    const ajout = [];
+    const ajout: PieceMeta[] = [];
     const erreurs: string[] = [];
-    for (const f of Array.from(fs)) {
+    for (const f of fs) {
       try { ajout.push(await sauverPiece(f, { exigence: '', impot: '', periode: '', note: '' })); } catch (e) { erreurs.push((e as Error).message); }
     }
-    maj({ pieces: [...d.pieces, ...ajout] });
+    maj((x) => ({ pieces: [...x.pieces, ...ajout] }));
     setBusy(false);
     setMsg(erreurs.length ? { n: 'erreur', t: erreurs.join(' ') } : { n: 'ok', t: `${ajout.length} pièce(s) chiffrée(s) et rattachée(s) au dossier. Indiquez à quelle exigence chacune répond.` });
   }
@@ -49,7 +50,7 @@ export function OngletPieces({ d, maj }: P) {
   async function importer(f: File) {
     setBusy(true); setMsg(null);
     try {
-      const r = await importerExcel(f, d.controles);
+      const r = await importerExcel(f, d.controles, d.contribuable);
       const ctl = { ...d.controles };
       for (const [k, c] of Object.entries(r.controles)) ctl[k] = { ...c, maj: new Date().toISOString() };
       maj({ ...r.contribuable, contribuable: r.contribuable.contribuable ?? d.contribuable, controles: ctl });
@@ -66,7 +67,7 @@ export function OngletPieces({ d, maj }: P) {
         <p className="tiny">Le fichier Excel contient la fiche contribuable (NIF, RCCM…), les données de chaque déclaration (une ligne par champ) et les tableaux (salariés, factures…). Il est lu et produit sur l’appareil, sans envoi.</p>
         <div className="row gap wrap">
           <button className="btn" onClick={() => exporter(false)} disabled={busy}>Exporter la fiche et les contrôles (.xlsx)</button>
-          <label className="btn">Importer un fichier Excel<input type="file" hidden accept=".xlsx" onChange={(e) => e.target.files?.[0] && importer(e.target.files[0])} /></label>
+          <label className="btn">Importer un fichier Excel<ChoixFichier accept=".xlsx" onFichiers={([f]) => void importer(f)} /></label>
         </div>
         <h4>Modèle vierge à faire remplir</h4>
         <div className="grid">
@@ -80,7 +81,7 @@ export function OngletPieces({ d, maj }: P) {
 
       <Card title={`Pièces chargées (${d.pieces.length}) — ${taille(occupe)}`}>
         <p className="tiny">PDF, images, Excel… Chaque fichier est chiffré dans votre coffre (maximum {taille(TAILLE_MAX_PIECE)} par fichier). Les montants ne sont pas extraits automatiquement des PDF : saisissez-les dans l’onglet Contrôle guidé.</p>
-        <label className="btn primary">{busy ? 'Chiffrement…' : '+ Charger des pièces'}<input type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx,.txt" onChange={(e) => e.target.files?.length && charger(e.target.files)} /></label>
+        <label className="btn primary">{busy ? 'Chiffrement…' : '+ Charger des pièces'}<ChoixFichier multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.doc,.docx,.txt" onFichiers={(fs) => void charger(fs)} /></label>
         {d.pieces.map((p) => (
           <div key={p.id} className="piece">
             <div className="row between wrap"><b>{p.nom}</b><span className="tiny muted">{taille(p.taille)} · {new Date(p.ajouteLe).toLocaleDateString('fr-FR')}</span></div>
@@ -99,7 +100,7 @@ export function OngletPieces({ d, maj }: P) {
               <button className="btn small danger" onClick={async () => {
                 if (!(await confirmer(`Supprimer la pièce « ${p.nom} » ?`, 'Supprimer'))) return;
                 await supprimerPiece(p.id);
-                maj({ pieces: d.pieces.filter((x) => x.id !== p.id) });
+                maj((y) => ({ pieces: y.pieces.filter((x) => x.id !== p.id) }));
               }}>Supprimer</button>
             </div>
           </div>

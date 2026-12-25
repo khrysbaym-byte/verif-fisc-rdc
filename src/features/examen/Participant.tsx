@@ -7,7 +7,7 @@ import type { QuestionSujet } from '../../engine/examen';
 import { Anneau, BoutonSon, mmss } from '../../ui/Chrono';
 import { jouerFanfare, jouerSignal, preparerSon, signalPour, SEUIL_SON } from '../../ui/son';
 import { confirmer, HoteDialogue } from '../../ui/dialogue';
-import { Alerte } from '../../ui/kit';
+import { Alerte, SaisieNombre } from '../../ui/kit';
 import { BlocEnvoi } from '../entrainement/EnvoiMail';
 import { partagerFichier } from '../entrainement/envoi';
 import { codeValide, grouper, nettoyer } from './identite';
@@ -30,7 +30,7 @@ export function EcranQuestion({ q, rang, total, reste, valeur, onValeur, onValid
       {q.choix ? q.choix.map((c, i) => (
         <button key={i} className={'ent-choix' + (valeur === String(i) ? ' sel' : '')} aria-pressed={valeur === String(i)} disabled={fige} onClick={() => onValeur(String(i))}><span className="l">{q.type === 'vraifaux' ? c[0] : LETTRES[i]}</span>{c}</button>
       )) : q.type === 'calcul'
-        ? <input aria-label="Votre réponse" inputMode="decimal" placeholder="Votre réponse (un nombre)" value={valeur} disabled={fige} onChange={(e) => onValeur(e.target.value)} />
+        ? <SaisieNombre signe label="Votre réponse" placeholder="Votre réponse (un nombre)" valeur={valeur} disabled={fige} onValeur={onValeur} />
         : <textarea aria-label="Votre réponse" rows={6} placeholder="Votre réponse" value={valeur} disabled={fige} onChange={(e) => onValeur(e.target.value)} />}
       <button className="btn primary" style={{ width: '100%', marginTop: 10 }} disabled={fige || !valeur.trim()} onClick={onValider}>{rang >= total ? 'Valider et rendre ma copie' : 'Valider et continuer'}</button>
       {!valeur.trim() && !fige && <button className="btn link small" onClick={onValider}>{rang >= total ? 'Rendre sans répondre' : 'Passer sans répondre'}</button>}

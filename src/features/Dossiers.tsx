@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { declarerSaisie } from '../state/attente';
 import { confirmer } from '../ui/dialogue';
 import { listerDossiers, nouveauDossier, sauverDossier, supprimerDossier, type Dossier, type Parametres } from '../state/store';
 import { Alerte, Card, Tabs } from '../ui/kit';
@@ -93,28 +94,34 @@ function DossierVue({ initial, params, onFermer }: { initial: Dossier; params: P
   const [ong, setOng] = useState<Ong>('ident');
   const [etat, setEtat] = useState<'ok' | 'enregistrement' | 'erreur'>('ok');
   const t = useRef<number | undefined>(undefined);
-  const premier = useRef(true);
+  const brouillon = useRef(initial);
+  const enAttente = useRef(false);
   useEffect(() => { poserTete({ titre: d.nom || 'Nouveau dossier', sous: [libType(d.typeControle), d.ville].filter(Boolean).join(', ') }); }, [d.nom, d.typeControle, d.ville]);
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
-  useEffect(() => {
-    if (premier.current) {
-      premier.current = false;
-      return;
-    }
-    setEtat('enregistrement');
+  /** Enregistre tout de suite ce qui attend (le brouillon est toujours la dernière version saisie). */
+  const enregistrer = useCallback(async () => {
     window.clearTimeout(t.current);
-    t.current = window.setTimeout(() => {
-      sauverDossier(d).then(() => setEtat('ok')).catch(() => setEtat('erreur'));
-    }, 400);
-  }, [d]);
+    if (!enAttente.current) return;
+    enAttente.current = false;
+    try { await sauverDossier(brouillon.current); if (!enAttente.current) setEtat('ok'); } catch { enAttente.current = true; setEtat('erreur'); }
+  }, []);
+  // Déconnexion, arrière-plan, mise à jour ou changement d'onglet : la saisie part aussitôt.
+  useEffect(() => { const oter = declarerSaisie(enregistrer); return () => { void enregistrer(); oter(); }; }, [enregistrer]);
 
-  const maj = (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => setD((x) => ({ ...x, ...(typeof p === 'function' ? p(x) : p) }));
+  const maj = (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => {
+    const x = brouillon.current;
+    brouillon.current = { ...x, ...(typeof p === 'function' ? p(x) : p) };
+    enAttente.current = true;
+    setD(brouillon.current); setEtat('enregistrement');
+    window.clearTimeout(t.current);
+    t.current = window.setTimeout(() => void enregistrer(), 400);
+  };
 
   return (
     <div>
       <div className="row between wrap">
-        <button className="btn small" onClick={async () => { window.clearTimeout(t.current); await sauverDossier(d); onFermer(); }}>← Dossiers</button>
+        <button className="btn small" onClick={async () => { await enregistrer(); if (!enAttente.current) onFermer(); }}>← Dossiers</button>
         <span className={'tiny ' + (etat === 'erreur' ? 'err' : 'muted')}>{etat === 'ok' ? '✓ Enregistré (chiffré)' : etat === 'enregistrement' ? 'Enregistrement…' : 'Erreur d’enregistrement'}</span>
       </div>
       <h2 className="hors-ecran">{d.nom || 'Nouveau dossier'}</h2>
@@ -135,7 +142,7 @@ function DossierVue({ initial, params, onFermer }: { initial: Dossier; params: P
       <Card title="Supprimer le dossier">
         <button className="btn danger small" onClick={async () => {
           if (await confirmer('Supprimer définitivement ce dossier ?', 'Supprimer')) {
-            window.clearTimeout(t.current);
+            window.clearTimeout(t.current); enAttente.current = false;
             await supprimerDossier(d.id);
             onFermer();
           }

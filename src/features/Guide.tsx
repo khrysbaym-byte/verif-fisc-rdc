@@ -28,6 +28,15 @@ export function Guide({ ongletInitial = 'fiches', onAccueil, onPrecedent }: { on
   const nq = norm(q.trim());
   const match = (...t: string[]) => !nq || norm(t.join(' ')).includes(nq);
 
+  const rien = !!nq && ({
+    fiches: () => !FICHES.some((f) => match(f.titre, ...f.points)),
+    textes: () => !TEXTES.some((t) => match(t.art, t.theme, t.texte)),
+    objectifs: () => !BLOCS.some((b) => match(b.texte, ...b.comptes, ...b.nums)),
+    doctrine: () => !DOCTRINE.some((d) => match(d.ref, d.objet, d.solution, ...d.textes, ...d.impots)),
+    taux: () => !TAUX.some((t) => match(t.libelle, t.impot, t.note ?? '')),
+    ecarts: () => ![...ECARTS, ...ECARTS_RESOLUS].some((e) => match(e.titre, e.detail)),
+    docs: () => !Object.values(DOCS).some((d) => match(d.titre, d.nature)),
+  })[ong]();
   const themes = useMemo(() => [...new Set(FICHES.map((f) => f.theme))], []);
   return (
     <div>
@@ -44,6 +53,7 @@ export function Guide({ ongletInitial = 'fiches', onAccueil, onPrecedent }: { on
         { v: 'fiches', l: 'Fiches' }, { v: 'textes', l: `Textes officiels (${TEXTES.length})` }, { v: 'objectifs', l: 'Objectifs de contrôle' }, { v: 'doctrine', l: 'Doctrine DG' },
         { v: 'taux', l: 'Taux et barème' }, { v: 'ecarts', l: `Écarts (${ECARTS.length})` }, { v: 'docs', l: 'Documents sources' }]} />
 
+      {rien && <Alerte niveau="info">Aucun résultat ici pour « {q.trim()} ». Essayez un autre onglet, ou l’onglet Recherche.</Alerte>}
       {ong === 'fiches' && themes.map((th) => {
         const fs = FICHES.filter((f) => f.theme === th && match(f.titre, ...f.points));
         if (!fs.length) return null;

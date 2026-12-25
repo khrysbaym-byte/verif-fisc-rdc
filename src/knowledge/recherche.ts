@@ -241,6 +241,38 @@ export function chercherProches(q: string, index: Index, limite = 6): Resultat[]
   return analyser(q).some((t) => t.syn.length) ? chercher(q, index, limite, 0.25) : [];
 }
 
+/** Nombre de lettres à changer, ajouter, ôter ou intervertir pour passer d'un mot à l'autre (arrêt au-delà de max). */
+function ecart(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let pp: number[] = [], p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i];
+    for (let j = 1; j <= b.length; j++) {
+      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1);
+    }
+    pp = p; p = c;
+  }
+  return p[b.length];
+}
+
+/** Fautes de frappe : remplace un mot absent des textes par le mot le plus proche qui y figure. undefined si rien à corriger. À annoncer à l'utilisateur. */
+export function corrigerFautes(q: string, index: Index, entrees: Entree[]): string | undefined {
+  let change = false;
+  let freq: Map<string, number> | undefined;
+  const r = norm(q).replace(/[a-z]{5,}/g, (m) => {
+    if (VIDES.has(m) || analyser(m).some((t) => t.syn.length || t.formes.some((f) => index.df.has(f)))) return m;
+    if (!freq) { freq = new Map(); for (const e of entrees) for (const x of mots(e.titre + ' ' + e.texte)) if (x.length >= 4) freq.set(x, (freq.get(x) ?? 0) + 1); }
+    const max = m.length >= 8 ? 2 : 1;
+    let best = '', d0 = max + 1, f0 = 0;
+    for (const [x, f] of freq) { const d = ecart(m, x, max); if (d < d0 || (d === d0 && d <= max && f > f0)) { best = x; d0 = d; f0 = f; } }
+    if (!best) return m;
+    change = true;
+    return best;
+  });
+  return change ? r : undefined;
+}
+
 /** Meilleur passage d'un texte pour la question, sans rien réécrire. */
 export function passage(e: Entree, q: string, max = 420): string {
   const cibles = racinesCiblees(q);

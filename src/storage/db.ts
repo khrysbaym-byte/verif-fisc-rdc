@@ -52,14 +52,25 @@ interface Meta { salt: string; iterations: number; check: Enveloppe }
 // Le coffre v1 (clés « meta » et « d:… ») devient le profil « v1 », sans déplacement de données.
 export interface ProfilIndex { id: string; nom: string; creeLe: string }
 
-let KEY: CryptoKey | null = null;
-let PROFIL: string | null = null;
+// Coffre ouvert. Les écritures en file gardent ce même objet : elles aboutissent même si l'agent se déconnecte
+// aussitôt, et suivent la nouvelle clé si le code change entre-temps.
+interface Coffre { key: CryptoKey; profil: string }
+let COFFRE: Coffre | null = null;
+
+// Lectures et écritures l'une après l'autre : une écriture ancienne ne passe jamais après une plus récente.
+let file: Promise<unknown> = Promise.resolve();
+/** Attend la fin des écritures déjà demandées (avant un rechargement de la page). */
+export const ecrituresFinies = (): Promise<unknown> => file;
+function enFile<T>(f: () => Promise<T>): Promise<T> {
+  const r = file.then(f, f);
+  file = r.catch(() => undefined);
+  return r;
+}
 
 const metaCle = (id: string) => (id === 'v1' ? 'meta' : 'meta:' + id);
 const prefixeDe = (id: string) => (id === 'v1' ? 'd:' : 'p:' + id + ':');
 function prefixe(): string {
-  if (!PROFIL) throw new Error('Coffre verrouillé');
-  return prefixeDe(PROFIL);
+  return prefixeDe(coffre().profil);
 }
 
 export async function listerProfils(): Promise<ProfilIndex[]> {
@@ -89,8 +100,7 @@ async function creerMeta(id: string, code: string): Promise<CryptoKey> {
 /** Crée un profil d'agent et l'ouvre. */
 export async function creerProfil(nom: string, code: string): Promise<string> {
   const id = crypto.randomUUID();
-  KEY = await creerMeta(id, code);
-  PROFIL = id;
+  COFFRE = { key: await creerMeta(id, code), profil: id };
   const idx = await listerProfils();
   idx.push({ id, nom: nom.trim() || 'Agent', creeLe: new Date().toISOString() });
   await sauverIndex(idx);
@@ -107,8 +117,7 @@ export async function ouvrirProfil(id: string, code: string): Promise<boolean> {
   } catch {
     return false;
   }
-  KEY = key;
-  PROFIL = id;
+  COFFRE = { key, profil: id };
   // Inscrit le profil v1 dans l'index lors de sa première ouverture.
   const idx = (await rawGet<ProfilIndex[]>('profils')) ?? [];
   if (id === 'v1' && !idx.some((p) => p.id === 'v1')) await sauverIndex([{ id: 'v1', nom: 'Profil existant (version 1)', creeLe: '' }, ...idx]);
@@ -117,17 +126,17 @@ export async function ouvrirProfil(id: string, code: string): Promise<boolean> {
 
 export async function renommerProfil(nom: string): Promise<void> {
   const idx = await listerProfils();
-  const p = idx.find((x) => x.id === PROFIL);
+  const p = idx.find((x) => x.id === COFFRE?.profil);
   if (p) { p.nom = nom.trim() || p.nom; await sauverIndex(idx); }
 }
 
 export function profilCourant(): string | null {
-  return PROFIL;
+  return COFFRE?.profil ?? null;
 }
 
 /** Supprime le profil ouvert et toutes ses données (irréversible). */
 export async function supprimerProfilCourant(): Promise<void> {
-  const id = PROFIL;
+  const id = COFFRE?.profil;
   if (!id) return;
   for (const k of await cles()) await supprimer(k);
   await rawDel(metaCle(id));
@@ -137,39 +146,42 @@ export async function supprimerProfilCourant(): Promise<void> {
 
 // Compatibilité (tests v1) : coffre unique = profil v1.
 export async function creerCoffre(code: string): Promise<void> {
-  const id = PROFIL ?? 'v1';
-  KEY = await creerMeta(id, code);
-  PROFIL = id;
+  const id = COFFRE?.profil ?? 'v1';
+  COFFRE = { key: await creerMeta(id, code), profil: id };
 }
 export async function ouvrirCoffre(code: string): Promise<boolean> {
   return ouvrirProfil('v1', code);
 }
 
 export function verrouiller() {
-  KEY = null;
-  PROFIL = null;
+  COFFRE = null;
 }
 
 export function estOuvert() {
-  return KEY !== null;
+  return COFFRE !== null;
 }
 
-function cle(): CryptoKey {
-  if (!KEY) throw new Error('Coffre verrouillé');
-  return KEY;
+function coffre(): Coffre {
+  if (!COFFRE) throw new Error('Coffre verrouillé');
+  return COFFRE;
 }
 
 export async function lire<T>(k: string): Promise<T | undefined> {
-  const e = await rawGet<Enveloppe>(prefixe() + k);
-  return e ? dechiffrer<T>(cle(), e) : undefined;
+  const c = coffre(), nom = prefixe() + k;
+  return enFile(async () => {
+    const e = await rawGet<Enveloppe>(nom);
+    return e ? dechiffrer<T>(c.key, e) : undefined;
+  });
 }
 
 export async function ecrire(k: string, v: unknown): Promise<void> {
-  await rawPut(prefixe() + k, await chiffrer(cle(), v));
+  const c = coffre(), nom = prefixe() + k;
+  await enFile(async () => rawPut(nom, await chiffrer(c.key, v)));
 }
 
 export async function supprimer(k: string): Promise<void> {
-  await rawDel(prefixe() + k);
+  const nom = prefixe() + k;
+  await enFile(() => rawDel(nom));
 }
 
 export async function cles(prefixeCle = ''): Promise<string[]> {
@@ -177,20 +189,39 @@ export async function cles(prefixeCle = ''): Promise<string[]> {
   return (await rawKeys()).map(String).filter((k) => k.startsWith(p + prefixeCle)).map((k) => k.slice(p.length));
 }
 
-/** Change le code d'accès : re-chiffre toutes les données. */
+/** Change le code d'accès : tout est re-chiffré en mémoire, puis écrit en une seule transaction (tout ou rien). */
 export async function changerCode(ancien: string, nouveau: string): Promise<boolean> {
-  if (!PROFIL || !(await ouvrirProfil(PROFIL, ancien))) return false;
-  const toutes: [string, unknown][] = [];
-  for (const k of await cles()) toutes.push([k, await lire(k)]);
-  KEY = await creerMeta(PROFIL, nouveau);
-  for (const [k, v] of toutes) await ecrire(k, v);
-  return true;
+  if (!COFFRE) return false;
+  const c = COFFRE;
+  return enFile(async () => {
+    const meta = await rawGet<Meta>(metaCle(c.profil));
+    if (!meta) return false;
+    const vieille = await deriveKey(ancien, unb64(meta.salt), meta.iterations);
+    try { if ((await dechiffrer<string>(vieille, meta.check)) !== VERIFICATEUR) return false; } catch { return false; }
+    const salt = randomBytes(16);
+    const neuve = await deriveKey(nouveau, salt);
+    const ecrits: [string, unknown][] = [[metaCle(c.profil), { salt: b64(salt), iterations: PBKDF2_ITERATIONS, check: await chiffrer(neuve, VERIFICATEUR) } satisfies Meta]];
+    const p = prefixeDe(c.profil);
+    for (const k of (await rawKeys()).map(String).filter((x) => x.startsWith(p))) {
+      const e = await rawGet<Enveloppe>(k);
+      if (e) ecrits.push([k, await chiffrer(neuve, await dechiffrer(vieille, e))]);
+    }
+    const db = await openDB();
+    await new Promise<void>((res, rej) => {
+      const t = db.transaction(STORE, 'readwrite');
+      t.oncomplete = () => res();
+      t.onerror = t.onabort = () => rej(t.error ?? new Error('Écriture interrompue : l’ancien code reste valable.'));
+      try { for (const [k, v] of ecrits) t.objectStore(STORE).put(v, k); } catch (e) { t.abort(); rej(e); }
+    });
+    c.key = neuve;
+    return true;
+  });
 }
 
 /** Efface toutes les données locales (irréversible). */
 export async function toutEffacer(): Promise<void> {
-  KEY = null;
-  PROFIL = null;
+  COFFRE = null;
+  await file;
   await fermerDB();
   await new Promise<void>((res, rej) => {
     const r = indexedDB.deleteDatabase(DB_NAME);

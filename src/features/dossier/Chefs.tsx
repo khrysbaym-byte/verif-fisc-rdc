@@ -50,7 +50,7 @@ function EditChef({ c, set, impots, supprimer }: { c: Chef; set: (p: Partial<Che
         <Txt label="Exercice / période" value={c.exercice} onChange={(v) => set({ exercice: v })} hint="Ex. 2024 ou 2024-03 pour un impôt mensuel" />
         <Txt label="Intitulé du chef" value={c.libelle} onChange={(v) => set({ libelle: v })} />
         <Sel label="Nature du montant" value={c.nature} onChange={(v) => set({ nature: v })} options={[{ v: 'base', l: 'Base à réintégrer' }, { v: 'deduction', l: 'Déduction (IBP/IS)' }, { v: 'impot', l: 'Supplément d’impôt (montant direct)' }]} />
-        <Num label="Montant" value={c.montant} onChange={(v) => set({ montant: v })} />
+        <Num label="Montant" value={c.montant} onChange={(v) => set({ montant: v ?? 0 })} />
         <Sel label="Procédure" value={c.procedure} onChange={(v) => set({ procedure: v })} options={[{ v: 'contradictoire', l: 'Contradictoire (art. 37)' }, { v: 'office', l: 'Taxation d’office (art. 41-42)' }]} />
         <Sel label="Infraction" value={c.recidive ? 'r' : 'p'} onChange={(v) => set({ recidive: v === 'r' })} options={[{ v: 'p', l: 'Première infraction' }, { v: 'r', l: 'Récidive (2 ans annuels / 6 mois mensuels)' }]} />
       </div>

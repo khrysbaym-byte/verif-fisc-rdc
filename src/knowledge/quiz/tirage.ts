@@ -3,7 +3,8 @@
 import { alea, choisir, graineDe, melanger, type Alea } from './alea';
 import { banqueCommune, banqueFixe, GABARITS } from './banque';
 import { genererCas } from './gabarits';
-import { parseNum } from '../../engine/num';
+import { lireNombre } from '../../engine/num';
+import { jourLocal } from '../../engine/dates';
 import type { Matiere, Niveau, Question, Regime, TypeQ } from './types';
 
 export interface Filtre {
@@ -117,11 +118,11 @@ export function tirer(f: Filtre, nombre: number, graine: number = Date.now() >>>
 /** Question du jour : la même pour tous ; toute la banque passe avant qu'une question revienne. */
 export function questionDuJour(date = new Date()): Question {
   const b = melanger(alea(graineDe('question du jour')), banqueCommune());
-  return b[Math.floor(date.getTime() / 86_400_000) % b.length];
+  return b[Math.round(Date.parse(jourLocal(date)) / 86_400_000) % b.length];
 }
 
 /** Graine du défi du jour : identique pour tous les utilisateurs le même jour. */
-export const graineDuJour = (date = new Date()) => graineDe('defi:' + date.toISOString().slice(0, 10));
+export const graineDuJour = (date = new Date()) => graineDe('defi:' + jourLocal(date));
 /** Graine d'un duel à partir d'un code partagé. */
 export const graineDuel = (code: string) => graineDe('duel:' + code.trim().toUpperCase());
 
@@ -134,10 +135,5 @@ export function corriger(q: Question, reponse: string | number, etape?: number):
   return attendu !== undefined && Number.isFinite(v) && Math.abs(v - attendu) <= tol;
 }
 
-export function parseReponse(s: string): number {
-  if (!s || !s.trim()) return NaN;
-  const t = s.trim();
-  // « 1.350.000 » : points comme séparateurs de milliers
-  if (/^-?\d{1,3}(\.\d{3})+$/.test(t.replace(/\s/g, ''))) return Number(t.replace(/[\s.]/g, ''));
-  return parseNum(t);
-}
+/** Réponse tapée au quiz : NaN si elle n'est pas un nombre (jamais comptée juste). */
+export const parseReponse = (s: string): number => lireNombre(s);

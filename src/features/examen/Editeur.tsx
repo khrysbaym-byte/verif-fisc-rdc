@@ -3,9 +3,9 @@ import { controler, depuisBanque, dureeSujet, NOM_AFFICHAGE, nouvelId, nouvelleQ
 import { intitule, MATIERES, NIVEAUX, type Matiere, type Niveau } from '../../knowledge/quiz/types';
 import { filtrerFixe, tirer } from '../../knowledge/quiz/tirage';
 import { norm } from '../../knowledge/recherche';
-import { parseNum } from '../../engine/num';
+import { lireNombre } from '../../engine/num';
 import { mmss } from '../../ui/Chrono';
-import { Alerte, Tabs } from '../../ui/kit';
+import { Alerte, ChampNombre, Tabs } from '../../ui/kit';
 import { EcranQuestion } from './Participant';
 
 const TYPES: Record<TypeQE, { l: string; i: string }> = { qcm: { l: 'QCM', i: '🔘' }, vraifaux: { l: 'Vrai / Faux', i: '⚖️' }, calcul: { l: 'Calcul', i: '🧮' }, libre: { l: 'Réponse libre', i: '✍️' } };
@@ -60,7 +60,7 @@ export function Editeur({ ex, onMaj, onRetour, onCommencer }: { ex: Examen; onMa
 
 function Nombre({ l, v, onV, max = 9999, hint }: { l: string; v: number; onV: (n: number) => void; max?: number; hint?: string }) {
   const [t, setT] = useState(String(v).replace('.', ','));
-  return <label className="field"><span className="lbl">{l}</span><input inputMode="decimal" value={t} onFocus={(e) => e.target.select()} onChange={(e) => { setT(e.target.value); const n = parseNum(e.target.value); if (Number.isFinite(n) && n >= 0) onV(Math.min(max, n)); }} onBlur={() => setT(String(v).replace('.', ','))} />{hint && <span className="hint">{hint}</span>}</label>;
+  return <label className="field"><span className="lbl">{l}</span><input inputMode="decimal" value={t} onFocus={(e) => e.target.select()} onChange={(e) => { setT(e.target.value); const n = lireNombre(e.target.value); if (Number.isFinite(n) && n >= 0) onV(Math.min(max, n)); }} onBlur={() => setT(String(v).replace('.', ','))} />{hint && <span className="hint">{hint}</span>}</label>;
 }
 function Temps({ l, s, onS }: { l: string; s: number; onS: (s: number) => void }) {
   const m = Math.floor(s / 60);
@@ -81,7 +81,7 @@ function EditQuestion({ q, maj }: { q: QuestionExamen; maj: (c: Partial<Question
         </div>)}
         {q.type === 'qcm' && ch.length < 6 && <button className="btn small" onClick={() => maj({ choix: [...ch, ''] })}>+ Choix</button>}</>}
       {q.type === 'calcul' && <div className="grid">
-        <label className="field"><span className="lbl">Réponse attendue</span><input inputMode="decimal" defaultValue={q.reponse ?? ''} onChange={(e) => { const n = parseNum(e.target.value); maj({ reponse: e.target.value.trim() && Number.isFinite(n) ? n : undefined }); }} /></label>
+        <label className="field"><span className="lbl">Réponse attendue</span><ChampNombre value={q.reponse} onChange={(n) => maj({ reponse: n })} /></label>
         <Nombre l="Écart accepté (±)" v={q.tolerance ?? 1} onV={(n) => maj({ tolerance: n })} max={1e12} /></div>}
       <div className="grid"><Temps l="Temps pour répondre" s={q.secondes} onS={(s) => maj({ secondes: s })} /><Nombre l="Points" v={q.points} onV={(n) => maj({ points: n })} max={100} /></div>
       <label className="field"><span className="lbl">Explication montrée après la clôture (facultatif)</span><textarea rows={2} value={q.correction ?? ''} onChange={(e) => maj({ correction: e.target.value })} /></label>

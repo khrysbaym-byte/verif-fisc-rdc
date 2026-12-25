@@ -1,6 +1,7 @@
 // Progression de l'agent dans l'Entraînement : points, niveaux, distinctions, historique.
 // Enregistrée dans le coffre chiffré du profil (AES-GCM), jamais envoyée sans action de l'utilisateur.
 import { ecrire, lire } from '../storage/db';
+import { jourLocal } from '../engine/dates';
 import { marqueModele } from '../knowledge/quiz/tirage';
 import { MATIERES, type Matiere, type Niveau, type Question } from '../knowledge/quiz/types';
 
@@ -58,7 +59,7 @@ export const pointsQuestion = (q: Pick<Question, 'niveau'>) => 10 * q.niveau;
 export const BONUS_DEFI = 20;
 export const BONUS_DUEL = 40;
 
-const jour = (d = new Date()) => d.toISOString().slice(0, 10);
+const jour = jourLocal;
 
 export function enregistrerReponse(p: Progression, q: Question, ok: boolean, maintenant = new Date()): Progression {
   const stats = { ...p.stats };
@@ -91,9 +92,9 @@ export function enregistrerDefi(p: Progression, date: string, st: Stat): Progres
 export function serie(p: Progression, aujourdhui = new Date()): number {
   const set = new Set(p.jours);
   const d = new Date(aujourdhui);
-  if (!set.has(jour(d))) d.setUTCDate(d.getUTCDate() - 1);
+  if (!set.has(jour(d))) d.setDate(d.getDate() - 1);
   let n = 0;
-  while (set.has(jour(d))) { n++; d.setUTCDate(d.getUTCDate() - 1); }
+  while (set.has(jour(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 
@@ -141,18 +142,18 @@ export function distinctions(p: Progression) {
 /** Points cumulés par période pour la courbe de progression. */
 export function courbe(p: Progression, pas: 'jour' | 'semaine' | 'mois', nb = 8, maintenant = new Date()) {
   const cle = (d: Date) => {
-    if (pas === 'jour') return d.toISOString().slice(0, 10);
-    if (pas === 'mois') return d.toISOString().slice(0, 7);
-    const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
-    return x.toISOString().slice(0, 10);
+    if (pas === 'jour') return jour(d);
+    if (pas === 'mois') return jour(d).slice(0, 7);
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return jour(x);
   };
   const periodes: string[] = [];
   const d = new Date(maintenant);
   for (let i = 0; i < nb * 40 && periodes.length < nb; i++) {
     const k = cle(d);
     if (!periodes.includes(k)) periodes.unshift(k);
-    d.setUTCDate(d.getUTCDate() - 1);
+    d.setDate(d.getDate() - 1);
   }
   const sessions = [...p.historique].reverse();
   const totalAvant = sessions.filter((s) => cle(new Date(s.date)) < periodes[0]).reduce((t, s) => t + s.points, 0);
@@ -166,18 +167,12 @@ export function courbe(p: Progression, pas: 'jour' | 'semaine' | 'mois', nb = 8,
 }
 
 const CLE = 'entrainement.progression';
-// Enregistrements l'un après l'autre : une écriture ancienne ne peut pas passer après une plus récente, et une lecture attend la dernière écriture.
-let file: Promise<unknown> = Promise.resolve();
-export function enFile<T>(f: () => Promise<T>): Promise<T> {
-  const r = file.then(f, f);
-  file = r.catch(() => undefined);
-  return r;
-}
+// L'ordre des lectures et écritures est garanti par le coffre (storage/db.ts).
 export async function lireProgression(): Promise<Progression> {
-  try { return (await enFile(() => lire<Progression>(CLE))) ?? PROGRESSION_VIDE(); } catch { return PROGRESSION_VIDE(); }
+  try { return (await lire<Progression>(CLE)) ?? PROGRESSION_VIDE(); } catch { return PROGRESSION_VIDE(); }
 }
 export async function sauverProgression(p: Progression): Promise<void> {
-  try { await enFile(() => ecrire(CLE, p)); } catch { /* coffre verrouillé : rien n'est écrit */ }
+  try { await ecrire(CLE, p); } catch { /* coffre verrouillé : rien n'est écrit */ }
 }
 
 export const nomMatiere = (m: Matiere) => MATIERES[m];

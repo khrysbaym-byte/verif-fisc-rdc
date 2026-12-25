@@ -2,11 +2,12 @@
 // Les 11 cas d'origine restent accessibles tels quels (tuile « Cas pratiques » → « Cas des corrigés »).
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../engine/num';
+import { jourLocal } from '../engine/dates';
 import { MATIERES, NIVEAUX, NOM_REGIME, type Matiere, type Niveau, type Question, type Regime, type TypeQ } from '../knowledge/quiz/types';
 import { compter, graineDuJour, graineDuel, questionDuJour, type Filtre } from '../knowledge/quiz/tirage';
 import { banqueFixe, definirQuestionsExternes } from '../knowledge/quiz/banque';
 import {
-  BONUS_DEFI, BONUS_DUEL, distinctions, enFile, enregistrerDefi, enregistrerReponse, enregistrerSession, lireProgression, niveauJoueur,
+  BONUS_DEFI, BONUS_DUEL, distinctions, enregistrerDefi, enregistrerReponse, enregistrerSession, lireProgression, niveauJoueur,
   pointsQuestion, PROGRESSION_VIDE, sauverProgression, serie, totaux, type Progression,
 } from './progression';
 import { Session, Bilan, questionsParId, type ConfigSession, type EnCours, type ResultatSession } from './entrainement/Session';
@@ -54,7 +55,7 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
   useEffect(() => preparerSon(), []);
   useEffect(() => {
     // Rien n'est jouable avant que la progression soit relue : sinon elle serait écrasée ou incomplète.
-    Promise.all([lireProgression(), enFile(() => lire<EnCours>(CLE_ENCOURS)).catch(() => undefined)]).then(([x, e]) => { pRef.current = x; setP(x); setEnCours(e ?? null); setCharge(true); });
+    Promise.all([lireProgression(), lire<EnCours>(CLE_ENCOURS).catch(() => undefined)]).then(([x, e]) => { pRef.current = x; setP(x); setEnCours(e ?? null); setCharge(true); });
     PF.lireCompte().then((c) => {
       setCompte(c);
       if (c) PF.questionsPubliees(c).then(definirQuestionsExternes).catch(() => undefined);
@@ -66,8 +67,8 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
 
   const maj = (np: Progression) => { setP(np); pRef.current = np; void sauverProgression(np); };
   // Série interrompue : gardée dans le coffre chiffré pour le bouton « Reprendre » (duels exclus : deux joueurs se succèdent).
-  const garder = (e: EnCours) => { if (e.config.mode === 'duel') return; setEnCours(e); void enFile(() => ecrire(CLE_ENCOURS, e)).catch(() => undefined); };
-  const oublier = () => { setEnCours(null); void enFile(() => supprimer(CLE_ENCOURS)).catch(() => undefined); };
+  const garder = (e: EnCours) => { if (e.config.mode === 'duel') return; setEnCours(e); void ecrire(CLE_ENCOURS, e).catch(() => undefined); };
+  const oublier = () => { setEnCours(null); void supprimer(CLE_ENCOURS).catch(() => undefined); };
   const reprendre = (e: EnCours) => { setReprise(e); setConfig(e.config); setNSession((n) => n + 1); setEcran('session'); };
   const lancer = (c: ConfigSession) => { setReprise(undefined); if (c.mode !== 'duel') oublier(); setConfig(c); setNSession((n) => n + 1); setEcran('session'); };
   /** Une question isolée, d'abord parmi celles jamais vues. */
@@ -83,7 +84,7 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
     let bonus = 0;
     let np = pRef.current;
     if (c.mode === 'defi') {
-      const jour = new Date().toISOString().slice(0, 10);
+      const jour = jourLocal();
       if (!np.defis[jour]) { bonus = r.bonnes === r.total ? BONUS_DEFI : 0; np = enregistrerDefi(np, jour, { ok: r.bonnes, total: r.total }); }
     }
     np = enregistrerSession(np, { date: new Date().toISOString(), mode: c.mode, titre: c.titre + (c.joueur ? ` – ${c.joueur}` : ''), total: r.total, bonnes: r.bonnes, points: r.points + bonus, note20, dureeS: r.dureeS }, bonus);
@@ -104,14 +105,14 @@ export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'tex
 
   const nj = niveauJoueur(p.points);
   const tot = totaux(p);
-  const jour = new Date().toISOString().slice(0, 10);
+  const jour = jourLocal();
   const lancerJour = () => {
     if (jourFaite) return autreQuestion();
     // Déjà répondue mais pas terminée : on la termine, on ne la repose pas.
-    if (enCours?.config.titre === TITRE_JOUR && new Date(enCours.debut).toISOString().slice(0, 10) === jour) return reprendre(enCours);
+    if (enCours?.config.titre === TITRE_JOUR && jourLocal(new Date(enCours.debut)) === jour) return reprendre(enCours);
     lancer({ mode: 'classique', titre: TITRE_JOUR, filtre: {}, nombre: 1, ids: [questionDuJour().id] });
   };
-  const jourFaite = p.historique.some((s) => s.titre === TITRE_JOUR && s.date.slice(0, 10) === jour);
+  const jourFaite = p.historique.some((s) => s.titre === TITRE_JOUR && jourLocal(new Date(s.date)) === jour);
   const aRevoir = useMemo(() => questionsParId(p.ratees).length, [p.ratees]);
 
   /** Que proposer après le résultat : jamais la même question en boucle. */

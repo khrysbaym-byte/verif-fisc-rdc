@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { Dossier, Parametres } from '../../state/store';
 import { taux } from '../../state/store';
-import { Alerte, Card, Field, Num, Sources, Txt } from '../../ui/kit';
+import { Alerte, Card, ChampNombre, Field, Num, Sources, Txt } from '../../ui/kit';
 import { informer } from '../../ui/dialogue';
-import { fmt, parseNum } from '../../engine/num';
+import { fmt } from '../../engine/num';
 import { modulesPour, moduleParId } from '../../engine/modules';
-import type { Champ, Ligne, Module, Resultat, Valeurs } from '../../engine/controle';
+import { aujourdhui, type Champ, type Ligne, type Module, type Resultat, type Valeurs } from '../../engine/controle';
 import { texte } from '../../knowledge/textes';
 import { piecesEffectives, modifTaux, tauxOrigine } from '../../knowledge/config';
 import { TAUX } from '../../knowledge/rates';
@@ -39,7 +39,7 @@ export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, par
 const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info' };
 
 export function OngletControle({ d, maj, params, horsDossier }: P) {
-  const annee = (d.periodeFin || d.periodeDebut || new Date().toISOString()).slice(0, 4);
+  const annee = (d.periodeFin || d.periodeDebut || aujourdhui()).slice(0, 4);
   const [periode, setPeriode] = useState(annee);
   const [modId, setModId] = useState('');
   const { regime, modules } = modulesPour(periode, params.dateLoi23053);
@@ -215,7 +215,7 @@ function TableVue({ c, lignes, set }: { c: Champ; lignes: Ligne[]; set: (f: (cur
                   <td key={x.id}>
                     {x.type === 'bool' ? <input type="checkbox" aria-label={x.libelle} checked={l[x.id] === true} onChange={(e) => majL(i, x.id, e.target.checked)} />
                       : x.type === 'texte' ? <input aria-label={x.libelle} value={(l[x.id] as string) ?? ''} onChange={(e) => majL(i, x.id, e.target.value)} />
-                      : <NumCell v={l[x.id] as number | undefined} set={(n) => majL(i, x.id, n)} label={x.libelle} />}
+                      : <ChampNombre value={l[x.id] as number | undefined} onChange={(n) => majL(i, x.id, n)} label={x.libelle} />}
                   </td>
                 ))}
                 <td><button type="button" className="btn small danger" onClick={() => set((cur) => cur.filter((_, j) => j !== i))} aria-label="Supprimer la ligne">✕</button></td>
@@ -227,9 +227,4 @@ function TableVue({ c, lignes, set }: { c: Champ; lignes: Ligne[]; set: (f: (cur
       <button type="button" className="btn small" onClick={() => set((cur) => [...cur, {}])}>+ Ajouter une ligne</button>
     </div>
   );
-}
-
-function NumCell({ v, set, label }: { v: number | undefined; set: (n: number) => void; label: string }) {
-  const [t, setT] = useState<string | null>(null);
-  return <input inputMode="decimal" aria-label={label} value={t ?? (v === undefined ? '' : String(v).replace('.', ','))} onChange={(e) => setT(e.target.value)} onBlur={() => { if (t !== null) { set(parseNum(t)); setT(null); } }} />;
 }

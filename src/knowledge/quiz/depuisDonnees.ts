@@ -59,6 +59,15 @@ function vigueurDe(t: Pick<Taux, 'du' | 'au'>): string | undefined {
   return undefined;
 }
 
+/** Libellés dont le texte contient la valeur : l'énoncé du quiz est reformulé d'après la note et la source du même taux. */
+const ENONCES: Record<string, string> = {
+  'is.minimum': 'IS – impôt minimum, en pourcentage du CA déclaré',
+  'irpp.minimum': 'IRPP – impôt minimum, en pourcentage du CA (BIC, BNC, agricole ; hors micro-entreprises)',
+  'tva.r1': 'TVA – construction des projets publics d’intérêt national',
+  'tva.r5': 'TVA – billets d’avion du trafic national',
+  'tva.r8': 'TVA – viandes, poissons, riz et sucre de la liste des 23 produits à taux réduit',
+};
+
 export function questionsDepuisTaux(): Question[] {
   const ok = TAUX.filter((t) => t.statut === 'confirmé' && t.sources.length);
   const out: Question[] = [];
@@ -77,7 +86,7 @@ export function questionsDepuisTaux(): Question[] {
       regime: regimeTaux(t),
       niveau: niveauTaux(t),
       type: 'qcm',
-      enonce: `${t.libelle} : quelle est la valeur applicable${t.du || t.au ? ` (${vigueurDe(t)})` : ''} ?`,
+      enonce: `${ENONCES[t.id] ?? t.libelle} : quelle est la valeur applicable${t.du || t.au ? ` (${vigueurDe(t)})` : ''} ?`,
       choix,
       bonne: choix.indexOf(bonne),
       correction: [`Valeur : ${bonne}.`, ...(t.note ? [t.note] : [])],
@@ -134,7 +143,7 @@ export function questionsDepuisTextes(): Question[] {
       regime: regimeTexte(x),
       niveau: x.nature === 'extrait' ? 3 : 4,
       type: 'qcm',
-      titre: x.theme,
+      titre: x.theme.replace(/\s*\([^)]*\bart\.[^)]*\)/g, ''), // le numéro d'article ne doit pas souffler la réponse
       enonce: `${x.loi} – quel article dispose : « ${extrait(x)} » ?`,
       choix,
       bonne: choix.indexOf(bonne),

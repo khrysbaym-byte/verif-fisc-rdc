@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { confirmer, informer } from '../../ui/dialogue';
 import type { Dossier } from '../../state/store';
 import { parseCSV, lignesVersBalance, controlerBalance, agregats } from '../../engine/balance';
-import { Alerte, Card, Sources } from '../../ui/kit';
+import { Alerte, Card, ChoixFichier, Sources } from '../../ui/kit';
 import { fmt } from '../../engine/num';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void };
@@ -49,7 +49,7 @@ export function OngletBalance({ d, maj }: P) {
     <>
       <Card title="Importer une balance (6 colonnes)">
         <p className="tiny">Fichier Excel (.xlsx) ou CSV contenant : compte, intitulé, solde d’ouverture débit/crédit, mouvements débit/crédit, solde de clôture débit/crédit. Le fichier est lu sur l’appareil ; il n’est envoyé nulle part.</p>
-        <label className="btn primary">{busy ? 'Lecture…' : 'Choisir un fichier'}<input type="file" accept=".xlsx,.csv,.txt" hidden onChange={(e) => e.target.files?.[0] && importer(e.target.files[0])} /></label>
+        <label className="btn primary">{busy ? 'Lecture…' : 'Choisir un fichier'}<ChoixFichier accept=".xlsx,.csv,.txt" onFichiers={([f]) => void importer(f)} /></label>
         {err.map((e, i) => <Alerte key={i} niveau="erreur">{e}</Alerte>)}
         <Sources sources={[{ doc: 'INFO', loc: 'diapos 20-21 (lecture d’une balance via Excel)' }, { doc: 'AUOHC', art: 'art. 19' }]} />
       </Card>

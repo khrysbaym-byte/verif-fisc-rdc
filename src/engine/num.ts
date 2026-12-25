@@ -11,19 +11,42 @@ export function pct(x: number, dec = 2): string {
   return fmt(x * 100, dec) + ' %';
 }
 
-/** Lit un nombre saisi à la française ("1 234,56") ou à l'anglaise. */
-export function parseNum(s: string | number | null | undefined): number {
+/**
+ * Lit un nombre saisi à la française (« 1 234,56 », « 1.350.000 »), à l'anglaise (« 1,350,000.50 »),
+ * avec apostrophes, devise, « % », parenthèses comptables ou signe « − ». NaN si le texte est vide ou illisible.
+ * Un point suivi de trois chiffres sépare les milliers (« 10.000 » = dix mille), sauf écriture anglaise (fichier importé) ou taux
+ * (« 2.125 % » et « 2,125 % » restent des décimales).
+ */
+export function lireNombre(s: string | number | null | undefined, ecriture?: 'anglaise' | 'taux'): number {
   if (typeof s === 'number') return s;
-  if (!s) return 0;
-  let t = String(s).trim().replace(/[\s  ]/g, '').replace(/FC|CDF|USD|\$/gi, '');
+  if (s === null || s === undefined) return NaN;
+  let t = String(s).trim().replace(/[\s'’ʼ`´]/g, '').replace(/[−–—]/g, '-').replace(/FC|CDF|USD|\$/gi, '').replace(/%$/, '');
   if (/^\(.*\)$/.test(t)) t = '-' + t.slice(1, -1);
+  const signe = /^[+-]/.exec(t)?.[0] ?? '';
+  t = t.slice(signe.length);
   if (t.includes(',') && t.includes('.')) {
     // le dernier séparateur est le séparateur décimal
     if (t.lastIndexOf(',') > t.lastIndexOf('.')) t = t.replace(/\./g, '').replace(',', '.');
     else t = t.replace(/,/g, '');
-  } else if (t.includes(',')) t = t.replace(',', '.');
-  const n = Number(t);
+  } else if (/^\d{1,3}(\.\d{3}){2,}$/.test(t) || (!ecriture && /^[1-9]\d{0,2}\.\d{3}$/.test(t))) t = t.replace(/\./g, '');
+  else if (/^\d{1,3}(,\d{3}){2,}$/.test(t) || (ecriture === 'anglaise' && /^[1-9]\d{0,2},\d{3}$/.test(t))) t = t.replace(/,/g, '');
+  else t = t.replace(',', '.');
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(t)) return NaN;
+  return Number(t) * (signe === '-' ? -1 : 1);
+}
+
+/** Comme `lireNombre`, mais 0 quand il n'y a rien de lisible. */
+export function parseNum(s: string | number | null | undefined, ecriture?: 'anglaise' | 'taux'): number {
+  const n = lireNombre(s, ecriture);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Nombre tel qu'affiché dans un champ : « 1 350 000,5 ». */
+export function grouper(x: number): string {
+  const t = String(x);
+  if (!Number.isFinite(x) || t.includes('e')) return t;
+  const [e, d] = t.split('.');
+  return e.replace(/\B(?=(\d{3})+$)/g, '\u202f') + (d ? ',' + d : '');
 }
 
 export interface Ligne { code: string; libelle: string; valeur: number; formule?: string }

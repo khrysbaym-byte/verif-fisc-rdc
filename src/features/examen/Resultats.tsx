@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { noter, statistiques } from '../../engine/examen';
-import { fmt, parseNum } from '../../engine/num';
+import { fmt, lireNombre } from '../../engine/num';
 import { telecharger } from '../../ui/dialogue';
 import { Alerte } from '../../ui/kit';
 import type { Releve } from '../../pdf/resultats';
@@ -49,7 +49,7 @@ export function Resultats({ d, noter: donner }: { d: SalleSauvee; noter: (pid: s
               <div className="tiny muted">Question {k + 1}{x.p.copie!.temps[k] ? `, ${x.p.copie!.temps[k]} s` : ''}</div>
               <p className="pre-l"><b>{y.q.enonce}</b></p><p className="pre-l">{y.ok === true ? '✔ ' : y.ok === false ? '✘ ' : '✍️ '}{y.lisible || 'Sans réponse'}</p>
               {y.attendu && !y.ok && <p className="tiny">Attendu : <b>{y.attendu}</b></p>}
-              <label className="row gap" style={{ alignItems: 'center' }}><span className="tiny">Points</span><input aria-label={`Points de ${x.p.nom}, question ${k + 1}`} inputMode="decimal" style={{ width: 80 }} key={String(x.p.manuelles[y.q.id])} defaultValue={y.points ?? ''} placeholder="à noter" onBlur={(e) => { const t = e.target.value.trim(); if (t === String(y.points ?? '')) return; const v = parseNum(t); donner(x.p.pid, y.q.id, t && Number.isFinite(v) ? Math.min(y.q.points, Math.max(0, v)) : undefined); }} /><span className="tiny">sur {y.q.points}</span></label>
+              <label className="row gap" style={{ alignItems: 'center' }}><span className="tiny">Points</span><input aria-label={`Points de ${x.p.nom}, question ${k + 1}`} inputMode="decimal" style={{ width: 80 }} key={String(x.p.manuelles[y.q.id])} defaultValue={y.points ?? ''} placeholder="à noter" onBlur={(e) => { const t = e.target.value.trim(); if (t === String(y.points ?? '')) return; const v = lireNombre(t); donner(x.p.pid, y.q.id, t && Number.isFinite(v) ? Math.min(y.q.points, Math.max(0, v)) : undefined); }} /><span className="tiny">sur {y.q.points}</span></label>
             </div>))}
         </div>))}
       {stQ.length > 0 && <div className="card"><h3>Questions les plus ratées</h3>{stQ.slice(0, 5).map((q) => <div key={q.q.id} style={{ margin: '10px 0' }}><div className="tiny">{q.q.enonce.slice(0, 140)}</div><div className="row gap" style={{ alignItems: 'center' }}><div className="ent-prog clair" style={{ flex: 1 }}><i style={{ width: `${Math.round(q.reussite * 100)}%`, background: q.reussite < 0.5 ? 'var(--err)' : 'var(--ok)' }} /></div><b className="tiny">{Math.round(q.reussite * 100)} %</b></div></div>)}</div>}

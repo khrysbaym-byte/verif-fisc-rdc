@@ -1,6 +1,7 @@
 import { HoteDialogue } from './ui/dialogue';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Connexion } from './features/Connexion';
+import { enregistrerSaisies } from './state/attente';
 import { estOuvert, verrouiller } from './storage/db';
 import { agentCourant, lireParametres, nomAgent, PARAM_DEFAUT, type Parametres } from './state/store';
 import { Dossiers } from './features/Dossiers';
@@ -73,6 +74,7 @@ function Application() {
   };
 
   const lock = useCallback(() => {
+    void enregistrerSaisies(); // écritures mises en file avec la clé encore ouverte
     quitterSalle(); poserCle(null);
     verrouiller();
     setOuvert(false);
@@ -97,7 +99,7 @@ function Application() {
     };
     let cache = 0;
     const vis = () => {
-      if (document.hidden) cache = Date.now();
+      if (document.hidden) { cache = Date.now(); void enregistrerSaisies(); }
       else if (cache && Date.now() - cache > delai) expirer();
     };
     const evs = ['pointerdown', 'keydown', 'scroll', 'touchstart'];

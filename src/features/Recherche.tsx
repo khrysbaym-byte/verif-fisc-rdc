@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { DOCS } from '../knowledge/sources';
 import type { Matiere } from '../knowledge/quiz/types';
 import { MATIERES } from '../knowledge/quiz/types';
-import { chargerPlein, chercher, chercherProches, citer, cleArt, entreesDeBase, evolution, indexer, lireReference, matiereDe, norm, passage, PLEINS, suggerer, surligner, type Entree, type Genre, type IdPlein, type Index, type Plein } from '../knowledge/recherche';
+import { chargerPlein, chercher, chercherProches, citer, cleArt, corrigerFautes, entreesDeBase, evolution, indexer, lireReference, matiereDe, norm, passage, PLEINS, suggerer, surligner, type Entree, type Genre, type IdPlein, type Index, type Plein } from '../knowledge/recherche';
 import { ecrire, lire } from '../storage/db';
 import { Alerte, Tabs } from '../ui/kit';
 
@@ -68,20 +68,28 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
       onDoc={DOCS[e.doc] ? () => { setDoc(e.doc); setOng('biblio'); window.scrollTo(0, 0); } : undefined} onChercher={(t) => { setOng('article'); lancer(t); }} />
   );
 
-  const { principaux, entiers, proches } = useMemo(() => {
-    if (!q) return { principaux: [], entiers: [], proches: false };
-    let p = chercher(q, base().index, 25);
-    const t = Object.values(pleins).filter(Boolean).flatMap((x) => chercher(q, indexPlein(x!), 10)).sort((a, b) => b.score - a.score);
-    let pr = false;
-    if (!p.length && !t.length) { p = chercherProches(q, base().index); pr = p.length > 0; }
-    // Un article déjà donné en version vérifiée n'est pas répété en texte intégral.
-    const vus = new Set(p.map((r) => `${r.e.doc}:${r.e.page}:${r.e.art}`));
-    return { principaux: p, entiers: t.filter((r) => !vus.has(`${r.e.doc}:${r.e.page}:${r.e.art}`)).slice(0, 15), proches: pr };
-  }, [q, pleins]);
+  const attente = Object.keys(pleins).length < PLEINS.length && !panne;
+  const { principaux, entiers, proches, lu } = useMemo(() => {
+    const essai = (m: string) => {
+      let p = chercher(m, base().index, 25);
+      const t = Object.values(pleins).filter(Boolean).flatMap((x) => chercher(m, indexPlein(x!), 10)).sort((a, b) => b.score - a.score);
+      let pr = false;
+      if (!p.length && !t.length) { p = chercherProches(m, base().index); pr = p.length > 0; }
+      // Un article déjà donné en version vérifiée n'est pas répété en texte intégral.
+      const vus = new Set(p.map((r) => `${r.e.doc}:${r.e.page}:${r.e.art}`));
+      return { principaux: p, entiers: t.filter((r) => !vus.has(`${r.e.doc}:${r.e.page}:${r.e.art}`)).slice(0, 15), proches: pr, lu: m };
+    };
+    if (!q) return { principaux: [], entiers: [], proches: false, lu: '' };
+    const r = essai(q);
+    if (attente || (r.principaux.length && !r.proches) || r.entiers.length) return r;
+    // Rien trouvé : faute de frappe possible. Le mot réellement cherché est annoncé.
+    const c = corrigerFautes(q, base().index, base().entrees);
+    const r2 = c ? essai(c) : r;
+    return r2.principaux.length || r2.entiers.length ? r2 : r;
+  }, [q, pleins, attente]);
   const tous = [...principaux, ...entiers];
   const parGenre = tous.reduce<Partial<Record<Genre, number>>>((a, r) => ({ ...a, [r.e.genre]: (a[r.e.genre] ?? 0) + 1 }), {});
   const sugs = focus && saisie.trim() !== q ? suggerer(saisie, base().entrees) : [];
-  const attente = Object.keys(pleins).length < PLEINS.length && !panne;
 
   return (
     <div>
@@ -111,11 +119,12 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
               {(Object.keys(parGenre) as Genre[]).map((g) => <button key={g} className={'chip' + (filtre === g ? ' on' : '')} onClick={() => setFiltre(g)}>{GENRES[g].l} ({parGenre[g]})</button>)}
             </div>
           )}
+          {lu !== q && <Alerte niveau="info">Rien trouvé pour « {q} ». Recherche faite avec « {lu} ».</Alerte>}
           {proches && <Alerte niveau="alerte">Aucun texte ne répond à toute votre question. Voici des textes proches, à vérifier.</Alerte>}
           {q && !tous.length && !attente && <Alerte niveau="alerte">Aucun texte de l’application ne correspond à « {q} ». Essayez d’autres mots, ou le numéro de l’article.</Alerte>}
-          {principaux.filter((r) => !filtre || r.e.genre === filtre).slice(0, filtre ? 25 : 8).map((r, i) => carte(r.e, i, q))}
+          {principaux.filter((r) => !filtre || r.e.genre === filtre).slice(0, filtre ? 25 : 8).map((r, i) => carte(r.e, i, lu))}
           {entiers.some((r) => !filtre || filtre === 'plein') && <h2 className="h2">Dans les textes intégraux</h2>}
-          {entiers.filter(() => !filtre || filtre === 'plein').slice(0, filtre ? 15 : 6).map((r) => carte(r.e, 1, q))}
+          {entiers.filter(() => !filtre || filtre === 'plein').slice(0, filtre ? 15 : 6).map((r) => carte(r.e, 1, lu))}
           {q && attente && <p className="tiny muted">Lecture des textes intégraux…</p>}
           {panne && <Alerte niveau="alerte">Un texte intégral n’a pas pu être chargé. Rouvrez l’onglet avec du réseau : il restera ensuite disponible hors ligne.</Alerte>}
         </>

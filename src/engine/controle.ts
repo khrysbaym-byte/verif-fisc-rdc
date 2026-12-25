@@ -4,6 +4,7 @@ import { fmtSource, type Source } from '../knowledge/sources';
 import { piecesEffectives } from '../knowledge/config';
 import { citation } from '../knowledge/textes';
 import { r2, fmt } from './num';
+import { jourLocal } from './dates';
 import { moisRetardAssiette, moisRetardMoratoire, interetRetard } from './penalites';
 
 export type TypeChamp = 'montant' | 'nombre' | 'taux' | 'date' | 'texte' | 'bool' | 'choix' | 'table';
@@ -84,7 +85,7 @@ export function echeanceMois(periode: string, jour = 15): string {
   const nm = m === 12 ? 1 : m + 1;
   return `${ny}-${String(nm).padStart(2, '0')}-${String(jour).padStart(2, '0')}`;
 }
-export const aujourdhui = () => new Date().toISOString().slice(0, 10);
+export const aujourdhui = () => jourLocal();
 /** AAAA-MM-JJ → JJ/MM/AAAA. */
 export const fr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d);
 /** Art. 110 bis Loi 004/2003 : un dernier jour non ouvrable (samedi, dimanche) est reporté au premier jour ouvrable suivant.

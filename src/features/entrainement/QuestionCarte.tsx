@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmt } from '../../engine/num';
+import { SaisieNombre } from '../../ui/kit';
 import { fmtSource } from '../../knowledge/sources';
-import { corriger } from '../../knowledge/quiz/tirage';
+import { corriger, parseReponse } from '../../knowledge/quiz/tirage';
 import { MATIERES, NIVEAUX, NOM_REGIME, type Formule, type Question } from '../../knowledge/quiz/types';
 import { Anneau, DUREE_QUESTION, useCompte } from '../../ui/Chrono';
 import { jouerResultat } from '../../ui/son';
@@ -93,7 +94,7 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
 
   const aChoix = q.type === 'qcm' || q.type === 'vraifaux' || q.type === 'cas';
   const nbSaisies = q.etapes?.length ?? 1;
-  const pret = aChoix ? choix !== null : Array.from({ length: nbSaisies }, (_, i) => (saisie[i] ?? '').trim()).every(Boolean);
+  const pret = aChoix ? choix !== null : Array.from({ length: nbSaisies }, (_, i) => Number.isFinite(parseReponse(saisie[i] ?? ''))).every(Boolean);
 
   const tempsRestant = useCompte(finA, !verifie, () => {
     if (verifie) return;
@@ -140,8 +141,8 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
           {q.etapes && <span className="ent-num">{i + 1}</span>}
           <div style={{ flex: 1 }}>
             {q.etapes && <div><b>{e.question}</b></div>}
-            <input inputMode="decimal" placeholder="Votre réponse" value={saisie[i] ?? ''} disabled={verifie}
-              onChange={(ev) => { const s = [...saisie]; s[i] = ev.target.value; setSaisie(s); }} />
+            <SaisieNombre signe label={q.etapes ? `Réponse ${i + 1}` : 'Votre réponse'} placeholder="Votre réponse" valeur={saisie[i] ?? ''} disabled={verifie}
+              onValeur={(v) => { const s = [...saisie]; s[i] = v; setSaisie(s); }} />
             {corrVisible && q.etapes && (
               corriger(q, saisie[i] ?? '', i)
                 ? <div className="tiny" style={{ color: 'var(--ok)' }}>✔ Exact</div>
