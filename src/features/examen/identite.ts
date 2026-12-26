@@ -64,8 +64,8 @@ export interface Autorisation { corps: string; sig: string; admin: string }
 interface CorpsAccord extends Demande { du: string; au: string }
 export interface Examinateur extends Personne { pub: string; sel: string; coffre: Enveloppe; autorisation?: Autorisation; creeLe: string }
 
-export async function inscrire(p: Personne, motDePasse: string): Promise<Examinateur> {
-  const k = await nouvellePaire(), sel = randomBytes(16);
+export async function inscrire(p: Personne, motDePasse: string, paire?: Paire): Promise<Examinateur> {
+  const k = paire ?? (await nouvellePaire()), sel = randomBytes(16);
   return { ...p, pub: k.pub, sel: b64(sel), coffre: await chiffrer(await deriveKey(motDePasse, sel), k.prive), creeLe: new Date().toISOString() };
 }
 export async function deverrouiller(e: Examinateur, motDePasse: string): Promise<JsonWebKey | null> {

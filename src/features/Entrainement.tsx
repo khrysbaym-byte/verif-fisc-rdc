@@ -380,6 +380,7 @@ function Profil({ p, compte, setCompte }: { p: Progression; compte: PF.CompteEnL
             <label className="tiny">Adresse de la plateforme<input placeholder="https://votre-serveur/plateforme" value={url} onChange={(e) => setUrl(e.target.value)} /></label>
             <label className="tiny">Pseudonyme<input value={pseudo} onChange={(e) => setPseudo(e.target.value)} autoComplete="username" /></label>
             <label className="tiny">Mot de passe (10 caractères au moins)<input type="password" value={mdp} onChange={(e) => setMdp(e.target.value)} autoComplete="current-password" /></label>
+            <p className="tiny muted">Mot de passe oublié ? L’administrateur de la plateforme peut vous en donner un nouveau.</p>
             <div className="ent-duo">
               <button className="btn primary" disabled={occupe || !url || !pseudo || !mdp} onClick={() => act(async () => { const c = await PF.connecter(url, pseudo, mdp); setCompte(c); setMdp(''); setMsg({ n: 'ok', t: 'Connecté.' }); })}>Se connecter</button>
               <button className="btn" disabled={occupe || !url || !pseudo || mdp.length < 10} onClick={() => act(async () => { const c = await PF.inscrire(url, pseudo, mdp); setCompte(c); setMdp(''); setMsg({ n: 'ok', t: 'Compte créé (offre gratuite).' }); })}>Créer un compte</button>

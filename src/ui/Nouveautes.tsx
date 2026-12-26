@@ -6,6 +6,7 @@ const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch 
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <p><b>Mot de passe oublié.</b> Un code de secours permet de choisir un nouveau code d’accès sans perdre ses dossiers. Il se crée à la connexion, ou plus haut dans « Sécurité ». L’examinateur confirme son changement de mot de passe avec son code d’accès d’agent.</p>
     <p><b>Examens en ligne : importez vos questions depuis un fichier.</b></p>
     <ol className="pts">
       <li>Onglet Quiz, « Examens en ligne », « Nouvel examen », puis « Questions ».</li>

@@ -10,6 +10,7 @@ import { calme, choisirAnimations } from '../ui/decor/reglage';
 import { Alerte, Card, ChoixFichier, Num, Sources, Txt } from '../ui/kit';
 import { fmt } from '../engine/num';
 import { AdminExamens } from './examen/AdminExamens';
+import { ReglageSecours } from './Secours';
 import { ProfilAgent } from './ProfilAgent';
 
 export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { params: Parametres; onChange: (p: Parametres) => void; onDeconnexion: () => void; onExamens: () => void }) {
@@ -71,6 +72,7 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
           try { setMsg((await changerCode(anc, nouv)) ? { n: 'ok', t: 'Code modifié.' } : { n: 'erreur', t: 'Code actuel incorrect.' }); } catch { setMsg({ n: 'erreur', t: 'Changement interrompu : rien n’a été modifié, l’ancien code reste valable.' }); }
           setAnc(''); setNouv('');
         }}>Modifier le code</button>
+        <ReglageSecours />
       </Card>
 
       <Card title="Affichage">
@@ -84,7 +86,7 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
 
       <Card title="Sauvegarde chiffrée (.vfisc)">
         <p className="tiny">Le fichier est chiffré (AES-256-GCM, PBKDF2) avec un mot de passe propre à la sauvegarde. Il permet de transférer les dossiers vers un autre appareil.</p>
-        <div className="grid"><Txt label="Mot de passe de la sauvegarde" type="password" value={mdp} onChange={setMdp} /></div>
+        <div className="grid"><Txt label="Mot de passe de la sauvegarde" type="password" value={mdp} onChange={setMdp} hint="Oublié ? Tapez ici le code de secours du profil qui a fait la sauvegarde." /></div>
         <div className="row gap wrap">
           <button className="btn primary" onClick={exporter}>Exporter</button>
           <label className="btn">Importer une sauvegarde (.vfisc)<ChoixFichier accept=".vfisc,.json,application/json,application/octet-stream" onFichiers={([f]) => void importer(f)} /></label>
@@ -121,7 +123,7 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
         })}
       </Card>
 
-      <Card title="Nouveautés de la version 9.4"><TexteNouveautes onExamens={onExamens} /></Card>
+      <Card title="Nouveautés"><TexteNouveautes onExamens={onExamens} /></Card>
 
       <Card title="Zone sensible">
         <button className="btn danger" onClick={async () => {

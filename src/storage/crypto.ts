@@ -36,6 +36,19 @@ export async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer
   );
 }
 
+/** Mêmes 256 bits que `deriveKey`, sous une forme qui peut être mise sous clé (code de secours). */
+export async function deriveBrute(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations = PBKDF2_ITERATIONS): Promise<Uint8Array<ArrayBuffer>> {
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, 256));
+}
+export const cleBrute = (u: Uint8Array<ArrayBuffer>) => crypto.subtle.importKey('raw', u, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+
+// Code de secours : 20 signes tirés au hasard parmi 32 (100 bits), sans I, O, 0 ni 1.
+const SIGNES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const nouveauSecours = () => Array.from(randomBytes(20), (x) => SIGNES[x & 31]).join('').match(/.{4}/g)!.join('-');
+/** Code tel qu'il a été tapé → 20 signes, ou `null` s'il est incomplet. */
+export function lireSecours(s: string): string | null { const t = s.toUpperCase().replace(/[^A-Z0-9]/g, ''); return t.length === 20 && [...t].every((x) => SIGNES.includes(x)) ? t : null; }
+
 export interface Enveloppe { v: 1; iv: string; ct: string }
 
 export async function chiffrer(key: CryptoKey, data: unknown): Promise<Enveloppe> {

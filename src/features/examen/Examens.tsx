@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { controler, nouvelExamen, nouvelId, type Examen } from '../../engine/examen';
 import { evaluerCode } from '../../storage/crypto';
-import { ecrire, lire, supprimer } from '../../storage/db';
+import { ecrire, lire, supprimer, verifierAgent } from '../../storage/db';
 import { nomAgent, agentCourant } from '../../state/store';
 import { confirmer } from '../../ui/dialogue';
 import { Alerte, Txt } from '../../ui/kit';
@@ -35,8 +35,8 @@ export function Examens({ onRetour }: { onRetour: () => void }) {
   if (session.salle) return <SalleVue s={session.salle} essai={session.essai} onRetour={() => { setEdite(''); window.setTimeout(charger, 500); window.scrollTo(0, 0); }} />;
   const retour = <button className="btn small" onClick={onRetour}>← Accueil</button>;
   const rejoindre = <button className="ent-action fort" onClick={() => { location.hash = '#examen/'; }}><span>🎓</span><b>Passer un examen</b><small>avec le code de l’examinateur</small></button>;
-  if (!qui) return <div>{retour}<h2 className="h2">Examens en ligne</h2><div className="ent-actions">{rejoindre}</div><Inscription onFait={(e, k) => { majQui(e); poserCle(k); }} /></div>;
-  if (!session.prive) return <div>{retour}<h2 className="h2">Examens en ligne</h2><div className="ent-actions">{rejoindre}</div><Ouverture qui={qui} /></div>;
+  if (!qui) return <div>{retour}<h2 className="h2">Examens en ligne</h2><div className="ent-actions">{rejoindre}</div><Inscription onFait={(e, k) => { majQui(e); garderCopie(e, k); poserCle(k); }} /></div>;
+  if (!session.prive) return <div>{retour}<h2 className="h2">Examens en ligne</h2><div className="ent-actions">{rejoindre}</div><Ouverture qui={qui} onQui={majQui} /></div>;
 
   const commencer = async (ex: Examen, essai: boolean) => {
     setErr('');
@@ -81,13 +81,40 @@ function Inscription({ onFait }: { onFait: (e: Examinateur, k: JsonWebKey) => vo
   }}>
     <h3>Devenir examinateur</h3><p className="tiny muted">Créez vos examens, mettez-les en ligne et suivez vos participants en direct. Votre nom et votre mail seront visibles de vos participants.</p>
     <Txt label="Nom complet" value={nom} onChange={setNom} /><Txt label="Fonction" value={f} onChange={setF} /><Txt label="Adresse mail" type="email" value={mail} onChange={setMail} />
-    <Txt label="Mot de passe d’examinateur" type="password" value={m1} onChange={setM1} hint="8 caractères au moins, lettres et chiffres. Il ne peut pas être retrouvé." /><Txt label="Répéter le mot de passe" type="password" value={m2} onChange={setM2} />
+    <Txt label="Mot de passe d’examinateur" type="password" value={m1} onChange={setM1} hint="8 caractères au moins, lettres et chiffres. En cas d’oubli, votre code d’accès d’agent permet d’en choisir un autre." /><Txt label="Répéter le mot de passe" type="password" value={m2} onChange={setM2} />
     {err && <Alerte niveau="erreur">{err}</Alerte>}<button className="btn primary" style={{ width: '100%', marginTop: 10 }} disabled={busy}>{busy ? 'Inscription…' : 'M’inscrire'}</button></form>;
 }
-function Ouverture({ qui }: { qui: Examinateur }) {
+/** Copie de la clé de l'examinateur dans le coffre chiffré de l'agent : elle sert si le mot de passe d'examinateur est oublié. */
+const COPIE = 'examen.secours';
+const garderCopie = (e: Examinateur, k: JsonWebKey) => void ecrire(COPIE, { pub: e.pub, prive: k }).catch(() => undefined);
+
+function Oubli({ qui, onQui, onRetour }: { qui: Examinateur; onQui: (e: Examinateur) => void; onRetour: () => void }) {
+  const [copie, setCopie] = useState<JsonWebKey | null | undefined>(undefined), [agent, setAgent] = useState(''), [m1, setM1] = useState(''), [m2, setM2] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { lire<{ pub: string; prive: JsonWebKey }>(COPIE).then((x) => setCopie(x?.pub === qui.pub ? x.prive : null)).catch(() => setCopie(null)); }, [qui.pub]);
+  if (copie === undefined) return null;
+  return <form className="card" onSubmit={async (ev) => {
+    ev.preventDefault();
+    const e = evaluerCode(m1)?.replace('Le code', 'Le mot de passe') ?? (m1 !== m2 ? 'Les deux mots de passe sont différents.' : '');
+    setErr(e); if (e) return; setBusy(true);
+    try {
+      if (!(await verifierAgent(agent))) { await new Promise((r) => setTimeout(r, 1500)); setErr('Code d’agent incorrect.'); setBusy(false); return; }
+      const n = await inscrire({ nom: qui.nom, fonction: qui.fonction, mail: qui.mail }, m1, copie ? { pub: qui.pub, prive: copie } : undefined);
+      const x = copie ? { ...qui, sel: n.sel, coffre: n.coffre } : n, k = (await deverrouiller(x, m1))!;
+      onQui(x); garderCopie(x, k); poserCle(k);
+    } catch { setErr('Changement impossible sur cet appareil.'); setBusy(false); }
+  }}>
+    <button type="button" className="btn small" onClick={onRetour}>← Retour</button><h3>Mot de passe d’examinateur oublié</h3><p>{qui.nom}</p>
+    {copie ? <p>Confirmez que c’est bien vous, puis choisissez un nouveau mot de passe. Vos examens, vos résultats et votre accord sont conservés.</p>
+      : <Alerte niveau="alerte">Votre clé d’examinateur date d’avant cette fonction et ne peut pas être retrouvée. Une nouvelle clé sera créée. Vos examens et résultats sont conservés, mais une salle non close ne pourra pas être rouverte{ADMINS_EXAMENS.length ? ', et l’accord de l’administrateur sera à redemander' : ''}.</Alerte>}
+    <Txt label="Votre code d’accès d’agent, ou votre code de secours" type="password" value={agent} onChange={setAgent} /><Txt label="Nouveau mot de passe d’examinateur" type="password" value={m1} onChange={setM1} hint="8 caractères au moins, lettres et chiffres." /><Txt label="Répéter le nouveau mot de passe" type="password" value={m2} onChange={setM2} />
+    {err && <Alerte niveau="erreur">{err}</Alerte>}<button className="btn primary" style={{ width: '100%', marginTop: 10 }} disabled={busy || !agent}>{busy ? 'Changement en cours…' : 'Changer mon mot de passe'}</button></form>;
+}
+function Ouverture({ qui, onQui }: { qui: Examinateur; onQui: (e: Examinateur) => void }) {
+  const [oubli, setOubli] = useState(false);
   const [m, setM] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  return <form className="card" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const k = await deverrouiller(qui, m); setBusy(false); if (k) poserCle(k); else setErr('Mot de passe incorrect.'); }}>
-    <h3>Espace examinateur</h3><p>{qui.nom}</p><Txt label="Mot de passe d’examinateur" type="password" value={m} onChange={setM} />{err && <Alerte niveau="erreur">{err}</Alerte>}<button className="btn primary" style={{ width: '100%', marginTop: 10 }} disabled={busy}>Ouvrir</button></form>;
+  if (oubli) return <Oubli qui={qui} onQui={onQui} onRetour={() => setOubli(false)} />;
+  return <form className="card" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const k = await deverrouiller(qui, m); setBusy(false); if (k) { garderCopie(qui, k); poserCle(k); } else setErr('Mot de passe incorrect.'); }}>
+    <h3>Espace examinateur</h3><p>{qui.nom}</p><Txt label="Mot de passe d’examinateur" type="password" value={m} onChange={setM} />{err && <Alerte niveau="erreur">{err}</Alerte>}<button className="btn primary" style={{ width: '100%', marginTop: 10 }} disabled={busy}>Ouvrir</button><button type="button" className="btn link" style={{ width: '100%' }} onClick={() => setOubli(true)}>Mot de passe oublié ?</button></form>;
 }
 function Accord({ qui, verdict, onAccord }: { qui: Examinateur; verdict: Verdict | null; onAccord: (e: Examinateur) => void }) {
   const [t, setT] = useState(''), [msg, setMsg] = useState(verdict && !verdict.ok && qui.autorisation ? verdict.motif : ''), code = codeDemande(qui);

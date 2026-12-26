@@ -2,7 +2,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { cles, ecrire, lire } from '../../storage/db';
 import type { Examen } from '../../engine/examen';
-import type { Examinateur } from './identite';
+import { empreinte, nettoyer, type Examinateur } from './identite';
 import { ClientParticipant, SalleExaminateur, type SalleSauvee } from './salle';
 import { BusMemoire, DoubleRelais } from './transport';
 
@@ -40,7 +40,9 @@ export async function ouvrirSalle(ex: Examen, qui: Examinateur, k: JsonWebKey, e
   salle = await SalleExaminateur.ouvrir(ex, qui, k, bus ? bus.client() : new DoubleRelais(), sauverSalle, essai);
   change();
 }
-export async function rouvrirSalle(d: SalleSauvee, qui: Examinateur, k: JsonWebKey) { quitterSalle(); salle = await SalleExaminateur.reprendre(d, qui, k, new DoubleRelais(), sauverSalle); change(); }
+export async function rouvrirSalle(d: SalleSauvee, qui: Examinateur, k: JsonWebKey) {
+  if ((await empreinte(qui.pub)) !== nettoyer(d.code).slice(12)) throw new Error('Cette salle a été ouverte avec votre ancienne clé d’examinateur : elle ne peut plus être rouverte. Ses résultats restent consultables.');
+  quitterSalle(); salle = await SalleExaminateur.reprendre(d, qui, k, new DoubleRelais(), sauverSalle); change(); }
 export function quitterSalle(effacer = false) {
   bots.forEach((b) => { clearInterval(b.t); b.p.fermer(); }); bots = [];
   salle?.fermer(effacer); salle = null; bus = null; change();

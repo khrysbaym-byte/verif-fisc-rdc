@@ -70,7 +70,8 @@ Règles de fonctionnement :
 
 ## 5. Sécurité
 
-- **Mot de passe.** Il est enregistré sous forme chiffrée irréversible (`password_hash`). En cas d’oubli, supprimez `admin/data/compte.json` sur le serveur, puis créez un nouveau compte.
+- **Mot de passe d’un utilisateur de la plateforme.** En cas d’oubli : `plateforme/admin.php`, onglet des utilisateurs, « Nouveau mot de passe ». Il s’affiche une seule fois ; transmettez-le à la personne.
+- **Mot de passe administrateur.** Il est enregistré sous forme chiffrée irréversible (`password_hash`). En cas d’oubli, supprimez `admin/data/compte.json` sur le serveur, puis créez un nouveau compte.
 - **Blocage des essais.** Après 5 mots de passe erronés depuis la même adresse, la connexion est bloquée 10 minutes.
 - **Session.** Elle se ferme après 30 minutes d’inactivité.
 - **Protection des formulaires.** Tous les formulaires sont protégés contre les requêtes forgées (jeton CSRF).

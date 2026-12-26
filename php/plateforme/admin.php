@@ -130,6 +130,19 @@ if ($moi && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->prepare('DELETE FROM jetons WHERE utilisateur = ?')->execute([$id]);
             pf_journal($moi['pseudo'], 'compte activé/désactivé', "#$id"); $msg[] = 'Compte mis à jour.';
         }
+        if ($act === 'mdp' && $peut('admin')) {
+            // Mot de passe oublié : un nouveau est tiré au hasard, montré une seule fois ; les appareils connectés sont déconnectés.
+            $id = (int)$_POST['id'];
+            $st = $db->prepare('SELECT pseudo FROM utilisateurs WHERE id = ?'); $st->execute([$id]); $p = $st->fetchColumn();
+            if ($p === false) throw new RuntimeException('Compte introuvable');
+            $signes = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; $n = '';
+            for ($i = 0; $i < 14; $i++) $n .= $signes[random_int(0, strlen($signes) - 1)];
+            $db->prepare('UPDATE utilisateurs SET hash = ? WHERE id = ?')->execute([password_hash($n, PASSWORD_DEFAULT), $id]);
+            $db->prepare('DELETE FROM jetons WHERE utilisateur = ?')->execute([$id]);
+            pf_effacer_echecs('ps:' . mb_strtolower((string)$p));
+            pf_journal($moi['pseudo'], 'mot de passe réinitialisé', "#$id");
+            $msg[] = "Nouveau mot de passe de « $p » : $n  — notez-le maintenant, il ne sera plus affiché.";
+        }
         if ($act === 'abonnement' && $peut('admin')) {
             $exp = (new PaiementManuel())->activer((int)$_POST['id'], (string)$_POST['offre'], (int)$_POST['mois'], trim((string)$_POST['montant']), trim((string)$_POST['reference']), (int)$moi['id']);
             pf_journal($moi['pseudo'], 'abonnement activé (paiement manuel)', '#' . (int)$_POST['id'] . ' ' . $_POST['offre'] . ' jusqu’au ' . $exp);
@@ -253,7 +266,7 @@ $page = $moi ? (string)($_GET['p'] ?? 'questions') : 'connexion';
       <input type="number" name="mois" min="1" max="36" value="1" class="court"> mois
       <input name="montant" placeholder="Montant reçu" class="court"><input name="reference" placeholder="Référence du paiement" class="court">
       <button name="action" value="abonnement">Activer</button></form></td>
-    <td><form method="post"><?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int)$u['id'] ?>"><button name="action" value="actif" class="danger"><?= $u['actif'] ? 'Désactiver' : 'Réactiver' ?></button></form></td>
+    <td><form method="post"><?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int)$u['id'] ?>"><button name="action" value="actif" class="danger"><?= $u['actif'] ? 'Désactiver' : 'Réactiver' ?></button> <button name="action" value="mdp">Nouveau mot de passe</button></form></td>
   </tr><?php endforeach; ?></table></section>
   <section><h2>Derniers paiements enregistrés</h2><table><tr><th>Date</th><th>Utilisateur</th><th>Offre</th><th>Mois</th><th>Montant</th><th>Référence</th><th>Moyen</th></tr>
   <?php foreach ($pay as $p): ?><tr><td><?= h(substr($p['le'], 0, 10)) ?></td><td><?= h($p['pseudo']) ?></td><td><?= h($p['offre']) ?></td><td><?= (int)$p['mois'] ?></td><td><?= h($p['montant']) ?></td><td><?= h($p['reference']) ?></td><td><?= h($p['moyen']) ?></td></tr><?php endforeach; ?></table></section>
