@@ -6,6 +6,8 @@ const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch 
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Version 9.8 : Réglages allégés</h4>
+    <p>Les réglages sont rangés en rubriques. Touchez un titre pour l’ouvrir ou le refermer. Les taux sont classés par impôt.</p>
     <h4>Version 9.7 : préparer 2027</h4>
     <p>Le projet de loi de finances 2027 est résumé dans le Guide, onglet « Réforme 2027 ». Dans Calculs, « Comparer 2026 et 2027 » montre l’effet du nouveau barème, de l’impôt sur les services numériques et du paiement tardif. Ce texte n’est pas confirmé comme loi : vos dossiers gardent les règles de 2026.</p>
     <h4>Version 9.6 : application Android</h4>

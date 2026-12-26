@@ -175,6 +175,14 @@ textarea { resize: vertical; }
 @media (min-width: 800px) { .taux { grid-template-columns: 1fr 260px; align-items: start; } }
 .taux.mod { background: var(--warn-p); }
 details summary { cursor: pointer; font-weight: 600; color: var(--pri2); padding: 4px 0; }
+/* Réglages : rubriques repliées */
+.card.pli { padding: 0; margin: 9px 0; border-radius: 14px; scroll-margin-top: calc(var(--top-h, 60px) + 12px); }
+.pli > summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 60px; list-style: none; color: var(--ink); border-radius: 14px; } .pli > summary::-webkit-details-marker { display: none; }
+.pli > summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--pri); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); transition: transform .2s; } .pli[open] > summary::after { transform: rotate(135deg); }
+.pli-i { flex: none; width: 28px; font-size: 1.25rem; text-align: center; } .pli-t { flex: 1; min-width: 0; } .pli-t h3 { margin: 0; font-size: 1.02rem; } .pli-t small { display: block; margin-top: 2px; font-size: .84rem; font-weight: 400; color: var(--muted); }
+.pli-c { padding: 2px 14px 14px; } .pli[open] > summary { border-radius: 14px 14px 0 0; }
+.pli-g { border-bottom: 1px solid var(--line); } .pli-g > summary { padding: 11px 0; }
+.msg-haut { position: sticky; top: calc(var(--top-h, 60px) + 6px); z-index: 4; background: var(--bg); border-radius: 10px; }
 
 /* Boîte de dialogue intégrée */
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(10, 20, 40, .45); display: grid; place-items: center; padding: 16px; }

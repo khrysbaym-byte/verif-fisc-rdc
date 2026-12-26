@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alerte, Card, Txt } from '../ui/kit';
+import { Alerte, Pli, Txt } from '../ui/kit';
 import { agentCourant, nomAgent, sauverAgent, type Agent } from '../state/store';
 import { renommerProfil, supprimerProfilCourant } from '../storage/db';
 import { confirmer } from '../ui/dialogue';
@@ -10,7 +10,7 @@ export function ProfilAgent({ onSupprime }: { onSupprime: () => void }) {
   const [ok, setOk] = useState('');
   const set = (k: keyof Agent) => (v: string) => { setA({ ...a, [k]: v }); setOk(''); };
   return (
-    <Card title="Mon profil d’agent DGI">
+    <Pli icone="👤" titre="Mon profil d’agent DGI" resume={nomAgent() || 'À compléter'}>
       <Alerte niveau="info">Identification locale. Ces informations signent vos avis, rapports et feuilles de travail ; elles restent chiffrées sur cet appareil.</Alerte>
       <div className="grid">
         <Txt label="Nom" value={a.nom} onChange={set('nom')} />
@@ -36,6 +36,6 @@ export function ProfilAgent({ onSupprime }: { onSupprime: () => void }) {
           onSupprime();
         }}>Supprimer mon profil</button>
       </div>
-    </Card>
+    </Pli>
   );
 }

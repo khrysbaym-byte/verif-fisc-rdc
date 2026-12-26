@@ -1,6 +1,7 @@
 // Application Android : proposée sur le site seulement si le fichier y est déposé (android.json), et dans l'application elle-même pour se mettre à jour.
 import { useEffect, useState } from 'react';
 import { SITE } from '../features/examen/identite';
+import { Pli } from './kit';
 import { VERSION } from './miseAJour';
 
 const FICHIER = 'VERIF-FISC.apk';
@@ -29,13 +30,13 @@ export function LienAndroid() {
 /** Réglages. */
 export function CarteAndroid() {
   const f = useFiche();
-  if (__CIBLE__ === 'native' && /Android/.test(navigator.userAgent)) return <section className="card"><h3>Mise à jour de l’application</h3>
+  if (__CIBLE__ === 'native' && /Android/.test(navigator.userAgent)) return <Pli icone="📱" titre="Mise à jour de l’application" resume={`Version ${VERSION.numero}`}>
     <p>Vous avez la version {VERSION.numero}. Le bouton télécharge la dernière version du site avec votre navigateur. Installez-la par-dessus celle-ci, <b>sans désinstaller</b> : vos dossiers restent en place.</p>
-    <a className="btn primary" style={{ textDecoration: 'none' }} href={SITE + FICHIER} target="_blank" rel="noopener noreferrer">Télécharger la dernière version</a></section>;
+    <a className="btn primary" style={{ textDecoration: 'none' }} href={SITE + FICHIER} target="_blank" rel="noopener noreferrer">Télécharger la dernière version</a></Pli>;
   if (!f || iPhone()) return null;
-  return <section className="card"><h3>Application Android</h3>
+  return <Pli icone="📱" titre="Application Android" resume="Télécharger et installer">
     <p>Version {f.version}, {mo(f.taille)}. Elle fonctionne sans Internet.</p>
     <a className="btn primary" style={{ textDecoration: 'none' }} href={'./' + FICHIER} download={`VERIF-FISC-${f.version}.apk`}>Télécharger l’application Android</a>
     <ol className="pts"><li>Ouvrez le fichier téléchargé.</li><li>Si le téléphone le demande, autorisez votre navigateur à installer des applications.</li><li>Pour une mise à jour, installez par-dessus l’ancienne version, <b>sans désinstaller</b>.</li></ol>
-    <p className="tiny">Les dossiers enregistrés sur le site ne passent pas tout seuls dans l’application Android. Exportez une sauvegarde sur cette page, puis importez-la dans l’application.</p></section>;
+    <p className="tiny">Les dossiers enregistrés sur le site ne passent pas tout seuls dans l’application Android. Exportez une sauvegarde sur cette page, puis importez-la dans l’application.</p></Pli>;
 }

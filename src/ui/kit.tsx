@@ -16,6 +16,16 @@ export function Card({ title, children, actions }: { title?: ReactNode; children
   );
 }
 
+/** Rubrique repliée : le contenu reste monté, donc une saisie en cours n'est pas perdue quand on la referme. */
+export function Pli({ icone, titre, resume, id, children }: { icone: string; titre: string; resume?: ReactNode; id?: string; children: ReactNode }) {
+  return (
+    <details className="card pli" id={id}>
+      <summary><span className="pli-i" aria-hidden="true">{icone}</span><span className="pli-t"><h3>{titre}</h3>{resume && <small>{resume}</small>}</span></summary>
+      <div className="pli-c">{children}</div>
+    </details>
+  );
+}
+
 export function Sources({ sources }: { sources: Source[] }) {
   return (
     <div className="src">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ecrire, lire } from '../../storage/db';
 import { confirmer } from '../../ui/dialogue';
-import { Alerte, Card } from '../../ui/kit';
+import { Alerte, Pli } from '../../ui/kit';
 import { accorder, ADMINS_EXAMENS, lireDemande, nouvellePaire, type Demande, type Paire } from './identite';
 
 interface Accepte { nom: string; fonction: string; mail: string; le: string; code: string }
@@ -11,7 +11,7 @@ export function AdminExamens() {
   useEffect(() => { lire<Paire>('examen.admin').then((x) => setCle(x ?? null)).catch(() => undefined); lire<Accepte[]>('examen.acceptes').then((x) => setOk(x ?? [])).catch(() => undefined); }, []);
   const copier = async (x: string) => { try { await navigator.clipboard.writeText(x); setMsg('Copié.'); } catch { setMsg('Sélectionnez le texte et copiez-le.'); } };
   const inscrit = !!cle && ADMINS_EXAMENS.includes(cle.pub);
-  return <Card title="Administrateur des examens">
+  return <Pli icone="🎓" titre="Administrateur des examens" resume="Accepter les examinateurs">
     {!cle ? <><p className="tiny">L’administrateur accepte les examinateurs. Cette action crée une clé secrète, gardée chiffrée dans votre profil, et un code public à inscrire dans l’application.</p>
       <button className="btn" onClick={async () => { if (!(await confirmer('Créer la clé d’administrateur des examens sur cet appareil ? Faites ensuite une sauvegarde chiffrée : sans elle, la clé est perdue avec l’appareil.', 'Créer', false))) return; const k = await nouvellePaire(); await ecrire('examen.admin', k); setCle(k); }}>Devenir administrateur des examens</button></>
       : <>
@@ -25,5 +25,5 @@ export function AdminExamens() {
         {ok.length > 0 && <><h4>Examinateurs acceptés</h4>{ok.map((x) => <div key={x.code} className="row between gap" style={{ padding: '6px 0', borderBottom: '1px solid var(--line)' }}><span><b>{x.nom}</b><div className="tiny muted">{x.fonction} – {new Date(x.le).toLocaleDateString('fr-FR')}</div></span><button className="btn small" onClick={() => void copier(x.code)}>Copier l’accord</button></div>)}</>}
       </>}
     {msg && <p className="tiny">{msg}</p>}
-  </Card>;
+  </Pli>;
 }
