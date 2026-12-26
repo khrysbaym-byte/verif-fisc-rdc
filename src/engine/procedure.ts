@@ -1,4 +1,4 @@
-import { ajouterJours, ajouterMois, finDelaiJours, jourLocal } from './dates';
+import { ajouterJours, ajouterMois, finDelaiJours, jourLocal, alerteFerie } from './dates';
 // Contrôles de procédure (Loi 004/2003 telle que présentée dans les cours, NS 101, JJL).
 
 export interface DonneesProcedure {
@@ -74,7 +74,7 @@ export function controlerProcedure(d: DonneesProcedure, delais: { avis: number; 
   // Après notification
   if (d.notification) {
     const recep = d.avisRecuContribuable || d.notification;
-    c.push({ niveau: 'info', texte: `Procédure contradictoire : observations motivées du contribuable attendues jusqu’au ${jj(finDelaiJours(recep, delais.observations))} (${delais.observations} jours à compter du premier jour ouvrable qui suit la réception ; un dernier jour non ouvrable est reporté ; jours fériés à vérifier). À calculer sur la date réelle de réception de l’avis.`, source: 'Art. 37 et 110 bis Loi 004/2003 ; annexe 1' });
+    c.push({ niveau: 'info', texte: `Procédure contradictoire : observations motivées du contribuable attendues jusqu’au ${jj(finDelaiJours(recep, delais.observations))} (${delais.observations} jours à compter du premier jour ouvrable qui suit la réception ; un dernier jour non ouvrable est reporté ; jours fériés à vérifier${alerteFerie(finDelaiJours(recep, delais.observations)) ? ' : ' + alerteFerie(finDelaiJours(recep, delais.observations)) : ''}). À calculer sur la date réelle de réception de l’avis.`, source: 'Art. 37 et 110 bis Loi 004/2003 ; annexe 1' });
   }
   return c;
 }

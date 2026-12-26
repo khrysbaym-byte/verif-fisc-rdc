@@ -4,7 +4,7 @@ import { impotProgressif, liquiderSalaire } from './ipr';
 import { r2 } from './num';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise,
-  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois, echeanceReportee, fr,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois, echeanceReportee, alerteFerie, fr,
 } from './controle';
 
 const DECL = (impot: string) => [
@@ -160,6 +160,7 @@ function calculerPE(v: Valeurs, ctx: Contexte) {
   const p1 = n(v, 'paye1'), p2 = n(v, 'paye2');
   const lim1 = echeanceReportee(`${an + 1}-01-31`), lim2 = echeanceReportee(`${an + 1}-04-30`);
   const ref = ctx.dateControle || aujourdhui();
+  if (alerteFerie(lim2)) etapes.push({ libelle: '2e quotité. ' + alerteFerie(lim2), resultat: 'à vérifier', textes: ['L004.110bis'], alerte: true });
   if (decl > 0 && ((ref > lim1 && renseigne(v, 'paye1') && p1 + 0.5 < dq1) || s(v, 'datePaiement1') > lim1)) m.push({ id: 'q1', gravite: 'majeur', libelle: '1re quotité (60 %) non payée ou tardive', faits: `1re quotité due ${F(dq1)} au ${fr(lim1)} ; payé ${F(p1)}${s(v, 'datePaiement1') ? ' le ' + fr(s(v, 'datePaiement1')) : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; majoration de 2 % par mois de retard, tout mois commencé compté (art. 91).', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de recouvrement à calculer sur le montant payé en retard.' });
   if (decl > 0 && ((ref > lim2 && renseigne(v, 'paye2') && p1 + p2 + 0.5 < decl) || s(v, 'datePaiement2') > lim2)) m.push({ id: 'q2', gravite: 'majeur', libelle: '2e quotité (40 %) non payée ou tardive', faits: `Solde dû ${F(r2(decl - dq1))} au ${fr(lim2)} ; payé ${F(p2)}${s(v, 'datePaiement2') ? ' le ' + fr(s(v, 'datePaiement2')) : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; art. 91.', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de 2 % par mois de retard.' });
   if (decl > 0 && ref > lim1 && !(renseigne(v, 'paye1') && renseigne(v, 'paye2')) && !(p1 >= decl)) etapes.push({ libelle: 'Quotité payée non saisie : retard de paiement non vérifiable pour cette quotité', resultat: 'à compléter', textes: ['L23052.57quater'], alerte: true });

@@ -121,9 +121,11 @@ export function OngletProcedure({ d, maj, params }: P) {
             <li>Observations motivées : 20 jours à compter du premier jour ouvrable qui suit la réception de l’avis (art. 37 et 110 bis), soit le {finDelaiJours(d.notification, 20).split('-').reverse().join('/')} si l’avis est reçu le jour de la notification.</li>
             <li>Après mise en recouvrement : paiement dans les 15 jours de la réception de l’AMR.</li>
             <li>Réclamation : trois mois à partir de la déclaration ou de la réception de l’AMR, sous peine de déchéance (art. 104). Exemple pour un AMR reçu le jour de la notification : {finDelaiMois(d.notification, 3).split('-').reverse().join('/')}.</li>
+            <li>Rejet de la réclamation (décision, ou silence de trois mois) : recours devant la Cour administrative d’appel dans les trois mois, sous peine de déchéance (art. 105 et 108).</li>
+            <li>Jours fériés : la date limite passe au premier jour ouvrable suivant (art. 110 bis). L’application ne déplace la date que pour les samedis et dimanches.</li>
             <li>Sursis de recouvrement : versement d’un dixième du supplément contesté ; exclu en cas de taxation d’office (art. 110).</li>
           </ul>
-          <Sources sources={[{ doc: 'CI2023', loc: 'p. 440, 473, 477', art: 'art. 37, 104, 110 Loi 004/2003' }, { doc: 'JJL' }]} />
+          <Sources sources={[{ doc: 'CI2023', loc: 'p. 440, 454, 473 à 478', art: 'art. 37, 60, 104, 105, 108, 110, 110 bis Loi 004/2003' }, { doc: 'JJL' }]} />
         </Card>
       )}
     </>

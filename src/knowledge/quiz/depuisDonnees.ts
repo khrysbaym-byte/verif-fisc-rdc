@@ -75,7 +75,8 @@ export function questionsDepuisTaux(): Question[] {
     const bonne = afficherTaux(t);
     // distracteurs : autres valeurs de même unité, d'abord du même impôt
     const memes = ok.filter((u) => u.id !== t.id && u.unite === t.unite).map(afficherTaux);
-    const pool = [...new Set(memes)].filter((x) => x !== bonne);
+    // les délais en mois sont presque tous de trois mois : on complète pour garder de vrais choix
+    const pool = [...new Set([...memes, ...(t.unite === 'mois' ? ['1 mois', '2 mois', '6 mois', '12 mois'] : [])])].filter((x) => x !== bonne);
     if (pool.length < 2) continue;
     const r = alea(graineDe(t.id));
     const distr = melanger(r, pool).slice(0, 3);

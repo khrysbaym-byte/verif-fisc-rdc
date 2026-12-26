@@ -5,7 +5,7 @@ import { r2, fmt } from './num';
 import { redevanceMiniere, superprofits, penaliteDOV, CATEGORIES_REDEVANCE, type CategorieRedevance } from './minier';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Champ,
-  n, s, b, ouiNon, renseigne, lignes, ln, controlePieces, echeanceReportee, aujourdhui, verdict, manquantes, SOURCES_TEXTES,
+  n, s, b, ouiNon, renseigne, lignes, ln, controlePieces, echeanceReportee, alerteFerie, aujourdhui, verdict, manquantes, SOURCES_TEXTES,
 } from './controle';
 
 const VCB: { id: string; cat: CategorieRedevance }[] = CATEGORIES_REDEVANCE.filter((c) => c.taux > 0).map((c) => ({ id: 'vcb.' + c.id, cat: c.id }));
@@ -123,7 +123,7 @@ export const MODULE_MINIER: Module = {
     }
     if (ouiNon(v, 'deposee') === false) {
       const lim = echeanceReportee(`${Number(ctx.periode.slice(0, 4)) + 1}-04-30`);
-      if ((ctx.dateControle || aujourdhui()) > lim) m.push({ id: 'non-depot', gravite: 'majeur', libelle: 'Défaut de déclaration IBP', faits: `Aucune déclaration IBP souscrite pour l’exercice ${ctx.periode} (échéance ${lim.split('-').reverse().join('/')}).`, droit: 'Procédure de droit commun (art. 224 du Code minier) : relance valant mise en demeure (art. 5 Loi 004/2003), puis taxation d’office (art. 41-42), majoration de 50 % (100 % en récidive) et intérêt de 2 % par mois plafonné à 50 % (art. 89).', textes: ['CM.224', 'L004.5', 'L004.41', 'L004.42', 'L004.89'], consequence: 'Bases à reconstituer d’office.', procedure: 'office' });
+      if ((ctx.dateControle || aujourdhui()) > lim) m.push({ id: 'non-depot', gravite: 'majeur', libelle: 'Défaut de déclaration IBP', faits: `Aucune déclaration IBP souscrite pour l’exercice ${ctx.periode} (échéance ${lim.split('-').reverse().join('/')}).${alerteFerie(lim) ? ' ' + alerteFerie(lim) + '.' : ''}`, droit: 'Procédure de droit commun (art. 224 du Code minier) : relance valant mise en demeure (art. 5 Loi 004/2003), puis taxation d’office (art. 41-42), majoration de 50 % (100 % en récidive) et intérêt de 2 % par mois plafonné à 50 % (art. 89).', textes: ['CM.224', 'L004.5', 'L004.41', 'L004.42', 'L004.89'], consequence: 'Bases à reconstituer d’office.', procedure: 'office' });
     }
     m.push({ id: 'min.articulation', gravite: 'information', libelle: 'Articulation Code minier / Loi n° 23/053', faits: 'La Loi n° 23/053 (art. 152) abroge des textes auxquels renvoie le Code minier (art. 244 bis, 247 bis), qui pose un régime exclusif (art. 220) et une stabilité (art. 276).', droit: 'Point signalé sans trancher : les deux lectures sont à apprécier par le service avant redressement.', textes: ['CM.220', 'CM.276'], consequence: 'Aucun montant calculé sur ce point.' });
 

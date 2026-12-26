@@ -182,7 +182,7 @@ export const QUESTIONS_REDIGEES: Question[] = [
     'Un AMR a été émis le 10 mars 2012. Aucun acte interruptif n’est intervenu depuis.',
     'L’Administration peut-elle encore recouvrer l’impôt en 2026 ?',
     'Quelle réponse est exacte ?',
-    ['Oui, la créance fiscale est imprescriptible', 'Non : la prescription est acquise après quinze ans (10 mars 2027 ici, donc encore possible en 2026)', 'Non : prescription de cinq ans', 'Oui, mais seulement le principal'], 1,
+    ['Oui, la créance fiscale est imprescriptible', 'Oui, jusqu’au 10 mars 2027 : la prescription est de quinze ans', 'Non : prescription de cinq ans', 'Non : prescription de dix ans'], 1,
     ['Art. 73 : prescription du recouvrement après 15 ans à compter du dépôt de la déclaration ou de l’émission de l’AMR ; interruption par reconnaissance de dette, mise en demeure, commandement, poursuites, mesures conservatoires, action en justice.', 'AMR du 10/03/2012 : prescription au 10/03/2027 ; en 2026, le recouvrement reste possible.'],
     L004('73', 459)),
   cas('cf.nif', 'procedure', 1,

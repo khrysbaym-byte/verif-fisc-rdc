@@ -133,17 +133,17 @@ export const CALCS: Calc[] = [
         alertes: [{ niveau: 'info', t: `Seuil mensuel du plafond (calcul exact) : ${fmt(IPR.seuilPlafond(taux(p, 'ipr.plafond')))} FC. Le cours imprime 6.945.000 FC (écart signalé).` }] };
     } },
   { id: 'ipr.salarie', groupe: 'IPR / IRPP / IERE', titre: 'Liquidation d’une rémunération (logement, transport, QPO, IERE)',
-    sources: [{ doc: 'SP1', loc: 'chap. 3' }, { doc: 'ANX1', loc: 'point V' }, { doc: 'SERIE_A', loc: 'cas expatrié' }],
+    sources: [{ doc: 'SP1', loc: 'chap. 3' }, { doc: 'ANX1', loc: 'point V' }, { doc: 'SERIE_A', loc: 'cas expatrié' }, { doc: 'CI2023', loc: 'p. 99 et 179', art: 'art. 48 O.-L. 69/009 ; art. 6 O.-L. 69/007' }, { doc: 'CM2018', loc: 'JO 3/05/2018, p. 139', art: 'art. 244 bis' }],
     champs: () => [
       { k: 'brut', l: 'Salaires, primes et avantages imposables (hors logement/transport)' }, { k: 'log', l: 'Indemnité de logement versée' },
       { k: 'trans', l: 'Indemnité de transport versée' }, { k: 'tarif', l: 'Tarif d’une course (taxi cadres / bus autres)' }, { k: 'soins', l: 'Soins médicaux exagérés (part imposable)' },
-      { k: 'exp', l: 'Statut', choix: [{ v: 'nat', l: 'National' }, { v: 'exp', l: 'Expatrié' }, { v: 'expmin', l: 'Expatrié – code minier' }], def: 'nat' }, { k: 'smig', l: 'SMIG du pays d’origine (expatrié, base minimale)' }],
+      { k: 'exp', l: 'Statut', choix: [{ v: 'nat', l: 'National' }, { v: 'exp', l: 'Expatrié' }, { v: 'expmin', l: 'Expatrié – code minier, 10 premières années du projet' }, { v: 'expmin11', l: 'Expatrié – code minier, après 10 ans' }, { v: 'expmincours', l: 'Expatrié – code minier, valeur du cours (10 %)' }], def: 'nat' }, { k: 'smig', l: 'SMIG du pays d’origine (expatrié, base minimale)' }],
     calcul: (v, p) => {
       const trLegal = IPR.transportLegal(n(v, 'tarif'), taux(p, 'ipr.jours.transport'), taux(p, 'ipr.transport.courses'));
       const trExc = Math.max(0, n(v, 'trans') - trLegal);
-      const exp = v.exp === 'exp' || v.exp === 'expmin';
+      const exp = String(v.exp ?? '').startsWith('exp');
       const r = IPR.liquiderSalaire({ brutImposable: n(v, 'brut'), logement: n(v, 'log'), transportExcedent: trExc, soinsExcedent: n(v, 'soins'), expatrie: exp, smigPaysOrigine: n(v, 'smig') || undefined },
-        { qpo: taux(p, 'ipr.qpo'), plafond: taux(p, 'ipr.plafond'), iere: v.exp === 'expmin' ? taux(p, 'iere.minier') : taux(p, 'iere.taux') });
+        { qpo: taux(p, 'ipr.qpo'), plafond: taux(p, 'ipr.plafond'), iere: v.exp === 'expmin' ? taux(p, 'iere.taux') / 2 : v.exp === 'expmincours' ? taux(p, 'iere.minier') : taux(p, 'iere.taux') });
       return { resultats: [
         { l: 'Logement extra-légal (au-delà de 30 % du brut)', v: r.logementImposable }, { l: 'Transport légal (tarif × jours × courses)', v: trLegal }, { l: 'Transport extra-légal', v: r2(trExc) },
         { l: 'Rémunération brute imposable', v: r.brutRetenu }, { l: 'Cotisation CNSS (QPO)', v: r.qpo }, { l: 'Base IPR', v: r.baseIPR },
@@ -258,10 +258,13 @@ export const CALCS: Calc[] = [
       }
       return { table: { cols: ['Année', 'Taux', 'Dotation', 'Cumul', 'VNC', 'Note'], rows: tab.map((a) => [a.annee, pctCourt(a.taux), a.dotation, a.cumul, a.vnc, a.note ?? '']) }, alertes: al };
     } },
-  { id: 'reeval', groupe: 'Amortissements et provisions', titre: 'Amende pour défaut de réévaluation',
-    sources: [{ doc: 'SP2', loc: 'chap. 6', art: 'art. 20 O.-L. 89-017' }],
-    champs: () => [{ k: 'val', l: 'Valeur des immobilisations non réévaluées' }, { k: 'rec', l: 'Infraction', choix: [{ v: 'non', l: 'Première infraction (2 %)' }, { v: 'oui', l: 'Récidive (4 %)' }], def: 'non' }],
-    calcul: (v, p) => ({ resultats: [{ l: 'Amende', v: AM.amendeReevaluation(n(v, 'val'), v.rec === 'oui', { normal: taux(p, 'reeval.amende'), recidive: taux(p, 'reeval.amende.recidive') }), fort: true }] }) },
+  { id: 'reeval', groupe: 'Amortissements et provisions', titre: 'Défaut de réévaluation (astreinte ou ancienne amende)',
+    sources: [{ doc: 'CI2023', loc: 'p. 159', art: 'art. 20 O.-L. 89-017 (mod. LF n° 22/071)' }, { doc: 'SP2', loc: 'chap. 6', art: 'art. 20 O.-L. 89-017' }],
+    champs: () => [{ k: 'regime', l: 'Texte applicable', choix: [{ v: 'astreinte', l: 'Exercices 2023 à 2025 : astreinte par jour' }, { v: 'ancien', l: 'Avant 2023 : amende du cours (à confirmer)' }], def: 'astreinte' }, { k: 'jours', l: 'Jours écoulés jusqu’à la régularisation (astreinte)' }, { k: 'val', l: 'Valeur des immobilisations non réévaluées (ancienne amende)' }, { k: 'rec', l: 'Infraction (ancienne amende)', choix: [{ v: 'non', l: 'Première infraction (2 %)' }, { v: 'oui', l: 'Récidive (4 %)' }], def: 'non' }],
+    calcul: (v, p) => v.regime !== 'ancien' ? {
+      resultats: [{ l: 'Astreinte : jours × ' + fmt(taux(p, 'reeval.astreinte'), 0) + ' FC', v: r2(Math.max(0, n(v, 'jours')) * taux(p, 'reeval.astreinte')), fort: true }],
+      alertes: [{ niveau: 'info', t: 'O.-L. 89-017 abrogée à partir de 2026 (art. 152 Loi n° 23/053).' }],
+    } : ({ resultats: [{ l: 'Amende', v: AM.amendeReevaluation(n(v, 'val'), v.rec === 'oui', { normal: taux(p, 'reeval.amende'), recidive: taux(p, 'reeval.amende.recidive') }), fort: true }] }) },
   { id: 'minier', groupe: 'Amortissements et provisions', titre: 'Provisions minières (art. 257, 258 et 258 bis Code minier)',
     sources: [{ doc: 'SP2', loc: 'diapos 72-73' }, { doc: 'CM2018', loc: 'JO 3/05/2018, p. 145-146', art: 'art. 257, 258, 258 bis' }, { doc: 'RM2018', art: 'art. 410' }],
     champs: () => [

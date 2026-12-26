@@ -147,10 +147,11 @@ export const FICHES: Fiche[] = [
     ], sources: [{ doc: 'NOTIONS', loc: 'diapo 11', art: 'art. 31 Loi 004/2003' }, { doc: 'NS101', loc: '§ 1.3.2' }] },
   { id: 'ctl.degres', theme: 'Types de contrôle', titre: 'Contrôle au 1er degré et contre-vérification (2nd degré)',
     points: [
-      '1er degré : contrôle ordinaire (sur pièces et sur place). Un exercice déjà contrôlé ne peut plus être vérifié au 1er degré ; la vérification générale est unique au 1er degré.',
-      '2nd degré (contre-vérification) : exception, uniquement dans les 2 conditions strictes de l’article 45 — agissements frauduleux révélés dans une instance sanctionnée par une décision judiciaire, ou à la suite d’une enquête destinée à établir la réalité des faits dénoncés.',
+      '1er degré : contrôle ordinaire (sur pièces et sur place). Un impôt déjà contrôlé sur place pour un exercice ne peut plus être vérifié au 1er degré ; la vérification générale est unique au 1er degré.',
+      '2nd degré (contre-vérification) : exception, dans les 2 cas de l’article 45 — agissements frauduleux révélés dans une instance sanctionnée par une décision judiciaire, ou à la suite d’une enquête destinée à établir la réalité des faits dénoncés (avis d’enquête fiscale signé par le responsable du service compétent).',
+      'L’interdiction ne joue pas non plus si le premier contrôle a porté sur une période inférieure à un exercice fiscal ou s’est limité à un groupe d’opérations (art. 45, dernier alinéa).',
       'La contre-vérification ne se répète pas : un exercice contre-vérifié est verrouillé.',
-    ], sources: [{ doc: 'NOTIONS', loc: 'diapos 12-13', art: 'art. 45 Loi 004/2003' }, { doc: 'NS0025' }] },
+    ], sources: [{ doc: 'CI2023', loc: 'p. 444', art: 'art. 45 Loi 004/2003' }, { doc: 'NOTIONS', loc: 'diapos 12-13', art: 'art. 45 Loi 004/2003' }, { doc: 'NS0025' }] },
   // ------------------------------------------------------------------ PROCÉDURE
   { id: 'proc.ordre', theme: 'Procédure du contrôle sur place', titre: 'Ordre de vérification et avis de vérification',
     points: [
@@ -187,10 +188,13 @@ export const FICHES: Fiche[] = [
     ], sources: [{ doc: 'JJL' }, { doc: 'SERIE_D', loc: 'motivation de la procédure (IM taxé d’office, art. 41)' }] },
   { id: 'proc.rappel', theme: 'Procédure de redressement', titre: 'Délai de reprise (droit de rappel) et prescription',
     points: [
-      'Le droit de rappel a été réduit de dix à cinq ans ; la prescription (recouvrement) de trente à quinze ans.',
+      'Droit de rappel (art. 43) : exercice en cours et quatre années précédentes. Il était de dix ans auparavant (JJL).',
+      'Exceptions (art. 43) : crédit de TVA dont le remboursement est demandé et déficit reportable déduit dans la période : l’Administration peut remonter plus loin pour les vérifier.',
+      'Le délai de rappel est interrompu par la notification de redressement, la déclaration ou tout acte reconnaissant l’impôt, ou la notification d’un procès-verbal de constat d’infraction (art. 43).',
+      'Prescription du recouvrement (art. 73) : quinze ans à compter du dépôt de la déclaration ou de l’émission de l’AMR. Elle était de trente ans auparavant (JJL).',
       'Le contrôle (sur pièces ou sur place) ne peut s’exercer que dans le délai de reprise.',
-      'La prescription du recouvrement est interrompue par tout acte de poursuite (mise en demeure, commandement…) ; une nouvelle prescription court après le dernier acte interruptif.',
-    ], sources: [{ doc: 'JJL' }] },
+      'La prescription du recouvrement est interrompue par tout acte de poursuite (mise en demeure, commandement…) ou de reconnaissance de la dette ; une nouvelle prescription court après le dernier acte interruptif.',
+    ], sources: [{ doc: 'CI2023', loc: 'p. 443 et 459', art: 'art. 43 et 73 Loi 004/2003' }, { doc: 'JJL' }] },
   // ------------------------------------------------------------------ PÉNALITÉS
   { id: 'pen.assiette', theme: 'Pénalités', titre: 'Pénalités d’assiette (art. 89)',
     points: [
@@ -214,8 +218,8 @@ export const FICHES: Fiche[] = [
       'Si le redevable ne fournit pas les renseignements demandés pendant plus de 20 jours, sa réclamation est rejetée.',
       'Computation (art. 110 bis) : départ le 1er jour ouvrable suivant l’accusé de réception ; prorogation si le dernier jour est non ouvrable.',
       'Décision (art. 105) : notifiée dans les trois mois de la réception de la réclamation ; l’absence de décision vaut rejet.',
-      'Dégrèvement : décision du Directeur Général au-delà de 500 000 000 FC ; Directeur urbain ou provincial entre 50 000 000 et 500 000 000 FC (Centres des impôts) (JJL).',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 473-478', art: 'art. 104, 105, 110, 110 bis Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX' }] },
+      'Dégrèvement, autorité compétente (art. 105 bis, mod. LF n° 21/029) : Directeur Général au-delà de 10 000 000 000 FC ; Directeur des Grandes Entreprises jusqu’à 10 000 000 000 FC ; Directeur urbain ou provincial de 100 000 000 à 10 000 000 000 FC pour les Centres des impôts ; Chef de Centre des impôts en dessous de 100 000 000 FC ; Directeur urbain ou provincial pour les Centres d’impôts synthétiques. Les seuils du cours JJL (50 et 500 millions) reprennent un texte antérieur.',
+    ], sources: [{ doc: 'CI2023', loc: 'p. 473-478', art: 'art. 104 à 106, 110, 110 bis Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX' }] },
   { id: 'ctx.sursis', theme: 'Contentieux de l’imposition', titre: 'Sursis de recouvrement',
     points: [
       'Accordé à la demande du redevable lorsque la réclamation porte sur un supplément d’impôt.',
@@ -225,33 +229,35 @@ export const FICHES: Fiche[] = [
     ], sources: [{ doc: 'CI2023', loc: 'p. 477', art: 'art. 110 Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX' }] },
   { id: 'ctx.recours', theme: 'Contentieux de l’imposition', titre: 'Recours juridictionnel et réexamen',
     points: [
-      'Recours devant la Cour d’appel (art. 108) dans les 6 mois de la notification de la décision, ou de l’expiration du délai de décision ; copie intégrale du dossier de réclamation ; aucun moyen nouveau.',
+      'Recours devant la Cour administrative d’appel (art. 108, mod. LF n° 20/020) : sous peine de déchéance, trois mois à partir de la notification de la décision ou, en l’absence de décision, de l’expiration du délai de l’art. 105 (trois mois). Aucune demande nouvelle. Les « 6 mois » et la « Cour d’appel » des cours reprennent un texte antérieur.',
+      'Pourvoi en cassation ouvert contre les arrêts de la Cour administrative d’appel (art. 109).',
+      'Pratique (cours) : joindre la copie intégrale du dossier de réclamation.',
       'Seules les pièces produites lors de la réclamation peuvent être invoquées devant le juge.',
       'Réexamen (art. 109 bis) : en cas d’erreur sur le fondement légal, le Ministre des Finances autorise le réexamen ; l’Administration dispose de 3 mois pour notifier sa nouvelle décision.',
       'Dégrèvement d’office : erreur matérielle ou double emploi, même après expiration du délai de réclamation.',
-    ], sources: [{ doc: 'JJL' }, { doc: 'CTX', art: 'art. 108, 109 bis' }] },
+    ], sources: [{ doc: 'CI2023', loc: 'p. 476', art: 'art. 108, 109 et 109 bis Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX', art: 'art. 108, 109 bis' }] },
   // ------------------------------------------------------------------ RECOUVREMENT
   { id: 'rec.amr', theme: 'Recouvrement', titre: 'Recouvrement spontané et avis de mise en recouvrement',
     points: [
       'Impôts déclarés : payés au dépôt de la déclaration (art. 57) ; à défaut, mise en demeure de payer sous 8 jours.',
       'Suppléments établis par l’Administration : avis de mise en recouvrement (AMR) signé par le Receveur, mentionnant l’identification, la nature de l’impôt, la base, le principal, les pénalités et le délai de paiement.',
       'Paiement dans les 15 jours de la réception de l’AMR, sous peine de recouvrement forcé.',
-    ], sources: [{ doc: 'JJL', loc: 'procédures de recouvrement', art: 'art. 57 et s. Loi 004/2003' }] },
+    ], sources: [{ doc: 'CI2023', loc: 'p. 453 à 455', art: 'art. 57 à 60 et 64 Loi 004/2003' }, { doc: 'JJL', loc: 'procédures de recouvrement', art: 'art. 57 et s. Loi 004/2003' }] },
   { id: 'rec.force', theme: 'Recouvrement', titre: 'Recouvrement forcé et actes de l’huissier',
     points: [
       'À défaut de paiement de l’AMR dans les 15 jours ou dans les 8 jours de la mise en demeure : poursuites.',
       'Commandement de payer dans les 8 jours ; puis avis à tiers détenteur, saisies (procès-verbal de saisie), récolement, carence, fermeture d’établissement (art. 66).',
       'Vente : au moins 8 jours après la signification du procès-verbal de saisie.',
-      'Contestation des poursuites : voir cours Contentieux du recouvrement (art. 72).',
-    ], sources: [{ doc: 'JJL' }, { doc: 'HUISSIER', art: 'art. 66' }, { doc: 'CTX_RECOUV', art: 'art. 72' }] },
+      'Contestation des poursuites (art. 72) : réclamation au Receveur, qui se prononce dans les huit jours ; puis, sous peine de forclusion, Tribunal administratif dans un délai d’un mois.',
+    ], sources: [{ doc: 'CI2023', loc: 'p. 455 à 458', art: 'art. 64 à 69 et 72 Loi 004/2003' }, { doc: 'JJL' }, { doc: 'HUISSIER', art: 'art. 66' }, { doc: 'CTX_RECOUV', art: 'art. 72' }] },
   // ------------------------------------------------------------------ CHARGES
   { id: 'chg.43bis', theme: 'Charges et prix de transfert', titre: 'Rémunérations de services versées à une entité étrangère liée (art. 43 bis ICR)',
     points: [
-      'Admises en charges à la triple condition : 1° réalité du service clairement démontrée ; 2° service ne pouvant être rendu en RDC ; 3° rémunération correspondant à la valeur réelle du service.',
+      'Admises en charges à la triple condition : 1° réalité du service clairement démontrée ; 2° service ne pouvant être rendu en RDC ; 3° rémunération correspondant à celle pratiquée dans les transactions identiques entre entreprises indépendantes (art. 43 bis A, mod. LF n° 17/005 ; le cours reprend l’ancienne rédaction : « valeur réelle du service »).',
       'Art. 31 bis al. 1 : pour les sociétés dépendantes (ou contrôlant) d’entreprises hors RDC, les paiements assimilables à des actes anormaux de gestion sont des transferts de bénéfices imposables à l’IBP.',
-      'Art. 31 bis al. 5 : intérêts payés à l’étranger aux associés ou personnes liées déductibles seulement si le principal est remboursé dans les cinq ans et si le taux ne dépasse pas le taux moyen interbancaire international du mois de versement.',
+      'Art. 43 bis C (LF n° 17/005) : intérêts payés à l’étranger aux associés ou personnes liées déductibles seulement si le principal est remboursé dans les cinq ans et si le taux ne dépasse pas la moyenne annuelle des taux effectifs des établissements de crédit du pays de l’entreprise prêteuse. Le cours cite l’art. 31 bis al. 5 et le taux interbancaire international : ancienne rédaction.',
       'Sociétés de droit étranger (art. 72 et 73 ICR) : frais du siège à l’étranger et frais sans lien avec l’établissement congolais non déductibles.',
-    ], sources: [{ doc: 'SP1', loc: 'diapos 84-86' }, { doc: 'SP2', loc: 'diapo 47' }] },
+    ], sources: [{ doc: 'CI2023', loc: 'p. 78, 86 à 88 et 114', art: 'art. 31 bis, 43 bis A et C, 72 et 73 O.-L. 69/009' }, { doc: 'SP1', loc: 'diapos 84-86' }, { doc: 'SP2', loc: 'diapo 47' }] },
   { id: 'pt.delimitation', theme: 'Charges et prix de transfert', titre: 'Prix de transfert : délimitation de la transaction (5 étapes)',
     points: [
       '1) identifier les dispositions contractuelles de la transaction ;',

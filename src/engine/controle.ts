@@ -4,7 +4,7 @@ import { fmtSource, type Source } from '../knowledge/sources';
 import { piecesEffectives } from '../knowledge/config';
 import { citation } from '../knowledge/textes';
 import { r2, fmt, pctCourt } from './num';
-import { jourLocal, echeanceReportee } from './dates';
+import { jourLocal, echeanceReportee, alerteFerie } from './dates';
 import { moisRetardAssiette, moisRetardMoratoire, interetRetard } from './penalites';
 
 export type TypeChamp = 'montant' | 'nombre' | 'taux' | 'date' | 'texte' | 'bool' | 'choix' | 'table';
@@ -87,7 +87,7 @@ export const aujourdhui = () => jourLocal();
 /** AAAA-MM-JJ → JJ/MM/AAAA. */
 export const fr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d);
 export { arrondi150 } from './num';
-export { jourOuvrableSuivant, echeanceReportee } from './dates';
+export { jourOuvrableSuivant, echeanceReportee, alerteFerie } from './dates';
 
 export const SOURCES_TEXTES = (ids: string[]) => ids.map(citation).join(' ; ');
 
@@ -115,6 +115,8 @@ export function controleDelais(o: {
   const reporte = lim !== o.echeance;
   const tMaj = o.taux ? o.taux('int.moratoire') : 0.02;
   etapes.push({ libelle: 'Date limite de déclaration et de paiement' + (reporte ? ` : le ${fr(o.echeance)} n’est pas ouvrable, report au premier jour ouvrable suivant (sauf échéance avancée par un communiqué de la DGI)` : ''), resultat: lim, textes: [...o.textesEcheance, ...(reporte ? ['L004.110bis'] : [])] });
+  const ferie = alerteFerie(lim);
+  if (ferie) etapes.push({ libelle: ferie, resultat: 'à vérifier', textes: ['L004.110bis'], alerte: true });
   const depotTardif = !!o.deposee && !!o.dateDepot && o.dateDepot > lim;
   const avantTerme = o.deposee === false && o.dateRef <= lim;
   if (o.deposee === undefined) {
@@ -124,7 +126,7 @@ export function controleDelais(o: {
   } else if (!o.deposee) {
     manquements.push({
       id: 'non-depot', gravite: 'majeur', libelle: 'Défaut de déclaration',
-      faits: `Aucune déclaration ${o.impot} n’a été souscrite pour ${o.exercice} (échéance ${fr(lim)}).`,
+      faits: `Aucune déclaration ${o.impot} n’a été souscrite pour ${o.exercice} (échéance ${fr(lim)}).${ferie ? ' ' + ferie + '.' : ''}`,
       droit: 'Sauf récidive, le redevable défaillant reçoit une lettre de relance valant mise en demeure (5 jours pour régulariser, art. 5). L’absence de déclaration entraîne la taxation d’office (art. 41), notifiée par un avis de taxation d’office (art. 42), avec une majoration de 50 % (100 % en récidive) et un intérêt de 2 % par mois plafonné à 50 % (art. 89).',
       textes: ['L004.5', 'L004.41', 'L004.42', 'L004.89'],
       consequence: o.droitsDus > 0 ? `Droits reconstitués d’office : ${F(o.droitsDus)}.` : 'Droits à reconstituer d’office à partir des éléments en possession de l’administration.',
@@ -134,7 +136,7 @@ export function controleDelais(o: {
     const maj = r2(o.droitsDeclares * 0.25);
     manquements.push({
       id: 'depot-tardif', gravite: 'majeur', libelle: 'Déclaration souscrite hors délai',
-      faits: `Déclaration déposée le ${fr(o.dateDepot)} pour une échéance au ${fr(lim)}.`,
+      faits: `Déclaration déposée le ${fr(o.dateDepot)} pour une échéance au ${fr(lim)}.${ferie ? ' ' + ferie + '.' : ''}`,
       droit: o.apresMiseEnDemeure
         ? 'Déclaration déposée après la mise en demeure : la régularisation spontanée (art. 89, al. 1) n’est plus ouverte ; les cas de taxation d’office sont énumérés à l’art. 41.'
         : 'Régularisation avant mise en demeure et dans le délai de l’art. 5 : uniquement une majoration de 25 % du montant de l’impôt déclaré (art. 89, al. 1).',
