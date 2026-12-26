@@ -38,7 +38,7 @@ export function controlerProcedure(d: DonneesProcedure, delais: { avis: number; 
   }
   if (T === 'contre') {
     if (!d.motifArt45.trim())
-      c.push({ niveau: 'erreur', texte: 'Contre-vérification : préciser le fondement de l’article 45 (décision judiciaire révélant des agissements frauduleux, ou enquête établissant les faits dénoncés).', source: 'Notions, diapo 13 (art. 45)' });
+      c.push({ niveau: 'erreur', texte: 'Contre-vérification : préciser le fondement de l’article 45 (décision judiciaire révélant des agissements frauduleux, enquête établissant les faits dénoncés, ou documents découverts pendant l’instruction d’une plainte de l’Administration au Parquet).', source: 'Notions, diapo 13 ; art. 45, mod. art. 39 LF n° 24/011' });
     c.push({ niveau: 'info', texte: 'Un exercice contre-vérifié est verrouillé : la contre-vérification ne se répète pas.', source: 'Notions, diapo 13' });
   }
   if (T === 'inopine') {
@@ -79,10 +79,13 @@ export function controlerProcedure(d: DonneesProcedure, delais: { avis: number; 
   return c;
 }
 
+/** Art. 41 Loi 004/2003, rédaction de l'art. 37 LF n° 24/011 (depuis le 01/01/2025). */
 export const CAUSES_TAXATION_OFFICE = [
   'Absence de déclaration',
   'Absence de comptabilité',
-  'Défaut de remise des pièces justificatives, des renseignements demandés ou de réponse dans les délais fixés par la loi',
+  'Défaut de remise des pièces justificatives dans les délais fixés par la loi',
   'Rejet d’une comptabilité considérée comme irrégulière (ou non probante)',
   'Opposition au contrôle fiscal',
+  'Activité occulte ou non déclarée',
+  'Société étrangère sans domicile en RDC n’ayant pas désigné de représentant',
 ];

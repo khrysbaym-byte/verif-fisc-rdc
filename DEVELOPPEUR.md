@@ -28,6 +28,7 @@ npm run typecheck    # vérification des types
 | `knowledge/rates.ts` | Taux, délais, barème, écarts entre documents, choix du régime selon la date | Ajouter un nouveau taux (`TAUX`) |
 | `knowledge/textes.ts` | Les 101 articles cités (extraits et résumés), avec document et page. Le fichier est généré. | Corriger un texte (ou passer par l’administration PHP) |
 | `knowledge/textes2026.ts` | Les articles de la LF n° 25/060 et de la LFR n° 26/032 (page du texte de loi, colonne du JO) et la mention des articles qu’ils remplacent. Le fichier est maintenu à la main. | Ajouter un article d’une nouvelle loi de finances |
+| `knowledge/textes2425.ts` | Les articles fiscaux des lois de finances n° 23/056 (2024), n° 24/011 (2025) et n° 25/044 (rectificative 2025), et la mention des articles de l’édition 2023 qu’ils modifient, y compris dans le texte intégral. Le fichier est maintenu à la main. | Corriger un résumé ou une mention |
 | `knowledge/sources.ts` | Catalogue des documents sources | Déclarer un nouveau document (une loi de finances, par exemple) |
 | `knowledge/config.ts` | Application de la configuration de l’institution (`config.json`) | — |
 | `knowledge/guide.ts`, `doctrine.ts`, `objectifs.ts` | Fiches du Guide, doctrine de la DG, objectifs de contrôle | Ajouter une fiche |

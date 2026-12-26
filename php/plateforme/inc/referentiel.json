@@ -1,5 +1,5 @@
 {
- "genereLe": "2026-12-25T23:18:45.337Z",
+ "genereLe": "2026-12-26T17:28:21.763Z",
  "docs": [
   {
    "id": "NOTIONS",
@@ -98,6 +98,10 @@
    "titre": "Rapport sur les dépenses fiscales 2024 – annexé à la LF n° 25/060 (Tome I Recettes, partie V)"
   },
   {
+   "id": "PLF2027",
+   "titre": "Projet de loi de finances 2027, document n° 1 (ministère du Budget, septembre 2026, 105 p.)"
+  },
+  {
    "id": "SENAT23",
    "titre": "Loi relative à l’IS et à l’IRPP – version adoptée par le Sénat (novembre 2023, 65 p.) : sert uniquement à comparer avec le JO"
   },
@@ -168,6 +172,18 @@
   {
    "id": "GESTCPT",
    "titre": "Gestion des comptes des contribuables (78 p.)"
+  },
+  {
+   "id": "LF23056",
+   "titre": "Loi de finances n° 23/056 du 10/12/2023 pour l’exercice 2024 – volume Recettes publié par le ministère du Budget (budget.gouv.cd) ; pages du PDF"
+  },
+  {
+   "id": "LF24011",
+   "titre": "Loi de finances n° 24/011 du 20/12/2024 pour l’exercice 2025 – copie numérisée paraphée, diffusée par calamu-editions.com ; pages imprimées du texte"
+  },
+  {
+   "id": "LFR25044",
+   "titre": "Loi de finances rectificative n° 25/044 du 28/06/2025 – volume Recettes publié par le ministère du Budget (budget.gouv.cd) ; pages du PDF"
   },
   {
    "id": "LF25060",

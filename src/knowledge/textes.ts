@@ -1,4 +1,5 @@
 // GÉNÉRÉ par scratchpad/scripts/gen_textes.py — ne pas éditer à la main (sauf l'import de textes2026.ts, maintenu à la main).
+import { TEXTES_2425 } from './textes2425';
 import { TEXTES_2026, REMPLACES_2026 } from './textes2026';
 import { TEXTES_MINIER } from './textesMinier';
 import { TEXTES_23053 } from './textes23053';
@@ -1051,7 +1052,7 @@ export const TEXTES: Texte[] = [
  }
 ];
 
-TEXTES.push(...TEXTES_2026);
+TEXTES.push(...TEXTES_2425, ...TEXTES_2026);
 TEXTES.push(...TEXTES_MINIER);
 for (const t of TEXTES_23053) if (!TEXTES.some((x) => x.id === t.id)) TEXTES.push(t);
 for (const t of TEXTES) if (REMPLACES_2026[t.id]) t.modifie = t.modifie ? `${t.modifie} ; ${REMPLACES_2026[t.id]}` : REMPLACES_2026[t.id];

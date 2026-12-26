@@ -149,9 +149,10 @@ export const FICHES: Fiche[] = [
     points: [
       '1er degré : contrôle ordinaire (sur pièces et sur place). Un impôt déjà contrôlé sur place pour un exercice ne peut plus être vérifié au 1er degré ; la vérification générale est unique au 1er degré.',
       '2nd degré (contre-vérification) : exception, dans les 2 cas de l’article 45 — agissements frauduleux révélés dans une instance sanctionnée par une décision judiciaire, ou à la suite d’une enquête destinée à établir la réalité des faits dénoncés (avis d’enquête fiscale signé par le responsable du service compétent).',
-      'L’interdiction ne joue pas non plus si le premier contrôle a porté sur une période inférieure à un exercice fiscal ou s’est limité à un groupe d’opérations (art. 45, dernier alinéa).',
+      'L’interdiction ne joue pas non plus si le premier contrôle a porté sur une période inférieure à un exercice fiscal ou s’est limité à un groupe d’opérations (art. 45).',
+      'Depuis 2025, une nouvelle vérification est aussi possible si l’instruction d’une plainte de l’Administration déposée au Parquet fait découvrir des documents attestant une fraude (art. 45, mod. art. 39 LF n° 24/011).',
       'La contre-vérification ne se répète pas : un exercice contre-vérifié est verrouillé.',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 444', art: 'art. 45 Loi 004/2003' }, { doc: 'NOTIONS', loc: 'diapos 12-13', art: 'art. 45 Loi 004/2003' }, { doc: 'NS0025' }] },
+    ], sources: [{ doc: 'LF24011', loc: 'p. 26', art: 'art. 39' }, { doc: 'CI2023', loc: 'p. 444', art: 'art. 45 Loi 004/2003' }, { doc: 'NOTIONS', loc: 'diapos 12-13', art: 'art. 45 Loi 004/2003' }, { doc: 'NS0025' }] },
   // ------------------------------------------------------------------ PROCÉDURE
   { id: 'proc.ordre', theme: 'Procédure du contrôle sur place', titre: 'Ordre de vérification et avis de vérification',
     points: [
@@ -182,19 +183,23 @@ export const FICHES: Fiche[] = [
     ], sources: [{ doc: 'JJL' }, { doc: 'ANX1' }, { doc: 'ANX2' }, { doc: 'SERIE_A' }] },
   { id: 'proc.office', theme: 'Procédure de redressement', titre: 'Taxation d’office (art. 41 et 42)',
     points: [
-      'Cinq situations limitativement énumérées (art. 41) : 1° absence de déclaration ; 2° absence de comptabilité ; 3° défaut de remise des pièces, renseignements ou réponses dans les délais ; 4° rejet d’une comptabilité irrégulière ou non probante ; 5° opposition à contrôle fiscal.',
+      'Sept cas depuis le 01/01/2025 (art. 41, mod. art. 37 LF n° 24/011) : 1° absence de déclaration ; 2° absence de comptabilité ; 3° défaut de remise des pièces justificatives dans les délais ; 4° rejet d’une comptabilité irrégulière ; 5° opposition au contrôle fiscal ; 6° activité occulte ou non déclarée ; 7° société étrangère sans domicile en RDC qui n’a pas désigné de représentant.',
+      'Procès-verbal obligatoire avant la taxation d’office pour rejet de comptabilité ou opposition au contrôle, sous peine de nullité. Le refus de contresigner y est mentionné (art. 41).',
+      'TVA : la taxation d’office pour déclaration non déposée fait perdre le droit à déduction de la période (art. 69 ter O.-L. 10/001, art. 55 LF n° 24/011).',
+      'Avant 2025, l’article 41 comptait les cinq premiers cas et visait aussi le défaut de réponse aux demandes de renseignements.',
       'Procédure en principe unilatérale : avis de taxation d’office (art. 42) ; pas de délai de l’article 37.',
       'Le redevable conserve le droit de réclamer après réception de l’avis de mise en recouvrement.',
-    ], sources: [{ doc: 'JJL' }, { doc: 'SERIE_D', loc: 'motivation de la procédure (IM taxé d’office, art. 41)' }] },
+    ], sources: [{ doc: 'LF24011', loc: 'p. 24-25 et 33', art: 'art. 37 et 55' }, { doc: 'JJL' }, { doc: 'SERIE_D', loc: 'motivation de la procédure (IM taxé d’office, art. 41)' }] },
   { id: 'proc.rappel', theme: 'Procédure de redressement', titre: 'Délai de reprise (droit de rappel) et prescription',
     points: [
       'Droit de rappel (art. 43) : exercice en cours et quatre années précédentes. Il était de dix ans auparavant (JJL).',
-      'Exceptions (art. 43) : crédit de TVA dont le remboursement est demandé et déficit reportable déduit dans la période : l’Administration peut remonter plus loin pour les vérifier.',
+      'Exceptions (art. 43, mod. art. 38 LF n° 24/011) : crédit de TVA reporté ou dont le remboursement est demandé, et déficits qui s’imputent sur le premier exercice non prescrit : l’Administration peut remonter plus loin pour les vérifier.',
+      'Fraude révélée par une décision judiciaire ou un organisme public : l’exercice prescrit peut être vérifié, avec deux ans à compter de la révélation pour notifier les suppléments (art. 43).',
       'Le délai de rappel est interrompu par la notification de redressement, la déclaration ou tout acte reconnaissant l’impôt, ou la notification d’un procès-verbal de constat d’infraction (art. 43).',
       'Prescription du recouvrement (art. 73) : quinze ans à compter du dépôt de la déclaration ou de l’émission de l’AMR. Elle était de trente ans auparavant (JJL).',
       'Le contrôle (sur pièces ou sur place) ne peut s’exercer que dans le délai de reprise.',
       'La prescription du recouvrement est interrompue par tout acte de poursuite (mise en demeure, commandement…) ou de reconnaissance de la dette ; une nouvelle prescription court après le dernier acte interruptif.',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 443 et 459', art: 'art. 43 et 73 Loi 004/2003' }, { doc: 'JJL' }] },
+    ], sources: [{ doc: 'LF24011', loc: 'p. 25', art: 'art. 38' }, { doc: 'CI2023', loc: 'p. 443 et 459', art: 'art. 43 et 73 Loi 004/2003' }, { doc: 'JJL' }] },
   // ------------------------------------------------------------------ PÉNALITÉS
   { id: 'pen.assiette', theme: 'Pénalités', titre: 'Pénalités d’assiette (art. 89)',
     points: [
@@ -217,9 +222,9 @@ export const FICHES: Fiche[] = [
       'La réclamation ne suspend pas l’exigibilité de l’impôt (art. 110), sauf sursis de recouvrement accordé.',
       'Si le redevable ne fournit pas les renseignements demandés pendant plus de 20 jours, sa réclamation est rejetée.',
       'Computation (art. 110 bis) : départ le 1er jour ouvrable suivant l’accusé de réception ; prorogation si le dernier jour est non ouvrable.',
-      'Décision (art. 105) : notifiée dans les trois mois de la réception de la réclamation ; l’absence de décision vaut rejet.',
-      'Dégrèvement, autorité compétente (art. 105 bis, mod. LF n° 21/029) : Directeur Général au-delà de 10 000 000 000 FC ; Directeur des Grandes Entreprises jusqu’à 10 000 000 000 FC ; Directeur urbain ou provincial de 100 000 000 à 10 000 000 000 FC pour les Centres des impôts ; Chef de Centre des impôts en dessous de 100 000 000 FC ; Directeur urbain ou provincial pour les Centres d’impôts synthétiques. Les seuils du cours JJL (50 et 500 millions) reprennent un texte antérieur.',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 473-478', art: 'art. 104 à 106, 110, 110 bis Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX' }] },
+      'Décision (art. 105) : notifiée dans les trois mois de la réception de la réclamation ; l’absence de décision vaut rejet. Depuis 2025, les moyens nouveaux s’ajoutent par écrit dans les trente jours de la réception de la réclamation (art. 49 LF n° 24/011).',
+      'Dégrèvement, autorité compétente (art. 105 bis, mod. art. 50 LF n° 24/011) : Directeur Général au-delà de 20 000 000 000 FC ; Directeur des Grandes Entreprises jusqu’à 20 000 000 000 FC ; Directeur urbain ou provincial de 200 000 000 à 20 000 000 000 FC pour les Centres des impôts ; Chef de Centre des impôts en dessous de 200 000 000 FC ; Directeur urbain ou provincial pour les Centres d’impôts synthétiques. Les seuils du cours JJL (50 et 500 millions) reprennent un texte antérieur.',
+    ], sources: [{ doc: 'LF24011', loc: 'p. 30-31', art: 'art. 49 et 50' }, { doc: 'CI2023', loc: 'p. 473-478', art: 'art. 104 à 106, 110, 110 bis Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX' }] },
   { id: 'ctx.sursis', theme: 'Contentieux de l’imposition', titre: 'Sursis de recouvrement',
     points: [
       'Accordé à la demande du redevable lorsque la réclamation porte sur un supplément d’impôt.',
@@ -234,8 +239,9 @@ export const FICHES: Fiche[] = [
       'Pratique (cours) : joindre la copie intégrale du dossier de réclamation.',
       'Seules les pièces produites lors de la réclamation peuvent être invoquées devant le juge.',
       'Réexamen (art. 109 bis) : en cas d’erreur sur le fondement légal, le Ministre des Finances autorise le réexamen ; l’Administration dispose de 3 mois pour notifier sa nouvelle décision.',
+      'Commission nationale de médiation fiscale (art. 108 bis, art. 9 LFR n° 25/044) : saisie après l’examen de la réclamation et avant le juge. Le Ministre des Finances demande le réexamen si l’avis va dans le sens du contribuable ; l’Administration ne peut alors décider en sens contraire et dispose d’un mois. Le sursis déjà accordé reste valable (art. 109 ter). La saisine suspend les délais de recours (art. 108 ter, art. 37 LF n° 25/060).',
       'Dégrèvement d’office : erreur matérielle ou double emploi, même après expiration du délai de réclamation.',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 476', art: 'art. 108, 109 et 109 bis Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX', art: 'art. 108, 109 bis' }] },
+    ], sources: [{ doc: 'LFR25044', loc: 'p. 12-13', art: 'art. 9' }, { doc: 'LF25060', loc: 'p. 21', art: 'art. 37' }, { doc: 'CI2023', loc: 'p. 476', art: 'art. 108, 109 et 109 bis Loi 004/2003' }, { doc: 'JJL' }, { doc: 'CTX', art: 'art. 108, 109 bis' }] },
   // ------------------------------------------------------------------ RECOUVREMENT
   { id: 'rec.amr', theme: 'Recouvrement', titre: 'Recouvrement spontané et avis de mise en recouvrement',
     points: [
@@ -248,8 +254,8 @@ export const FICHES: Fiche[] = [
       'À défaut de paiement de l’AMR dans les 15 jours ou dans les 8 jours de la mise en demeure : poursuites.',
       'Commandement de payer dans les 8 jours ; puis avis à tiers détenteur, saisies (procès-verbal de saisie), récolement, carence, fermeture d’établissement (art. 66).',
       'Vente : au moins 8 jours après la signification du procès-verbal de saisie.',
-      'Contestation des poursuites (art. 72) : réclamation au Receveur, qui se prononce dans les huit jours ; puis, sous peine de forclusion, Tribunal administratif dans un délai d’un mois.',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 455 à 458', art: 'art. 64 à 69 et 72 Loi 004/2003' }, { doc: 'JJL' }, { doc: 'HUISSIER', art: 'art. 66' }, { doc: 'CTX_RECOUV', art: 'art. 72' }] },
+      'Contestation des poursuites (art. 72, mod. art. 43 LF n° 24/011) : réclamation au Receveur, qui en accuse réception dans les 48 heures et se prononce dans les 72 heures ; puis, sous peine de forclusion, Tribunal administratif dans les quinze jours. Avant 2025 : huit jours, puis un mois.',
+    ], sources: [{ doc: 'LF24011', loc: 'p. 27-28', art: 'art. 43' }, { doc: 'CI2023', loc: 'p. 455 à 458', art: 'art. 64 à 69 et 72 Loi 004/2003' }, { doc: 'JJL' }, { doc: 'HUISSIER', art: 'art. 66' }, { doc: 'CTX_RECOUV', art: 'art. 72' }] },
   // ------------------------------------------------------------------ CHARGES
   { id: 'chg.43bis', theme: 'Charges et prix de transfert', titre: 'Rémunérations de services versées à une entité étrangère liée (art. 43 bis ICR)',
     points: [

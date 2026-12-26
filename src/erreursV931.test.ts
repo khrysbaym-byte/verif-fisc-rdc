@@ -35,7 +35,7 @@ describe('Délais : le Guide, les taux et le quiz disent la même chose', () => 
     expect(LETTRES[m![1]] ?? Number(m![1])).toBe(t(taux).valeur);
   });
   it('dégrèvement : seuils de l’art. 105 bis', () => {
-    expect(fiche('ctx.reclamation')).toContain('Directeur Général au-delà de 10 000 000 000 FC');
+    expect(fiche('ctx.reclamation')).toContain('Directeur Général au-delà de 20 000 000 000 FC');
     expect(ECARTS_RESOLUS.map((e) => e.id)).toEqual(expect.arrayContaining(['ecart.recours', 'ecart.degrevement', 'ecart.reevaluation']));
   });
 });

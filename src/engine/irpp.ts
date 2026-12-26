@@ -98,11 +98,15 @@ function calculerIPR(v: Valeurs, ctx: Contexte) {
   const m: Manquement[] = [];
   const chefs: ChefPropose[] = [];
   const p = { qpo: ctx.taux('ipr.qpo'), plafond: ctx.taux('ipr.plafond'), iere: ctx.taux('iere.taux') };
+  const an = ctx.periode.slice(0, 4), avecMinimum = an === '2024' || an === '2025', minimumIPR = ctx.taux('ipr.minimum');
   let total = 0, retenu = 0;
   for (const l of lignes(v, 'salaries')) {
     const r = liquiderSalaire({ brutImposable: ln(l, 'brut'), logement: ln(l, 'logement'), transportExcedent: ln(l, 'transportExcedent') }, p);
-    total += r.ipr.impot; retenu += ln(l, 'retenu');
-    etapes.push({ libelle: `${l.ref || 'Salarié'} : IPR du mois`, formule: 'base = brut + excédent logement (30 %) + excédent transport − QPO ; IPR = barème mensuel plafonné à 30 %', valeurs: `brut retenu ${F(r.brutRetenu)} ; QPO ${F(r.qpo)} ; base ${F(r.baseIPR)} ; retenu ${F(ln(l, 'retenu'))}`, resultat: r.ipr.impot, unite: 'FC', sources: [{ doc: 'SP1', loc: 'chap. 3' }, { doc: 'SERIE_C', loc: 'onglet BAREME IPR' }], alerte: r.ipr.impot > ln(l, 'retenu') + 0.5 });
+    // Art. 84, par. 4 O.-L. 69/009 (art. 35 LF n° 23/056) : au moins 2 500 FC par mois et par rémunéré, en 2024 et 2025.
+    const mini = avecMinimum && r.baseIPR > 0 && r.ipr.impot < minimumIPR;
+    const impot = mini ? minimumIPR : r.ipr.impot;
+    total += impot; retenu += ln(l, 'retenu');
+    etapes.push({ libelle: `${l.ref || 'Salarié'} : IPR du mois`, formule: 'base = brut + excédent logement (30 %) + excédent transport − QPO ; IPR = barème mensuel plafonné à 30 %', valeurs: `brut retenu ${F(r.brutRetenu)} ; QPO ${F(r.qpo)} ; base ${F(r.baseIPR)} ; retenu ${F(ln(l, 'retenu'))}${mini ? ` ; barème ${F(r.ipr.impot)}, porté au minimum de ${F(minimumIPR)}` : ''}`, resultat: impot, unite: 'FC', ...(mini ? { textes: ['LF23056.35'] } : {}), sources: [{ doc: 'SP1', loc: 'chap. 3' }, { doc: 'SERIE_C', loc: 'onglet BAREME IPR' }], alerte: impot > ln(l, 'retenu') + 0.5 });
   }
   total = r2(total);
   const declare = renseigne(v, 'declare') ? n(v, 'declare') : r2(retenu); // un 0 déclaré est un 0, pas un champ vide
@@ -126,7 +130,7 @@ const PIECES_IPR = (periode: string): PieceRequise[] => [
 export const MODULE_IPR: Module = {
   id: 'IPR', impot: 'IPR', libelle: 'IPR – impôt professionnel sur les rémunérations (avant 2026)', regime: 'OL69', periodicite: 'mensuel',
   resume: 'Base = brut + avantages imposables − QPO CNSS ; barème mensuel, plafond 30 % ; déclaration dans les 15 jours du mois suivant (art. 17 Loi 004/2003, texte antérieur).',
-  textes: ['L004.17', 'L004.18', 'L004.93'],
+  textes: ['L004.17', 'L004.18', 'L004.93', 'LF23056.24', 'LF23056.35', 'LF23056.36', 'LF23056.34'],
   champs: [...DECL('IPR'), { id: 'salaries', libelle: 'Salariés du mois', type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS_IPR }],
   pieces: PIECES_IPR(''), calculer: calculerIPR,
 };

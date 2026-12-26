@@ -21,7 +21,7 @@ export function Alerte2027({ periode }: { periode: string }) {
 export function Reforme2027({ match = () => true }: { match?: (...t: string[]) => boolean }) {
   return <>
     <Etat />
-    <p className="tiny">Sources : <a href={LIEN_PLF} target="_blank" rel="noopener noreferrer">projet de loi de finances 2027, document n° 1 (ministère du Budget)</a> ; <a href={LIEN_SENAT} target="_blank" rel="noopener noreferrer">vote du Sénat (senat.cd)</a>. « Aujourd’hui » reprend le dernier texte intégré dans l’application ; les lois de finances 2024 et 2025 n’ont pas été fournies.</p>
+    <p className="tiny">Sources : <a href={LIEN_PLF} target="_blank" rel="noopener noreferrer">projet de loi de finances 2027, document n° 1 (ministère du Budget)</a> ; <a href={LIEN_SENAT} target="_blank" rel="noopener noreferrer">vote du Sénat (senat.cd)</a>. « Aujourd’hui » reprend le dernier texte intégré dans l’application ; les lois de finances 2024, 2025 et 2026 sont prises en compte.</p>
     {GROUPES_2027.map((g) => {
       const ms = MESURES.filter((m) => m.groupe === g && match(m.titre, m.projet, m.avant, m.vise, 'art. ' + m.art));
       return ms.length > 0 && <Card key={g} title={g}>{ms.map((m) => <div key={m.id} className="bloc">

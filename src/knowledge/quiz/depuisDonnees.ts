@@ -100,6 +100,12 @@ export function questionsDepuisTaux(): Question[] {
 
 function matiereTexte(x: Texte): Matiere {
   const th = x.theme;
+  // Lois de finances 2024 et 2025 : la matière est l'impôt modifié (« bis » ne doit pas être lu « IS »).
+  if (['LF23056', 'LF24011', 'LFR25044'].includes(x.doc)) {
+    const m = ([[/^Impôt mobilier/, 'im'], [/^IPR/, 'ipr'], [/^IERE/, 'ipr'], [/^IBP – échéances/, 'recouvrement'], [/^(IBP|Petites|Micro|États financiers des petites)/, 'ibp'], [/prix de transfert/, 'prix_transfert'], [/^Facture/, 'facture'], [/TVA/, 'tva'],
+      [/recouvrement/, 'recouvrement'], [/réclamation|contentieux|médiation/i, 'contentieux'], [/^(Amende|Astreinte|Opposition)/, 'assiette']] as [RegExp, Matiere][]).find(([r]) => r.test(th));
+    return m ? m[1] : 'procedure';
+  }
   if (/prix de transfert/i.test(th)) return 'prix_transfert';
   if (/facture/i.test(th)) return 'facture';
   if (/TVA/.test(th) || x.loi.includes('10/001')) return 'tva';
@@ -110,7 +116,7 @@ function matiereTexte(x: Texte): Matiere {
   if (/IS\b|d’IS|déficitaire|Libéralités|charges|Intérêts|Redevances|liées|Réévaluation|Impôts et taxes|Rémunérations|Exercice fiscal|mère-fille/i.test(th)) return 'is';
   if (/prélèvement|Prélèvement|expatriés|non-résidents/i.test(th)) return 'prelevements';
   if (/IPR|IERE|IBPPE|IBP|mobilier/.test(th)) return 'procedure';
-  if (x.doc === 'LF25060' || x.doc === 'LFR26032') return 'reformes';
+  if (['LF23056', 'LF24011', 'LFR25044', 'LF25060', 'LFR26032'].includes(x.doc)) return 'reformes';
   return 'procedure';
 }
 

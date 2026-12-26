@@ -4,6 +4,7 @@
 // « page » : LF 25/060 = page imprimée du texte de loi signé ; LFR 26/032 = colonne du Journal officiel
 // n° spécial du 17/08/2026. Fichier maintenu à la main (non généré).
 import type { Texte } from './textes';
+import { REMPLACES_2425 } from './textes2425';
 
 const LF = 'LF n° 25/060';
 const LFR = 'LFR n° 26/032';
@@ -51,6 +52,7 @@ export const TEXTES_2026: Texte[] = [
 
 /** Articles plus anciens remplacés par la LF n° 25/060 ou la LFR n° 26/032 (mention affichée avec le texte). */
 export const REMPLACES_2026: Record<string, string> = {
+  ...REMPLACES_2425,
   'L23052.12': 'remplacé à partir du 01/01/2026 par l’art. 18 LF n° 25/060 (p. 8)',
   'L23052.23': 'remplacé à partir du 01/01/2026 par l’art. 24 LF n° 25/060 (facture normalisée, p. 10)',
   'L23052.24ter': 'remplacé à partir du 01/01/2026 par l’art. 26 LF n° 25/060 (déclaration annuelle des prix de transfert, p. 12)',

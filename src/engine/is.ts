@@ -123,7 +123,7 @@ const PIECES_IS: PieceRequise[] = [
   { id: 'is.tvcp', libelle: 'Tableau de variation des capitaux propres', textes: ['L23052.13'] },
   { id: 'is.notes', libelle: 'Notes annexes (Acte uniforme révisé du 26/01/2017)', textes: ['L23052.13'] },
   { id: 'is.contreseing', libelle: 'Contreseing du conseil ou du comptable', textes: ['L23052.13'] },
-  { id: 'is.certif', libelle: 'Certification des états financiers par un expert-comptable inscrit à l’ONEC', textes: ['L004.14'], sanction: 'Sous peine de rejet des états financiers (art. 14).' },
+  { id: 'is.certif', libelle: 'Certification des états financiers par un expert-comptable inscrit à l’ONEC', textes: ['L004.14', 'LF23056.28'], sanction: 'Sous peine de rejet des états financiers (art. 14). Depuis 2024 : amende de 100 000 000 FC, 200 000 000 FC en récidive (art. 93 ter).' },
   { id: 'is.ventes', libelle: 'Relevé récapitulatif des ventes à des « commerçants » ou « fabricants »', textes: ['L23052.13'] },
   { id: 'is.dons', libelle: 'Relevé des versements (montants, dates, bénéficiaires)', textes: ['L23053.44'], condition: (v) => n(v, 'dons') > 0, conditionLibelle: 'dons déduits' },
   { id: 'is.tp', libelle: 'Déclaration annuelle des prix de transfert, par voie électronique, dans le délai de la déclaration IS', textes: ['LF25060.26', 'LF25060.25'], condition: (v) => b(v, 'entitesLiees'), conditionLibelle: 'entreprise liée à des entreprises situées hors de RDC et soumise à l’obligation documentaire (CA HT ou actif brut ≥ 10 milliards FC, art. 24 bis)', sanction: 'Amende de 100 000 000 FC (art. 93 bis, modifié par l’art. 34 LF n° 25/060).' },
@@ -137,7 +137,7 @@ const PIECES_IS: PieceRequise[] = [
 ];
 const PIECES_IBP: PieceRequise[] = [
   { id: 'ibp.ef', libelle: 'États financiers (bilan, compte de résultat, TFT, notes)', textes: ['L004.13'], sanction: 'Absence d’annexes : 100 000 FC par annexe, 200 000 FC en récidive (art. 93).' },
-  { id: 'ibp.certif', libelle: 'Certification des états financiers (expert-comptable ONEC)', textes: ['L004.14'], sanction: 'Sous peine de rejet des états financiers (art. 14).' },
+  { id: 'ibp.certif', libelle: 'Certification des états financiers (expert-comptable ONEC)', textes: ['L004.14', 'LF23056.28'], sanction: 'Sous peine de rejet des états financiers (art. 14). Depuis 2024 : amende de 100 000 000 FC, 200 000 000 FC en récidive (art. 93 ter).' },
 ];
 
 function calculer(is: boolean) {
@@ -296,6 +296,9 @@ function calculer(is: boolean) {
       du = r2(du);
       etapes.push({ libelle: `${imp} dû (le plus élevé)`, resultat: du, unite: 'FC' });
     }
+
+    if (!is && caMin === 0 && (renseigne(v, 'caDeclare') || renseigne(v, 'caComptable')) && du === 0)
+      etapes.push({ libelle: 'Aucun chiffre d’affaires dans l’année : impôt forfaitaire dû par une entreprise en activité, selon sa taille (non ajouté au calcul)', formule: 'grande ; moyenne ; petite taille', valeurs: ['ge', 'me', 'pe'].map((x) => F(ctx.taux('ibp.sansca.' + x))).join(' ; '), resultat: 'à vérifier', textes: ['LF23056.37'], alerte: true });
 
     const dateRef = ctx.dateControle || aujourdhui();
     // Acomptes (IS)

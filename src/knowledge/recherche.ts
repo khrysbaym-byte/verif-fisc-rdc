@@ -2,6 +2,7 @@
 // Corpus de base : articles vérifiés, fiches, taux, doctrine et documents ; textes intégraux
 // (Code des impôts 2023, Code minier, Règlement minier) chargés à la demande.
 import { TEXTES, type Texte } from './textes';
+import { notePlein2023 } from './textes2425';
 import { REMPLACES_2026 } from './textes2026';
 import { FICHES } from './guide';
 import { TAUX } from './rates';
@@ -76,13 +77,13 @@ export function matiereDe(t: string): Matiere | undefined { const n = norm(t); r
 
 /** Textes récents qui modifient un article plus ancien : « l’art. 57 bis de la Loi 004/2003 a changé ». */
 export function evolution(loi: string, art: string): Texte[] {
-  const c = cleArt(art), base = loi.match(/004\/2003|10\/001|23\/053/)?.[0];
+  const c = cleArt(art), base = loi.match(/004\/2003|10\/001|23\/053|69\/009/)?.[0];
   if (!base) return [];
   return TEXTES.filter((t) => {
     if (t.loi.includes(base)) return false;
     if (base === '004/2003' && /23\/052/.test(t.loi)) return cleArt(t.art) === c && t.art !== '6';
-    const m = t.theme.match(/\(art\. ([^)]*?)\s*(?:Loi|O\.-L\.) ([\d/]+)\)/);
-    return !!m && m[2] === base && cleArt(m[1].replace(/ (al|pt)\.? ?\d+/, '')) === c;
+    const m = t.theme.match(/\(art\. ([^)]*?)\s*(?:Loi|O\.-L\.) ([\d/]+)(?:, texte antérieur[^)]*)?\)/);
+    return !!m && m[2] === base && m[1].split(/, (?!\d+°)| et /).some((x) => cleArt(x.replace(/ (al|pt)\.? ?\d+|, \d+°/, '')) === c);
   });
 }
 
@@ -126,6 +127,7 @@ export function decouper(id: IdPlein, pages: string[], sommaire: { page: number;
       if (m) {
         const titre = m[2] && m[2].length < 160 && id !== 'CI2023' ? m[2].replace(/\s*\((modifi|insér|créé|abrog|complét)[^]*$/, '') : '';
         cur = { id: `P:${id}:${p + 1}:${out.length}`, genre: 'plein', titre: `Art. ${m[1]}${titre ? ' – ' + titre : ''}`, texte: titre || !m[2] ? '' : m[2], doc: id, page: p + 1, loi, art: m[1], source: `${court}, p. ${p + 1}`, matiere: matiereDe(loi + ' ' + titre) };
+        if (id === 'CI2023') { const n = notePlein2023(p + 1, m[1]); if (n) cur.note = n; }
         out.push(cur);
       } else if (/^(TITRE|CHAPITRE|LIVRE|Section|SECTION|ANNEXE) ?[IVX0-9]/.test(l)) cur = null;
       else if (cur) cur.texte += (cur.texte ? '\n' : '') + l;

@@ -50,6 +50,9 @@ export const DOCS: Record<string, DocRef> = {
   COM_ACPT1: { id: 'COM_ACPT1', titre: 'Communiqué DGI n° 01/033 – 1er acompte IS/IRPP 2026 (dgi.gouv.cd, juillet 2026)', nature: 'Communiqué DGI' },
   COM_ACPT2: { id: 'COM_ACPT2', titre: 'Communiqué DGI – échéance du 2e acompte IS/IRPP 2026 (dgi.gouv.cd, septembre 2026)', nature: 'Communiqué DGI' },
   GESTCPT: { id: 'GESTCPT', titre: 'Gestion des comptes des contribuables (78 p.)', nature: 'Cours ENF' },
+  LF23056: { id: 'LF23056', titre: 'Loi de finances n° 23/056 du 10/12/2023 pour l’exercice 2024 – volume Recettes publié par le ministère du Budget (budget.gouv.cd) ; pages du PDF', nature: 'Texte officiel' },
+  LF24011: { id: 'LF24011', titre: 'Loi de finances n° 24/011 du 20/12/2024 pour l’exercice 2025 – copie numérisée paraphée, diffusée par calamu-editions.com ; pages imprimées du texte', nature: 'Texte officiel (copie d’un tiers)' },
+  LFR25044: { id: 'LFR25044', titre: 'Loi de finances rectificative n° 25/044 du 28/06/2025 – volume Recettes publié par le ministère du Budget (budget.gouv.cd) ; pages du PDF', nature: 'Texte officiel' },
   LF25060: { id: 'LF25060', titre: 'Loi de finances n° 25/060 du 29/12/2025 pour l’exercice 2026 – texte signé, copie certifiée conforme par le Cabinet du Président (Tome I Recettes) ; pages du texte de loi', nature: 'Texte officiel' },
   LFR26032: { id: 'LFR26032', titre: 'Loi de finances rectificative n° 26/032 du 07/08/2026 pour l’exercice 2026 – Journal officiel n° spécial du 17/08/2026 ; colonnes du JO', nature: 'Texte officiel (JO)' },
   // ---- Fiscalité minière (documents fournis par l'utilisateur, lots 4 et 8) ----
