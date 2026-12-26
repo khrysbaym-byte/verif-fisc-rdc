@@ -3,7 +3,7 @@ import { telecharger } from '../../ui/dialogue';
 import { tauxAvis, type Dossier, type Parametres } from '../../state/store';
 import { calculerAvis } from '../../engine/avis';
 import { Alerte, Card, Num, Sources, Txt, money, Tabs } from '../../ui/kit';
-import { fmt } from '../../engine/num';
+import { fmt, pctCourt } from '../../engine/num';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
@@ -70,7 +70,7 @@ export function OngletAvis({ d, maj, params }: P) {
                 {g.detail.map((l, i) => <tr key={i}><td>{l.libelle}</td><td className="r mono">{fmt(l.montant)}</td></tr>)}
                 <tr className="hl"><td>Supplément (principal)</td><td className="r mono">{fmt(g.principal)}</td></tr>
                 <tr><td>Pénalités d’assiette (art. 89)</td><td className="r mono">{fmt(g.penalitesAssiette)}</td></tr>
-                <tr><td>Intérêts de retard : {g.mois} mois × {(t.interet * 100).toFixed(0)} % = {(g.tauxInteret * 100).toFixed(0)} %</td><td className="r mono">{fmt(g.interets)}</td></tr>
+                <tr><td>Intérêts de retard : {g.mois} mois × {pctCourt(t.interet)}{g.mois * t.interet > g.tauxInteret + 1e-9 ? ', plafonné à' : ' ='} {pctCourt(g.tauxInteret)}</td><td className="r mono">{fmt(g.interets)}</td></tr>
                 <tr className="hl"><td><b>Sous-total {g.impot} à payer</b></td><td className="r mono"><b>{fmt(g.total)}</b></td></tr>
               </tbody>
             </table></div>

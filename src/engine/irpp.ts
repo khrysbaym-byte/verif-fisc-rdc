@@ -4,7 +4,7 @@ import { impotProgressif, liquiderSalaire } from './ipr';
 import { r2 } from './num';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise,
-  n, s, b, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois, echeanceReportee, fr,
 } from './controle';
 
 const DECL = (impot: string) => [
@@ -23,7 +23,8 @@ export interface ResultatIRPP { R: number; impot118: number; plafonne: boolean; 
  * afférent à la partie du revenu qui excède la 3e tranche.
  */
 export function irppAnnuel(revenuNet: number, personnes: number, t = { plafond: 0.3, famille: 0.02, max: 9 }): ResultatIRPP {
-  const R = Math.max(0, Math.floor(revenuNet / 1000) * 1000);
+  // r2 : un revenu calculé à 12 999 999,9999 pour cause de virgule flottante reste 13 000 000
+  const R = Math.max(0, Math.floor(r2(revenuNet) / 1000) * 1000);
   const bareme = impotProgressif(R, BAREME_ANNUEL);
   const plafond = R * t.plafond;
   const plafonne = bareme > plafond;
@@ -68,11 +69,11 @@ function calculerSalaires(v: Valeurs, ctx: Contexte) {
   }
   total = r2(total);
   etapes.push({ libelle: 'IRPP dû sur les salaires du mois', resultat: total, unite: 'FC' });
-  const declare = n(v, 'declare') || retenu;
+  const declare = renseigne(v, 'declare') ? n(v, 'declare') : r2(retenu); // un 0 déclaré est un 0, pas un champ vide
   controleDelais({
-    impot: 'IRPP', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L23052.18'], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    impot: 'IRPP', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L23052.18'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
     apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: total, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
-    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IRPP retenu',
+    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IRPP retenu', taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
   });
   controlePieces(PIECES_SAL, v, ctx, m, etapes);
   const manq = manquantes(MODULE_IRPP_SAL.champs, v);
@@ -104,11 +105,11 @@ function calculerIPR(v: Valeurs, ctx: Contexte) {
     etapes.push({ libelle: `${l.ref || 'Salarié'} : IPR du mois`, formule: 'base = brut + excédent logement (30 %) + excédent transport − QPO ; IPR = barème mensuel plafonné à 30 %', valeurs: `brut retenu ${F(r.brutRetenu)} ; QPO ${F(r.qpo)} ; base ${F(r.baseIPR)} ; retenu ${F(ln(l, 'retenu'))}`, resultat: r.ipr.impot, unite: 'FC', sources: [{ doc: 'SP1', loc: 'chap. 3' }, { doc: 'SERIE_C', loc: 'onglet BAREME IPR' }], alerte: r.ipr.impot > ln(l, 'retenu') + 0.5 });
   }
   total = r2(total);
-  const declare = n(v, 'declare') || retenu;
+  const declare = renseigne(v, 'declare') ? n(v, 'declare') : r2(retenu); // un 0 déclaré est un 0, pas un champ vide
   controleDelais({
-    impot: 'IPR', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L004.17'], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    impot: 'IPR', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L004.17'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
     apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: total, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
-    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IPR',
+    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IPR', taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
   });
   controlePieces(PIECES_IPR(ctx.periode), v, ctx, m, etapes);
   const manq = manquantes(MODULE_IPR.champs, v);
@@ -149,7 +150,7 @@ function calculerPE(v: Valeurs, ctx: Contexte) {
   etapes.push({ libelle: '1re quotité (60 %) au plus tard le 31 janvier, avec la déclaration', resultat: q1, unite: 'FC', textes: ['L23052.57quater'] });
   etapes.push({ libelle: '2e quotité (40 %) au plus tard le 30 avril', resultat: r2(impot - q1), unite: 'FC', textes: ['L23052.57quater'] });
   controleDelais({
-    impot: 'IRPP', exercice: String(an), echeance: `${an + 1}-01-31`, textesEcheance: ['L23052.57quater'], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    impot: 'IRPP', exercice: String(an), echeance: `${an + 1}-01-31`, textesEcheance: ['L23052.57quater'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
     // paiement contrôlé par quotité ci-dessous (60 % au 31 janvier, 40 % au 30 avril)
     apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: impot, droitsDeclares: n(v, 'declare'), droitsPayes: n(v, 'declare'), datePaiement: '',
     dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IRPP forfaitaire',
@@ -157,9 +158,11 @@ function calculerPE(v: Valeurs, ctx: Contexte) {
   const decl = n(v, 'declare');
   const dq1 = r2(decl * ctx.taux('irpp.pe.quotite1'));
   const p1 = n(v, 'paye1'), p2 = n(v, 'paye2');
+  const lim1 = echeanceReportee(`${an + 1}-01-31`), lim2 = echeanceReportee(`${an + 1}-04-30`);
   const ref = ctx.dateControle || aujourdhui();
-  if (decl > 0 && (p1 + 0.5 < dq1 || (s(v, 'datePaiement1') && s(v, 'datePaiement1') > `${an + 1}-01-31`))) m.push({ id: 'q1', gravite: 'majeur', libelle: '1re quotité (60 %) non payée ou tardive', faits: `1re quotité due ${F(dq1)} au 31/01/${an + 1} ; payé ${F(p1)}${s(v, 'datePaiement1') ? ' le ' + s(v, 'datePaiement1') : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; majoration de 2 % par mois de retard, tout mois commencé compté (art. 91).', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de recouvrement à calculer sur le montant payé en retard.' });
-  if (decl > 0 && ref > `${an + 1}-04-30` && (p1 + p2 + 0.5 < decl || (s(v, 'datePaiement2') && s(v, 'datePaiement2') > `${an + 1}-04-30`))) m.push({ id: 'q2', gravite: 'majeur', libelle: '2e quotité (40 %) non payée ou tardive', faits: `Solde dû ${F(decl - dq1)} au 30/04/${an + 1} ; payé ${F(p2)}${s(v, 'datePaiement2') ? ' le ' + s(v, 'datePaiement2') : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; art. 91.', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de 2 % par mois de retard.' });
+  if (decl > 0 && ((ref > lim1 && renseigne(v, 'paye1') && p1 + 0.5 < dq1) || s(v, 'datePaiement1') > lim1)) m.push({ id: 'q1', gravite: 'majeur', libelle: '1re quotité (60 %) non payée ou tardive', faits: `1re quotité due ${F(dq1)} au ${fr(lim1)} ; payé ${F(p1)}${s(v, 'datePaiement1') ? ' le ' + fr(s(v, 'datePaiement1')) : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; majoration de 2 % par mois de retard, tout mois commencé compté (art. 91).', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de recouvrement à calculer sur le montant payé en retard.' });
+  if (decl > 0 && ((ref > lim2 && renseigne(v, 'paye2') && p1 + p2 + 0.5 < decl) || s(v, 'datePaiement2') > lim2)) m.push({ id: 'q2', gravite: 'majeur', libelle: '2e quotité (40 %) non payée ou tardive', faits: `Solde dû ${F(r2(decl - dq1))} au ${fr(lim2)} ; payé ${F(p2)}${s(v, 'datePaiement2') ? ' le ' + fr(s(v, 'datePaiement2')) : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; art. 91.', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de 2 % par mois de retard.' });
+  if (decl > 0 && ref > lim1 && !(renseigne(v, 'paye1') && renseigne(v, 'paye2')) && !(p1 >= decl)) etapes.push({ libelle: 'Quotité payée non saisie : retard de paiement non vérifiable pour cette quotité', resultat: 'à compléter', textes: ['L23052.57quater'], alerte: true });
   const manq = manquantes(MODULE_IRPP_PE.champs, v);
   return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [{ libelle: 'IRPP forfaitaire dû', montant: impot }, { libelle: 'Déclaré', montant: n(v, 'declare') }] };
 }
@@ -190,9 +193,9 @@ function calculerMicro(v: Valeurs, ctx: Contexte) {
   const du = r2(usd * n(v, 'change'));
   etapes.push({ libelle: 'Forfait micro-entreprise (équivalent en FC)', formule: 'forfait USD × taux de change', valeurs: `${usd} USD × ${n(v, 'change')}`, resultat: du, unite: 'FC', textes: ['L23053.128'], sources: [{ doc: 'ISIRPP' }] });
   controleDelais({
-    impot: 'IRPP', exercice: String(an), echeance: `${an + 1}-04-30`, textesEcheance: [], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    impot: 'IRPP', exercice: String(an), echeance: `${an + 1}-04-30`, textesEcheance: [], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
     apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: du, droitsDeclares: n(v, 'declare'), droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
-    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'Forfait IRPP',
+    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'Forfait IRPP', taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
   });
   const manq = manquantes(MODULE_IRPP_MICRO.champs, v);
   return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [{ libelle: 'Forfait dû', montant: du }] };
@@ -222,6 +225,8 @@ const COLS_LIG = [
 const MR = (id: string, libelle: string, groupe: 'declaration' | 'comptabilite' | 'controle', textes: string[], requis = false) => ({ id, libelle, type: 'montant' as const, groupe, textes, ...(requis ? { requis } : {}) });
 const CHAMPS_REEL = [
   { id: 'deposee', libelle: 'Déclaration souscrite', type: 'bool' as const, groupe: 'declaration' as const, requis: true },
+  { id: 'dateDepot', libelle: 'Date de dépôt', type: 'date' as const, groupe: 'declaration' as const },
+  { id: 'apresMiseEnDemeure', libelle: 'Déposée après la mise en demeure ?', type: 'bool' as const, groupe: 'declaration' as const },
   MR('declare', 'IRPP déclaré', 'declaration', [], true),
   MR('ca', 'Chiffre d’affaires HT de l’exercice', 'comptabilite', ['L23053.112'], true),
   { id: 'optionReel', libelle: 'Petite entreprise ayant opté par écrit pour le réel avant le 1er février', type: 'bool' as const, groupe: 'controle' as const, textes: ['L23053.110'] },
@@ -243,6 +248,8 @@ const CHAMPS_REEL = [
   MR('retenuesSubies', 'Retenues à la source subies sur des revenus de l’art. 58', 'declaration', ['L23053.121']),
   MR('impotReference', 'IRPP de l’exercice précédent + suppléments (base des acomptes)', 'controle', ['LF25060.31']),
   MR('acomptes', 'Acomptes versés pendant l’exercice', 'declaration', ['LF25060.31']),
+  MR('soldePaye', 'Solde payé avec la déclaration', 'declaration', ['L23052.57']),
+  { id: 'datePaiement', libelle: 'Date de paiement du solde', type: 'date' as const, groupe: 'declaration' as const },
 ];
 const PIECES_REEL: PieceRequise[] = [
   { id: 'reel.ef', libelle: 'États financiers de l’exploitation', textes: ['L23053.89'] },
@@ -289,7 +296,7 @@ function calculerReel(v: Valeurs, ctx: Contexte) {
   if (n(v, 'rentesAssurance') > 0) etapes.push({ libelle: 'Rentes et assurance-vie (plafond 5 % du revenu brut)', formule: 'min(montant, 5 % × revenu brut)', valeurs: `min(${F(n(v, 'rentesAssurance'))}, ${P(ctx.taux('irpp.glob.assurance'))} × ${F(brut)})`, resultat: -r2(ass), unite: 'FC', textes: ['L23053.116'] });
   if (n(v, 'retraiteVolontaire') > 0) etapes.push({ libelle: 'Retraite complémentaire volontaire (plafond 10 % du revenu brut)', formule: 'min(montant, 10 % × revenu brut)', valeurs: `min(${F(n(v, 'retraiteVolontaire'))}, ${P(ctx.taux('irpp.glob.retraite'))} × ${F(brut)})`, resultat: -r2(ret), unite: 'FC', textes: ['L23053.116'] });
   if (n(v, 'pensionsAlimentaires') + n(v, 'cnssDomestiques') > 0) etapes.push({ libelle: 'Pensions alimentaires et cotisations des employés de maison', resultat: -r2(n(v, 'pensionsAlimentaires') + n(v, 'cnssDomestiques')), unite: 'FC', textes: ['L23053.116'] });
-  if (n(v, 'deficitFoncier') > 0) etapes.push({ libelle: 'Déficit foncier : non déductible du revenu global (réintégré)', resultat: n(v, 'deficitFoncier'), unite: 'FC', textes: ['L23053.116'], alerte: true });
+  if (n(v, 'deficitFoncier') > 0) etapes.push({ libelle: `Déficit foncier de ${F(n(v, 'deficitFoncier'))} : non déductible du revenu global, donc non retranché dans ce calcul`, resultat: 'non admis', textes: ['L23053.116'], alerte: true });
   const rng = r2(Math.max(0, benef + n(v, 'autresRevenus') - chargesGlob));
   etapes.push({ libelle: 'Revenu net global imposable', formule: 'revenu de la catégorie + autres revenus − charges déductibles (art. 116)', valeurs: `${F(benef)} + ${F(n(v, 'autresRevenus'))} − ${F(chargesGlob)}`, resultat: rng, unite: 'FC', textes: ['L23053.116'] });
   const r = irppAnnuel(rng, n(v, 'personnes'), { plafond: ctx.taux('ipr.plafond'), famille: ctx.taux('irpp.famille'), max: ctx.taux('irpp.famille.max') });
@@ -305,16 +312,18 @@ function calculerReel(v: Valeurs, ctx: Contexte) {
   if (ref > 0) {
     const att = r2(ref * (ctx.taux('is.acompte1') + ctx.taux('is.acompte2') + ctx.taux('is.acompte3')));
     etapes.push({ libelle: 'Acomptes attendus (30 % + 30 % + 20 % de l’impôt de référence)', resultat: att, unite: 'FC', textes: ['LF25060.31'] });
-    if (n(v, 'acomptes') + 0.5 < att) m.push({ id: 'reel.acomptes', gravite: 'majeur', libelle: 'Acomptes provisionnels insuffisants', faits: `Attendus ${F(att)} ; versés ${F(n(v, 'acomptes'))}.`, droit: 'Art. 57 bis Loi 004/2003 (modifié par l’art. 31 LF n° 25/060) : 30 %, 30 % et 20 % de l’impôt de l’exercice précédent.', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(att - n(v, 'acomptes'))}.` });
+    const lim3 = echeanceReportee(`${an}-11-25`);
+    if ((ctx.dateControle || aujourdhui()) > lim3 && n(v, 'acomptes') + 0.5 < att) m.push({ id: 'reel.acomptes', gravite: 'majeur', libelle: 'Acomptes provisionnels insuffisants', faits: `Attendus ${F(att)} ; versés ${F(n(v, 'acomptes'))}.`, droit: 'Art. 57 bis Loi 004/2003 (modifié par l’art. 31 LF n° 25/060) : 30 %, 30 % et 20 % de l’impôt de l’exercice précédent.', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(att - n(v, 'acomptes'))}.` });
   }
   if (n(v, 'deficitFoncier') > 0) m.push({ id: 'reel.foncier', gravite: 'mineur', libelle: 'Déficit foncier imputé sur le revenu global', faits: `Montant : ${F(n(v, 'deficitFoncier'))}.`, droit: 'Art. 116 : les déficits fonciers ne sont pas des charges déductibles du revenu net global.', textes: ['L23053.116'], consequence: 'Rejet de la déduction (pris en compte si le revenu déclaré l’incluait).' });
   const decl = n(v, 'declare');
-  if (b(v, 'deposee') && du - decl > 0.5) {
-    const ec = r2(du - decl);
-    m.push({ id: 'reel.insuff', gravite: 'majeur', libelle: 'IRPP au régime réel insuffisamment déclaré', faits: `IRPP reconstitué ${F(du)} ; déclaré ${F(decl)}.`, droit: 'Bénéfice déterminé selon les règles de l’IS (art. 89), déductions des art. 90 et 116, barème (art. 118), minimum (art. 122) ; rectification selon la Loi 004/2003 (art. 36-37).', textes: ['L23053.89', 'L23053.116', 'L23053.118', 'L23053.122', 'L004.36'], consequence: `Droits éludés : ${F(ec)}.`, montantDroits: ec, procedure: 'contradictoire' });
-    chefs.push({ impot: 'IRPP', exercice: ctx.periode, libelle: `IRPP régime réel ${ctx.periode}`, faits: `Revenu net global reconstitué ${F(rng)} ; IRPP ${F(du)} ; déclaré ${F(decl)}.`, droit: 'Art. 89, 90, 116, 118, 122 Loi n° 23/053.', conclusion: `Supplément de ${F(ec)}.`, montant: ec, procedure: 'contradictoire' });
-  }
-  if (!b(v, 'deposee')) m.push({ id: 'reel.nondepot', gravite: 'majeur', libelle: 'Déclaration IRPP non souscrite', faits: 'Aucune déclaration pour l’exercice.', droit: 'Obligation déclarative (Loi 004/2003) ; taxation d’office.', textes: ['L004.36'], consequence: `IRPP reconstitué : ${F(du)}. Date limite et pénalités : à vérifier dans le module de procédure (échéance du régime réel non reprise ici).`, montantDroits: du });
+  controleDelais({
+    impot: 'IRPP', exercice: String(an), echeance: `${an + 1}-04-30`, textesEcheance: ['L23052.17'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: du, droitsDeclares: decl, droitsPayes: imputations + n(v, 'soldePaye'), payesAvant: imputations,
+    datePaiement: s(v, 'datePaiement'), paiementSaisi: renseigne(v, 'soldePaye'), dateRef: ctx.dateControle || aujourdhui(),
+    etapes, manquements: m, chefs, libelleDroits: 'IRPP au régime réel', taux: ctx.taux,
+    motif: { droit: 'Bénéfice déterminé selon les règles de l’IS (art. 89), déductions des art. 90 et 116, barème (art. 118), minimum (art. 122) de la Loi n° 23/053.', textes: ['L23053.89', 'L23053.116', 'L23053.118', 'L23053.122'] },
+  });
   controlePieces(PIECES_REEL, v, ctx, m, etapes);
   const manq = manquantes(CHAMPS_REEL, v);
   return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [

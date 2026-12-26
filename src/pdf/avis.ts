@@ -4,11 +4,12 @@ import type { Dossier, Parametres } from '../state/store';
 import type { calculerAvis } from '../engine/avis';
 import { IMPOTS } from '../engine/avis';
 import { CAUSES_TAXATION_OFFICE } from '../engine/procedure';
-import { fmt } from '../engine/num';
+import { fmt, pctCourt } from '../engine/num';
+import { ajouterJours, ajouterMois } from '../engine/dates';
 import { taux, agentCourant, nomAgent } from '../state/store';
 
 type Res = ReturnType<typeof calculerAvis>;
-const dt = (s: string) => (s ? new Date(s).toLocaleDateString('fr-FR') : '……………');
+const dt = (s: string) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '……………'); // sans fuseau horaire : la date écrite est la date saisie
 const de = (s: string) => (/^[aeiouyh]/i.test(s) ? 'd’' : 'de ') + s;
 const v = (s?: string) => (s && s.trim() ? s : '……………');
 
@@ -71,7 +72,7 @@ export async function genererAvisPDF(d: Dossier, res: Res, mode: 'redressement' 
   const pc = parProc('contradictoire'), po = parProc('office');
   if (pc) para(`Les rectifications en matière ${de(pc)} sont effectuées selon la procédure de redressement contradictoire prévue à l’article 37 de la loi n° 004/2003.`);
   if (po) {
-    para(`Les rectifications en matière ${de(po)} sont effectuées selon la procédure de taxation d’office. En effet, l’application de cette procédure se justifie, au regard de l’article 41 de la loi n° 004/2003, du fait de :`);
+    para(`Les rectifications en matière ${de(po)} sont effectuées selon la procédure de taxation d’office. En effet, l’application de cette procédure se justifie, au regard de l’article 41 de la loi n° 004/2003, du fait de (rayer les mentions inutiles) :`);
     CAUSES_TAXATION_OFFICE.forEach((c) => para('- ' + c + ' ;', { indent: 6 }));
   }
   let n = 2;
@@ -101,7 +102,7 @@ export async function genererAvisPDF(d: Dossier, res: Res, mode: 'redressement' 
   titre(`${romains[n++] ?? n}. PÉNALITÉS`);
   para('Les pénalités d’assiette sanctionnent le défaut des déclarations au regard des délais légaux, les déclarations inexactes, incomplètes ou fausses. Les taux sont ceux prévus à l’article 89 de la loi n° 004/2003 portant réforme des procédures fiscales.');
   const pen = (p: 'contradictoire' | 'office', r: boolean) => [...new Set(d.chefs.filter((c) => c.procedure === p && c.recidive === r && (!rect || c.issue !== 'abandonne')).map((c) => `${c.impot} ${c.exercice}`))].join(', ');
-  const t = (id: string) => (taux(params, id) * 100).toFixed(0) + ' %';
+  const t = (id: string) => pctCourt(taux(params, id));
   if (pen('contradictoire', false)) para(`Les suppléments d’impôt redressés selon la procédure contradictoire en matière ${de(pen('contradictoire', false))} seront assortis d’une majoration de ${t('pen.contradictoire')}.`);
   if (pen('contradictoire', true)) para(`Les suppléments d’impôt redressés selon la procédure contradictoire en matière ${de(pen('contradictoire', true))} seront assortis d’une majoration de ${t('pen.contradictoire.recidive')} dans la mesure où les infractions retenues vous ont déjà été sanctionnées dans un délai de deux ans (impôts annuels) ou de six mois (impôts mensuels).`);
   if (pen('office', false)) para(`Les suppléments d’impôt taxés d’office en matière ${de(pen('office', false))} seront assortis d’une majoration de ${t('pen.office')}.`);
@@ -114,16 +115,17 @@ export async function genererAvisPDF(d: Dossier, res: Res, mode: 'redressement' 
     body: res.groupes.map((g, i) => {
       const e = d.paramsGroupes[g.cle]?.echeance;
       let dep = '—';
-      if (e) { const x = new Date(e); x.setDate(1); x.setMonth(x.getMonth() + 1); dep = x.toLocaleDateString('fr-FR'); }
+      if (e) dep = dt(ajouterMois(e.slice(0, 7) + '-01', 1));
       let arr = '—';
-      if (d.notification) { const x = new Date(d.notification); arr = new Date(x.getFullYear(), x.getMonth() + 1, 0).toLocaleDateString('fr-FR'); }
-      return [i + 1, g.impot, g.exercice, dep, arr, g.mois, t('int.retard'), (g.tauxInteret * 100).toFixed(0) + ' %'];
+      if (d.notification) arr = dt(ajouterJours(ajouterMois(d.notification.slice(0, 7) + '-01', 1), -1));
+      return [i + 1, g.impot, g.exercice, dep, arr, g.mois, t('int.retard'), pctCourt(g.tauxInteret)];
     }),
   });
   y = (doc as any).lastAutoTable.finalY + 6;
 
   // B. Conséquences financières
   titre('B. CONSÉQUENCES FINANCIÈRES');
+  const pt = taux(params, 'pen.part.tresor');
   for (const g of res.groupes) {
     ensure(40);
     autoTable(doc, {
@@ -133,9 +135,9 @@ export async function genererAvisPDF(d: Dossier, res: Res, mode: 'redressement' 
         ...g.detail.map((l) => [l.libelle, fmt(l.montant)]),
         ['Supplément (principal)', fmt(g.principal)],
         ['Pénalités d’assiette (art. 89 Loi n° 004/2003)', fmt(g.penalitesAssiette)],
-        [`Intérêts de retard ${(g.tauxInteret * 100).toFixed(0)} % (art. 89 Loi n° 004/2003)`, fmt(g.interets)],
-        ['   dont 50 % Trésor public', fmt(g.penalites / 2)],
-        ['   dont 50 % DGI', fmt(g.penalites / 2)],
+        [`Intérêts de retard ${pctCourt(g.tauxInteret)} (art. 89 Loi n° 004/2003)`, fmt(g.interets)],
+        [`   dont ${pctCourt(pt)} Trésor public`, fmt(g.penalites * pt)],
+        [`   dont ${pctCourt(1 - pt)} DGI`, fmt(g.penalites - g.penalites * pt)],
         [`Sous-total ${g.impot} à payer`, fmt(g.total)],
       ],
     });
@@ -146,7 +148,7 @@ export async function genererAvisPDF(d: Dossier, res: Res, mode: 'redressement' 
   autoTable(doc, {
     startY: y, margin: { left: M, right: M }, styles: { fontSize: 8 }, headStyles: { fillColor: [40, 60, 90] },
     columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
-    head: [['Nature d’impôt', 'Principal', 'Pénalités', 'Trésor (principal + 50 % pén.)', 'DGI (50 % pén.)', 'Total']],
+    head: [['Nature d’impôt', 'Principal', 'Pénalités', `Trésor (principal + ${pctCourt(pt)} pén.)`, `DGI (${pctCourt(1 - pt)} pén.)`, 'Total']],
     body: [...res.recap.rows.map((r) => [r.impot, fmt(r.principal), fmt(r.penalites), fmt(r.tresor), fmt(r.dgi), fmt(r.total)]),
       ['TOTAL', fmt(res.recap.total.principal), fmt(res.recap.total.penalites), fmt(res.recap.total.tresor), fmt(res.recap.total.dgi), fmt(res.recap.total.total)]],
   });

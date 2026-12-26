@@ -11,6 +11,15 @@ export function pct(x: number, dec = 2): string {
   return fmt(x * 100, dec) + ' %';
 }
 
+/** Taux court à la française : « 2 % », « 3,5 % », « 33,33 % ». */
+export const pctCourt = (x: number): string => fmt(x * 100, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1') + ' %';
+
+/** Art. 150 Loi 23/053 : arrondi à l'unité, puis à la centaine de FC (tranche ≥ 50 FC → centaine supérieure). */
+export function arrondi150(x: number): number {
+  const u = Math.round(r2(x));
+  return Math.sign(u) * Math.round(Math.abs(u) / 100) * 100;
+}
+
 /**
  * Lit un nombre saisi à la française (« 1 234,56 », « 1.350.000 »), à l'anglaise (« 1,350,000.50 »),
  * avec apostrophes, devise, « % », parenthèses comptables ou signe « − ». NaN si le texte est vide ou illisible.

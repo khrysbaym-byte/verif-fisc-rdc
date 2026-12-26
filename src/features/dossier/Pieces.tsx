@@ -16,7 +16,7 @@ const toutesExigences = () => {
   for (const m of MODULES_CONTROLE) for (const p of piecesEffectives(m.pieces)) if (!vus.has(p.id)) vus.set(p.id, { id: p.id, libelle: p.libelle, module: m.impot, textes: p.textes });
   return [...vus.values()];
 };
-const taille = (o: number) => (o > 1e6 ? (o / 1e6).toFixed(1) + ' Mo' : Math.ceil(o / 1e3) + ' Ko');
+const taille = (o: number) => (o > 1e6 ? (o / 1e6).toFixed(1).replace('.', ',') + ' Mo' : Math.ceil(o / 1e3) + ' Ko');
 
 export function OngletPieces({ d, maj }: P) {
   const [busy, setBusy] = useState(false);

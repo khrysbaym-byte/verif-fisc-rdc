@@ -111,12 +111,19 @@ export function parseCSV(text: string): string[][] {
 
 const TOL = 0.5;
 
+/** Comptes de plus bas niveau : ceux dont le numéro n'est le début d'aucun autre (une seule lecture, même pour des milliers de comptes). */
+function comptesFeuilles(comptes: CompteBalance[]): CompteBalance[] {
+  const debuts = new Set<string>();
+  for (const c of comptes) for (let i = 1; i < c.compte.length; i++) debuts.add(c.compte.slice(0, i));
+  return comptes.filter((c) => !debuts.has(c.compte));
+}
+
 /** Tests de validation des sommes et de cohérence de la balance. */
 export function controlerBalance(comptes: CompteBalance[]): { anomalies: Anomalie[]; totaux: Record<string, number> } {
   const a: Anomalie[] = [];
   const t = { siD: 0, siC: 0, mvD: 0, mvC: 0, sfD: 0, sfC: 0 };
   // On ne totalise que les comptes de plus bas niveau (ceux qui ne sont pas préfixe d'un autre).
-  const feuilles = comptes.filter((c) => !comptes.some((o) => o !== c && o.compte.length > c.compte.length && o.compte.startsWith(c.compte)));
+  const feuilles = comptesFeuilles(comptes);
   for (const c of feuilles) for (const k of Object.keys(t) as (keyof typeof t)[]) t[k] += c[k];
   const src = 'Balance à 6 colonnes – AUOHC art. 19 ; cours Vérification de comptabilité informatisée (test de validation des sommes)';
   if (Math.abs(t.siD - t.siC) > TOL) a.push({ niveau: 'erreur', message: `Soldes d’ouverture déséquilibrés : débit ${r2(t.siD)} ≠ crédit ${r2(t.siC)}`, source: src });
@@ -137,7 +144,7 @@ export function controlerBalance(comptes: CompteBalance[]): { anomalies: Anomali
 
 /** Solde net (débit − crédit) de clôture des comptes commençant par un préfixe. */
 export function soldePrefixe(comptes: CompteBalance[], prefixes: string[], cote: 'sf' | 'mv' = 'sf'): number {
-  const feuilles = comptes.filter((c) => !comptes.some((o) => o !== c && o.compte.length > c.compte.length && o.compte.startsWith(c.compte)));
+  const feuilles = comptesFeuilles(comptes);
   let s = 0;
   for (const c of feuilles) if (prefixes.some((p) => c.compte.startsWith(p))) s += cote === 'sf' ? c.sfD - c.sfC : c.mvD - c.mvC;
   return r2(s);

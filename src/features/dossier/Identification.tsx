@@ -1,15 +1,16 @@
+import { pctCourt } from '../../engine/num';
 import { SUGGESTIONS } from '../../knowledge/villes';
 import type { Dossier, Parametres } from '../../state/store';
 import { taux } from '../../state/store';
 import { Alerte, Card, Sel, Sources, Txt } from '../../ui/kit';
-import { IMPOTS } from '../../engine/avis';
-import { controlerProcedure, CAUSES_TAXATION_OFFICE, ajouterMois } from '../../engine/procedure';
+import { impotsPour } from '../../engine/avis';
+import { controlerProcedure, CAUSES_TAXATION_OFFICE, finDelaiMois, finDelaiJours } from '../../engine/procedure';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
 export function OngletIdentification({ d, maj, params }: P) {
   const mc = (p: Partial<Dossier['contribuable']>) => maj({ contribuable: { ...d.contribuable, ...p } });
-  const impotsDispo = IMPOTS.filter((i) => i.regime === 'commun' || i.regime === d.regime);
+  const impotsDispo = impotsPour(d.regime, d.impotsControles);
   return (
     <>
       <Card title="Contribuable (avis de redressement, champs 1 à 4)">
@@ -89,7 +90,7 @@ export function OngletIdentification({ d, maj, params }: P) {
       <Card title="Notes de travail">
         <textarea rows={5} value={d.notes} onChange={(e) => maj({ notes: e.target.value })} placeholder="Constats, pistes issues du contrôle sur pièces, documents demandés…" />
       </Card>
-      <p className="tiny muted">Taux IBP/IS utilisé : {(taux(params, d.regime === 'OL69' ? 'ibp.taux' : 'is.taux') * 100).toFixed(0)} %.</p>
+      <p className="tiny muted">Taux IBP/IS utilisé : {pctCourt(taux(params, d.regime === 'OL69' ? 'ibp.taux' : 'is.taux'))}.</p>
     </>
   );
 }
@@ -117,9 +118,9 @@ export function OngletProcedure({ d, maj, params }: P) {
       {d.notification && (
         <Card title="Échéancier après notification (indicatif)">
           <ul className="pts">
-            <li>Observations motivées : 20 jours après réception de l’avis (art. 37).</li>
+            <li>Observations motivées : 20 jours à compter du premier jour ouvrable qui suit la réception de l’avis (art. 37 et 110 bis), soit le {finDelaiJours(d.notification, 20).split('-').reverse().join('/')} si l’avis est reçu le jour de la notification.</li>
             <li>Après mise en recouvrement : paiement dans les 15 jours de la réception de l’AMR.</li>
-            <li>Réclamation : trois mois à partir de la réception de l’AMR, sous peine de déchéance (art. 104). À titre indicatif, à partir de la notification de l’avis : {ajouterMois(d.notification, 3)}.</li>
+            <li>Réclamation : trois mois à partir de la déclaration ou de la réception de l’AMR, sous peine de déchéance (art. 104). Exemple pour un AMR reçu le jour de la notification : {finDelaiMois(d.notification, 3).split('-').reverse().join('/')}.</li>
             <li>Sursis de recouvrement : versement d’un dixième du supplément contesté ; exclu en cas de taxation d’office (art. 110).</li>
           </ul>
           <Sources sources={[{ doc: 'CI2023', loc: 'p. 440, 473, 477', art: 'art. 37, 104, 110 Loi 004/2003' }, { doc: 'JJL' }]} />

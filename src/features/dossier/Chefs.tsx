@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { confirmer } from '../../ui/dialogue';
 import type { Dossier, Parametres } from '../../state/store';
-import { IMPOTS, type Chef, type Impot } from '../../engine/avis';
+import { IMPOTS, impotsPour, type Chef, type Impot } from '../../engine/avis';
 import { MOTIVATIONS } from '../../knowledge/motivations';
 import { DOCTRINE } from '../../knowledge/doctrine';
 import { Alerte, Card, Num, Sel, Txt, money } from '../../ui/kit';
@@ -9,7 +9,7 @@ import { Alerte, Card, Num, Sel, Txt, money } from '../../ui/kit';
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
 export function OngletChefs({ d, maj }: P) {
-  const impots = IMPOTS.filter((i) => i.regime === 'commun' || i.regime === d.regime);
+  const impots = impotsPour(d.regime, d.chefs.map((c) => c.impot));
   const [ouvert, setOuvert] = useState<string | null>(null);
   const exDefaut = d.periodeFin ? d.periodeFin.slice(0, 4) : '';
 

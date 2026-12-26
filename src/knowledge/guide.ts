@@ -181,7 +181,7 @@ export const FICHES: Fiche[] = [
     ], sources: [{ doc: 'JJL' }, { doc: 'ANX1' }, { doc: 'ANX2' }, { doc: 'SERIE_A' }] },
   { id: 'proc.office', theme: 'Procédure de redressement', titre: 'Taxation d’office (art. 41 et 42)',
     points: [
-      'Cinq situations limitativement énumérées (art. 41) : 1° absence de déclaration (ou dépôt tardif) ; 2° absence de comptabilité ; 3° défaut de remise des pièces, renseignements ou réponses dans les délais ; 4° rejet d’une comptabilité irrégulière ou non probante ; 5° opposition à contrôle fiscal.',
+      'Cinq situations limitativement énumérées (art. 41) : 1° absence de déclaration ; 2° absence de comptabilité ; 3° défaut de remise des pièces, renseignements ou réponses dans les délais ; 4° rejet d’une comptabilité irrégulière ou non probante ; 5° opposition à contrôle fiscal.',
       'Procédure en principe unilatérale : avis de taxation d’office (art. 42) ; pas de délai de l’article 37.',
       'Le redevable conserve le droit de réclamer après réception de l’avis de mise en recouvrement.',
     ], sources: [{ doc: 'JJL' }, { doc: 'SERIE_D', loc: 'motivation de la procédure (IM taxé d’office, art. 41)' }] },

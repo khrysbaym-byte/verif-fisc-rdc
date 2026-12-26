@@ -3,8 +3,8 @@
 import { fmtSource, type Source } from '../knowledge/sources';
 import { piecesEffectives } from '../knowledge/config';
 import { citation } from '../knowledge/textes';
-import { r2, fmt } from './num';
-import { jourLocal } from './dates';
+import { r2, fmt, pctCourt } from './num';
+import { jourLocal, echeanceReportee } from './dates';
 import { moisRetardAssiette, moisRetardMoratoire, interetRetard } from './penalites';
 
 export type TypeChamp = 'montant' | 'nombre' | 'taux' | 'date' | 'texte' | 'bool' | 'choix' | 'table';
@@ -34,15 +34,17 @@ export interface Manquement {
   id: string; gravite: Gravite; libelle: string; faits: string; droit: string; textes: string[];
   consequence: string; montantDroits?: number; procedure?: 'contradictoire' | 'office';
 }
-export type CodeVerdict = 'conforme' | 'redressement' | 'taxation_office' | 'incomplet';
+export type CodeVerdict = 'conforme' | 'redressement' | 'taxation_office' | 'incomplet' | 'penalites';
 export interface Verdict { code: CodeVerdict; libelle: string; motivation: string; textes: string[] }
 export interface ChefPropose {
   impot: string; exercice: string; libelle: string; faits: string; droit: string; conclusion: string;
   montant: number; procedure: 'contradictoire' | 'office'; echeance?: string;
+  /** Montant en devise sans taux de change saisi : ne peut pas entrer dans l'avis, établi en FC. */
+  aConvertir?: string;
 }
 export interface Resultat {
   etapes: Etape[]; manquements: Manquement[]; manquantes: string[]; verdict: Verdict; chefs: ChefPropose[];
-  synthese: { libelle: string; montant: number }[];
+  synthese: { libelle: string; montant: number; /** Absente : francs congolais. */ unite?: string }[];
 }
 
 export interface Contexte {
@@ -66,17 +68,13 @@ export const n = (v: Valeurs, k: string): number => {
 };
 export const s = (v: Valeurs, k: string): string => (typeof v[k] === 'string' ? (v[k] as string) : '');
 export const b = (v: Valeurs, k: string): boolean => v[k] === true;
+/** Oui, non, ou sans réponse (undefined) : une question sans réponse n'est pas un « non ». */
+export const ouiNon = (v: Valeurs, k: string): boolean | undefined => (typeof v[k] === 'boolean' ? (v[k] as boolean) : undefined);
 export const lignes = (v: Valeurs, k: string): Ligne[] => (Array.isArray(v[k]) ? (v[k] as Ligne[]) : []);
 export const ln = (l: Ligne, k: string): number => (typeof l[k] === 'number' ? (l[k] as number) : 0);
 export const renseigne = (v: Valeurs, k: string): boolean => v[k] !== undefined && v[k] !== '' && !(Array.isArray(v[k]) && !(v[k] as Ligne[]).length);
 export const F = (x: number) => fmt(x, 2) + ' FC';
 export const P = (x: number) => fmt(x * 100, 2) + ' %';
-
-/** Art. 150 Loi 23/053 : arrondi à l'unité, puis à la centaine de FC (tranche ≥ 50 FC → centaine supérieure). */
-export function arrondi150(x: number): number {
-  const u = Math.round(x);
-  return Math.sign(u) * Math.round(Math.abs(u) / 100) * 100;
-}
 
 /** Échéance mensuelle : jour J du mois qui suit la période AAAA-MM. */
 export function echeanceMois(periode: string, jour = 15): string {
@@ -88,94 +86,123 @@ export function echeanceMois(periode: string, jour = 15): string {
 export const aujourdhui = () => jourLocal();
 /** AAAA-MM-JJ → JJ/MM/AAAA. */
 export const fr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d);
-/** Art. 110 bis Loi 004/2003 : un dernier jour non ouvrable (samedi, dimanche) est reporté au premier jour ouvrable suivant.
- *  Les jours fériés ne sont pas connus de l'application. */
-export function jourOuvrableSuivant(d: string): string {
-  const x = new Date(d + 'T12:00:00Z');
-  while (x.getUTCDay() === 0 || x.getUTCDay() === 6) x.setUTCDate(x.getUTCDate() + 1);
-  return x.toISOString().slice(0, 10);
-}
+export { arrondi150 } from './num';
+export { jourOuvrableSuivant, echeanceReportee } from './dates';
 
 export const SOURCES_TEXTES = (ids: string[]) => ids.map(citation).join(' ; ');
 
 /**
  * Contrôle commun des délais de déclaration et de paiement, et de l'insuffisance de droits.
- * Retourne les étapes et manquements correspondants.
+ * Retourne l'écart et complète les étapes, manquements et chefs correspondants.
+ * L'échéance qui tombe un samedi ou un dimanche est reportée au premier jour ouvrable (art. 110 bis).
  */
 export function controleDelais(o: {
   impot: string; exercice: string; echeance: string; textesEcheance: string[];
-  deposee: boolean; dateDepot: string; apresMiseEnDemeure: boolean;
+  /** undefined : l'agent n'a pas encore répondu ; aucun manquement n'est alors relevé. */
+  deposee: boolean | undefined; dateDepot: string; apresMiseEnDemeure: boolean;
   droitsDus: number; droitsDeclares: number; droitsPayes: number; datePaiement: string; dateRef: string;
   etapes: Etape[]; manquements: Manquement[]; chefs: ChefPropose[]; libelleDroits: string; office?: boolean;
+  /** Part de droitsPayes versée avant la déclaration (acomptes, retenues subies) : jamais en retard. */
+  payesAvant?: number;
+  /** false : montant payé laissé vide → retard non vérifiable (un 0 saisi vaut « rien payé »). */
+  paiementSaisi?: boolean;
+  /** Motifs de droit propres à l'impôt, placés avant la procédure. */
+  motif?: { droit: string; textes: string[] };
+  taux?: (id: string) => number;
 }) {
   const { etapes, manquements } = o;
-  etapes.push({ libelle: 'Date limite de déclaration et de paiement', resultat: o.echeance, textes: o.textesEcheance });
-  if (!o.deposee) {
+  const lim = echeanceReportee(o.echeance);
+  const reporte = lim !== o.echeance;
+  const tMaj = o.taux ? o.taux('int.moratoire') : 0.02;
+  etapes.push({ libelle: 'Date limite de déclaration et de paiement' + (reporte ? ` : le ${fr(o.echeance)} n’est pas ouvrable, report au premier jour ouvrable suivant (sauf échéance avancée par un communiqué de la DGI)` : ''), resultat: lim, textes: [...o.textesEcheance, ...(reporte ? ['L004.110bis'] : [])] });
+  const depotTardif = !!o.deposee && !!o.dateDepot && o.dateDepot > lim;
+  const avantTerme = o.deposee === false && o.dateRef <= lim;
+  if (o.deposee === undefined) {
+    etapes.push({ libelle: 'Déclaration souscrite : réponse non saisie, dépôt et droits non contrôlés', resultat: 'à compléter', alerte: true });
+  } else if (avantTerme) {
+    etapes.push({ libelle: `Déclaration non encore souscrite : la date limite du ${fr(lim)} n’est pas dépassée`, resultat: 'aucun manquement', textes: o.textesEcheance });
+  } else if (!o.deposee) {
     manquements.push({
       id: 'non-depot', gravite: 'majeur', libelle: 'Défaut de déclaration',
-      faits: `Aucune déclaration ${o.impot} n’a été souscrite pour ${o.exercice} (échéance ${o.echeance}).`,
+      faits: `Aucune déclaration ${o.impot} n’a été souscrite pour ${o.exercice} (échéance ${fr(lim)}).`,
       droit: 'Sauf récidive, le redevable défaillant reçoit une lettre de relance valant mise en demeure (5 jours pour régulariser, art. 5). L’absence de déclaration entraîne la taxation d’office (art. 41), notifiée par un avis de taxation d’office (art. 42), avec une majoration de 50 % (100 % en récidive) et un intérêt de 2 % par mois plafonné à 50 % (art. 89).',
       textes: ['L004.5', 'L004.41', 'L004.42', 'L004.89'],
       consequence: o.droitsDus > 0 ? `Droits reconstitués d’office : ${F(o.droitsDus)}.` : 'Droits à reconstituer d’office à partir des éléments en possession de l’administration.',
       montantDroits: o.droitsDus, procedure: 'office',
     });
-  } else if (o.dateDepot && o.dateDepot > o.echeance) {
+  } else if (depotTardif) {
     const maj = r2(o.droitsDeclares * 0.25);
     manquements.push({
       id: 'depot-tardif', gravite: 'majeur', libelle: 'Déclaration souscrite hors délai',
-      faits: `Déclaration déposée le ${o.dateDepot} pour une échéance au ${o.echeance}.`,
+      faits: `Déclaration déposée le ${fr(o.dateDepot)} pour une échéance au ${fr(lim)}.`,
       droit: o.apresMiseEnDemeure
         ? 'Déclaration déposée après la mise en demeure : la régularisation spontanée (art. 89, al. 1) n’est plus ouverte ; les cas de taxation d’office sont énumérés à l’art. 41.'
-        : 'Régularisation avant mise en demeure et dans le délai de l’art. 5 : majoration de 25 % du montant de l’impôt déclaré (art. 89, al. 1).',
+        : 'Régularisation avant mise en demeure et dans le délai de l’art. 5 : uniquement une majoration de 25 % du montant de l’impôt déclaré (art. 89, al. 1).',
       textes: o.apresMiseEnDemeure ? ['L004.5', 'L004.41', 'L004.89', 'L004.93bis'] : ['L004.5', 'L004.89'],
       consequence: o.apresMiseEnDemeure ? 'Procédure de taxation d’office (art. 41) ; amendes de l’art. 93 bis selon le cas.' : `Majoration de 25 % : ${F(maj)}.`,
       procedure: o.apresMiseEnDemeure ? 'office' : undefined,
     });
   }
   const ecart = r2(o.droitsDus - o.droitsDeclares);
-  etapes.push({ libelle: `${o.libelleDroits} : dû selon le contrôle − déclaré`, formule: 'écart = dû − déclaré', valeurs: `${F(o.droitsDus)} − ${F(o.droitsDeclares)}`, resultat: ecart, unite: 'FC', alerte: ecart > 0.5 });
+  etapes.push({ libelle: `${o.libelleDroits} : dû selon le contrôle − déclaré`, formule: 'écart = dû − déclaré', valeurs: `${F(o.droitsDus)} − ${F(o.droitsDeclares)}`, resultat: ecart, unite: 'FC', alerte: ecart > 0.5 && !avantTerme });
   if (o.deposee && ecart > 0.5) {
     const proc = o.office ? 'office' : 'contradictoire';
+    const textesProc = proc === 'contradictoire' ? ['L004.36', 'L004.37', 'L004.89'] : ['L004.41', 'L004.42', 'L004.89'];
     manquements.push({
       id: 'insuffisance', gravite: 'majeur', libelle: `Insuffisance de droits déclarés (${o.libelleDroits})`,
       faits: `Montant dû selon le contrôle : ${F(o.droitsDus)} ; montant déclaré : ${F(o.droitsDeclares)} ; insuffisance : ${F(ecart)}.`,
-      droit: proc === 'contradictoire'
+      droit: (o.motif ? o.motif.droit + ' ' : '') + (proc === 'contradictoire'
         ? 'Les insuffisances sont notifiées par un avis de redressement motivé (art. 36), le contribuable dispose de 20 jours pour répondre (art. 37) ; majoration de 20 % (40 % en récidive) et intérêt de retard de 2 % par mois plafonné à 50 % (art. 89).'
-        : 'Taxation d’office (art. 41-42) ; majoration de 50 % (100 % en récidive) et intérêt de 2 % par mois plafonné à 50 % (art. 89).',
-      textes: proc === 'contradictoire' ? ['L004.36', 'L004.37', 'L004.89'] : ['L004.41', 'L004.42', 'L004.89'],
+        : 'Taxation d’office (art. 41-42) ; majoration de 50 % (100 % en récidive) et intérêt de 2 % par mois plafonné à 50 % (art. 89).'),
+      textes: [...(o.motif?.textes ?? []), ...textesProc],
       consequence: `Droits éludés : ${F(ecart)}.`, montantDroits: ecart, procedure: proc,
     });
     o.chefs.push({
       impot: o.impot, exercice: o.exercice, libelle: `Insuffisance de droits déclarés (${o.libelleDroits}) ${o.exercice}`,
       faits: `Le contrôle établit les droits (${o.libelleDroits}) dus à ${F(o.droitsDus)} contre ${F(o.droitsDeclares)} déclarés.`,
-      droit: SOURCES_TEXTES(proc === 'contradictoire' ? ['L004.36', 'L004.37', 'L004.89'] : ['L004.41', 'L004.89']),
-      conclusion: `Supplément de ${F(ecart)} à mettre à charge du contribuable.`, montant: ecart, procedure: proc, echeance: o.echeance,
+      droit: SOURCES_TEXTES([...(o.motif?.textes ?? []), ...(proc === 'contradictoire' ? textesProc : ['L004.41', 'L004.89'])]),
+      conclusion: `Supplément de ${F(ecart)} à mettre à charge du contribuable.`, montant: ecart, procedure: proc, echeance: lim,
     });
-  } else if (!o.deposee && o.droitsDus > 0) {
+  } else if (o.deposee === false && !avantTerme && o.droitsDus > 0) {
     o.chefs.push({
       impot: o.impot, exercice: o.exercice, libelle: `Taxation d’office ${o.impot} ${o.exercice} (défaut de déclaration)`,
-      faits: `Absence de déclaration ; droits reconstitués : ${F(o.droitsDus)}.`, droit: SOURCES_TEXTES(['L004.41', 'L004.42', 'L004.89']),
-      conclusion: `Imposition d’office de ${F(o.droitsDus)}.`, montant: r2(o.droitsDus), procedure: 'office', echeance: o.echeance,
+      faits: `Absence de déclaration ; droits reconstitués : ${F(o.droitsDus)}.`, droit: SOURCES_TEXTES([...(o.motif?.textes ?? []), 'L004.41', 'L004.42', 'L004.89']),
+      conclusion: `Imposition d’office de ${F(o.droitsDus)}.`, montant: r2(o.droitsDus), procedure: 'office', echeance: lim,
     });
   }
-  // Paiement
-  const impaye = r2(Math.min(o.droitsDeclares, Math.max(0, o.droitsDeclares - o.droitsPayes)));
+  // Paiement : la majoration de l'art. 91 porte sur ce qui a été payé en retard ou reste impayé, pas sur les acomptes versés à temps.
   if (o.deposee && o.droitsDeclares > 0) {
-    const paiementTardif = o.datePaiement && o.datePaiement > o.echeance;
-    if (impaye > 0.5 && !paiementTardif && o.dateRef <= o.echeance) {
-      // l'échéance n'est pas encore atteinte à la date de référence : simple information
-      etapes.push({ libelle: `Reste à payer avant l’échéance du ${o.echeance}`, resultat: impaye, unite: 'FC', textes: ['L23052.57'] });
-    } else if (impaye > 0.5 || paiementTardif) {
-      const fin = impaye > 0.5 ? o.dateRef : o.datePaiement;
-      const mois = moisRetardMoratoire(o.echeance, fin);
-      const base = impaye > 0.5 ? impaye : o.droitsDeclares;
-      const maj = r2(base * 0.02 * mois);
-      manquements.push({
-        id: 'paiement', gravite: 'majeur', libelle: impaye > 0.5 ? 'Droits déclarés non payés' : 'Paiement tardif',
-        faits: impaye > 0.5 ? `Reste impayé sur les droits déclarés : ${F(impaye)}.` : `Paiement le ${o.datePaiement} pour une échéance au ${o.echeance}.`,
+    const payes = Math.min(o.droitsDeclares, Math.max(0, o.droitsPayes));
+    const reste = r2(o.droitsDeclares - payes);
+    const paiementTardif = !!o.datePaiement && o.datePaiement > lim;
+    let tard = paiementTardif ? r2(Math.max(0, payes - Math.max(0, o.payesAvant ?? 0))) : 0;
+    if (reste > 0.5 && o.paiementSaisi === false) {
+      etapes.push({ libelle: 'Montant payé non saisi : retard de paiement non vérifiable', resultat: 'à compléter', textes: ['L23052.57'], alerte: true });
+    } else {
+      const impaye = reste > 0.5 && o.dateRef > lim ? reste : 0;
+      // L'échéance n'est pas encore atteinte à la date de référence : simple information.
+      if (reste > 0.5 && !impaye) etapes.push({ libelle: `Reste à payer avant l’échéance du ${fr(lim)}`, resultat: reste, unite: 'FC', textes: ['L23052.57'] });
+      if (tard > 0.5 && depotTardif && !o.apresMiseEnDemeure && o.datePaiement <= o.dateDepot) {
+        etapes.push({ libelle: 'Paiement au dépôt d’une déclaration régularisée avant mise en demeure : « uniquement » la majoration de 25 % (art. 89, al. 1), sans majoration de recouvrement en plus', resultat: tard, unite: 'FC', textes: ['L004.89', 'L004.91'] });
+        tard = 0;
+      }
+      const parts: string[] = [];
+      const faits: string[] = [];
+      let total = 0;
+      const compter = (base: number, fin: string) => {
+        const mois = moisRetardMoratoire(lim, fin);
+        const x = r2(base * tMaj * mois);
+        total += x;
+        parts.push(`${mois} mois × ${pctCourt(tMaj)} × ${F(base)} = ${F(x)} (au ${fr(fin)})`);
+      };
+      if (tard > 0.5) { faits.push(`${F(tard)} payés le ${fr(o.datePaiement)} pour une échéance au ${fr(lim)}`); compter(tard, o.datePaiement); }
+      if (impaye) { faits.push(`Reste impayé sur les droits déclarés : ${F(impaye)}`); compter(impaye, o.dateRef); }
+      if (parts.length) manquements.push({
+        id: 'paiement', gravite: 'majeur', libelle: impaye ? (tard > 0.5 ? 'Droits déclarés payés en retard et en partie impayés' : 'Droits déclarés non payés') : 'Paiement tardif',
+        faits: faits.join(' ; ') + '.',
         droit: 'Les droits déclarés sont payés au dépôt (art. 57). Le retard de paiement entraîne une majoration de 2 % par mois, tout mois commencé compté (art. 91).',
         textes: ['L23052.57', 'L004.91'],
-        consequence: `${mois} mois × 2 % × ${F(base)} = ${F(maj)} (au ${fin}).`,
+        consequence: parts.join(' ; ') + (parts.length > 1 ? ` ; total ${F(r2(total))}` : '') + '.',
       });
     }
   }
@@ -203,16 +230,26 @@ export function controlePieces(pieces: PieceRequise[], v: Valeurs, ctx: Contexte
   }
 }
 
+/** Manquements qui n'appellent qu'une majoration de retard, sans droits éludés. */
+const SANS_DROITS = /^(depot-tardif|paiement|acompte|q[12]$|reel\.acomptes)/;
+
 /** Verdict motivé à partir des manquements et des données manquantes. */
 export function verdict(m: Manquement[], manquantes: string[], opts: { office?: boolean } = {}): Verdict {
   if (opts.office || m.some((x) => x.procedure === 'office')) {
     return { code: 'taxation_office', libelle: 'Taxation d’office', motivation: 'Un cas de taxation d’office est constaté (absence de déclaration, de comptabilité, de pièces ou de réponse, comptabilité irrégulière ou opposition au contrôle). Les bases sont notifiées par un avis de taxation d’office ; la charge de la preuve incombe au redevable.', textes: ['L004.41', 'L004.42', 'L004.89'] };
   }
-  if (m.some((x) => x.gravite === 'majeur')) {
+  const majeurs = m.filter((x) => x.gravite === 'majeur' && !x.id.startsWith('piece:'));
+  if (majeurs.some((x) => !SANS_DROITS.test(x.id))) {
     return { code: 'redressement', libelle: 'Redressement contradictoire', motivation: 'Des insuffisances, inexactitudes ou omissions sont constatées : elles sont notifiées par un avis de redressement chiffré et motivé ; le contribuable dispose de vingt jours pour confirmer ou présenter ses observations ; la charge de la preuve incombe à l’administration.', textes: ['L004.36', 'L004.37', 'L004.89'] };
+  }
+  if (majeurs.length) {
+    return { code: 'penalites', libelle: 'Retard sans insuffisance de droits', motivation: 'Les droits déclarés ne sont pas contestés sur les éléments saisis. Seuls les retards de déclaration ou de paiement sont relevés : majoration de 25 % pour la déclaration régularisée avant mise en demeure (art. 89, al. 1) et majoration de recouvrement de 2 % par mois (art. 91). Il n’y a pas de redressement à notifier pour ces seuls motifs.', textes: ['L004.89', 'L004.91'] };
   }
   if (manquantes.length) {
     return { code: 'incomplet', libelle: 'Contrôle incomplet', motivation: `Données requises non renseignées : ${manquantes.join(', ')}. Elles peuvent être demandées au contribuable (art. 52 : vingt jours).`, textes: ['L004.52'] };
+  }
+  if (m.some((x) => x.gravite === 'majeur')) {
+    return { code: 'incomplet', libelle: 'Pièces exigées à produire', motivation: 'Aucune insuffisance de droits n’est constatée, mais des pièces exigées par les textes n’ont pas été présentées. Elles sont demandées au contribuable (art. 52 : vingt jours) avant de conclure.', textes: ['L004.52'] };
   }
   return { code: 'conforme', libelle: m.length ? 'Conforme (observations mineures)' : 'Conforme', motivation: 'Aucune insuffisance n’est constatée sur les éléments contrôlés. Le résultat du contrôle est notifié au contribuable même en cas de non-lieu (art. 37).', textes: ['L004.37'] };
 }

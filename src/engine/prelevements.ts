@@ -4,7 +4,7 @@ import { calculDeclTVA } from './tva';
 import { imputationMereFille } from './plusValues';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Champ,
-  n, s, b, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois,
 } from './controle';
 
 const DECL = (impot: string): Champ[] => [
@@ -55,9 +55,9 @@ function moduleRetenue(d: Def): Module {
       etapes.push({ libelle: `${d.libelleDroits} dû`, formule: `base × ${P(t)}`, valeurs: `${F(base)} × ${P(t)}`, resultat: du0, unite: 'FC', textes: d.arrondi ? [...d.textesTaux, 'L23053.150'] : d.textesTaux, sources: d.sourcesTaux });
       const du = d.extra ? d.extra.ajuster(v, ctx, du0, etapes) : du0;
       controleDelais({
-        impot: d.impot, exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: d.textesEcheance, deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+        impot: d.impot, exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: d.textesEcheance, deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
         apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: du, droitsDeclares: n(v, 'declare'), droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
-        dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: d.libelleDroits,
+        dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: d.libelleDroits, taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
       });
       controlePieces(d.pieces, v, ctx, m, etapes);
       const manq = manquantes(mod.champs, v);
@@ -193,11 +193,12 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
   etapes.push({ libelle: 'Solde reconstitué (à verser si positif)', formule: 'collectée + d10 + h18 − déductible admise − h20 − b5', resultat: solde, unite: 'FC' });
   const du = Math.max(0, solde), declare = v.declare !== undefined && v.declare !== '' ? n(v, 'declare') : decl.aVerser;
   // Écart mesuré sur le solde (un crédit déclaré indûment est aussi une insuffisance).
+  if (b(v, 'deposee') && decl.solde < 0 && solde - decl.solde > 0.5) etapes.push({ libelle: solde <= 0 ? 'Crédit de TVA déclaré réduit par le contrôle : la réduction du crédit est notifiée, sans TVA à verser pour ce mois' : 'Crédit de TVA déclaré supprimé par le contrôle : la réduction du crédit s’ajoute à la TVA à verser', formule: 'solde reconstitué − solde déclaré', valeurs: `${F(solde)} − (${F(decl.solde)})`, resultat: r2(solde - decl.solde), unite: 'FC', alerte: true });
   const dus = r2(declare + (solde - decl.solde));
   controleDelais({
-    impot: 'TVA', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: debut >= '2026-01-01' ? ['LF25060.48'] : ['TVA.60'], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    impot: 'TVA', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: debut >= '2026-01-01' ? ['LF25060.48'] : ['TVA.60'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
     apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: b(v, 'deposee') ? dus : du, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
-    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'TVA',
+    dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'TVA', taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
   });
   if (collectee > n(v, 'b9') + 0.5) m.push({ id: 'tva.ca', gravite: 'majeur', libelle: 'TVA collectée minorée', faits: `Collectée reconstituée ${F(collectee)} ; déclarée ${F(n(v, 'b9'))}.`, droit: 'Rapprochement du chiffre d’affaires comptable et des bases déclarées (contrôle sur pièces).' + (debut >= '2026-01-01' ? ' Taux applicables : art. 35 O.-L. n° 10/001 (LF n° 25/060, LFR n° 26/032).' : ''), textes: debut >= '2026-01-01' ? ['LF25060.46', 'LFR26032.13'] : [], consequence: `TVA éludée : ${F(collectee - n(v, 'b9'))}` + (n(v, 'ca8') || n(v, 'ca5') || n(v, 'ca1') ? '.' : ` (base correspondante au taux normal : ${F((collectee - n(v, 'b9')) / t)}).`) });
   if (deductible + 0.5 < n(v, 'g17')) m.push({ id: 'tva.ded', gravite: 'majeur', libelle: 'TVA déduite non justifiée', faits: `Déduite ${F(n(v, 'g17'))} ; justifiée ${F(n(v, 'deductibleJustifiee'))}.`, droit: 'Le droit à déduction suppose une facture régulière (art. 23 Loi 004/2003 ; conditions de l’O.-L. n° 10/001, articles non intégrés).' + (debut >= '2026-01-01' ? ' N’est pas déductible la TVA d’une facture émise par une personne introuvable à l’adresse communiquée ou portant une adresse introuvable (art. 42 pt 4, art. 47 LF n° 25/060).' : ''), textes: debut >= '2026-01-01' ? ['LF25060.24', 'LF25060.47'] : ['L23052.23'], consequence: `Déduction à rejeter : ${F(n(v, 'g17') - deductible)}.` });

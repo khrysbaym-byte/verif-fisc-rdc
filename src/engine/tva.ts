@@ -1,4 +1,5 @@
 import { r2 } from './num';
+import { ajouterMois } from './dates';
 
 /**
  * Régularisation de la TVA déduite sur immobilisations (art. 50 OL 10/001 ; annexe 1) :
@@ -7,17 +8,10 @@ import { r2 } from './num';
  */
 export function regularisationTVA(tvaDeduite: number, nature: 'meuble' | 'immeuble', dateAcquisition: string, dateEvenement: string) {
   const delai = nature === 'meuble' ? 5 : 20;
-  const a = new Date(dateAcquisition);
-  const e = new Date(dateEvenement);
-  let ecoulees = e.getFullYear() - a.getFullYear();
-  const anniv = new Date(a);
-  anniv.setFullYear(a.getFullYear() + ecoulees);
-  if (anniv > e) ecoulees -= 1;
+  if (dateEvenement < dateAcquisition) throw new Error('Dates à vérifier : la cession ou le changement est antérieur à l’acquisition.');
   // fraction d'année commencée = 1 année
-  const exact = new Date(a);
-  exact.setFullYear(a.getFullYear() + ecoulees);
-  if (exact < e) ecoulees += 1;
-  ecoulees = Math.max(0, ecoulees);
+  let ecoulees = 0;
+  while (ajouterMois(dateAcquisition, ecoulees * 12) < dateEvenement) ecoulees++;
   const restantes = Math.max(0, delai - ecoulees);
   return { delai, ecoulees, restantes, montant: r2((tvaDeduite * restantes) / delai) };
 }

@@ -12,7 +12,7 @@ import { texte } from '../knowledge/textes';
 import { fmt } from '../engine/num';
 import type { Resultat } from '../engine/controle';
 
-const dt = (s: string) => (s ? new Date(s).toLocaleDateString('fr-FR') : '……………');
+const dt = (s: string) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '……………'); // sans fuseau horaire : la date écrite est la date saisie
 const v = (s?: string) => (s && s.trim() ? s : '……………');
 const cit = (ids?: string[]) => (ids ?? []).map((id) => { const t = texte(id); return t ? `art. ${t.art} ${t.loi}` : id; }).join(' ; ');
 const LIB_TYPE: Record<Dossier['typeControle'], string> = { csp: 'contrôle sur pièces', general: 'vérification générale de comptabilité', ponctuel: 'vérification ponctuelle', inopine: 'vérification inopinée', contre: 'contre-vérification' };
@@ -101,7 +101,7 @@ export async function genererRapportPDF(d: Dossier, params: Parametres, agent: A
       para(`Conséquence : ${m.consequence}`, { indent: 8 });
     }
     if (!x.r.manquements.length) para('Aucun manquement relevé.', { indent: 4 });
-    table([['Synthèse', 'Montant (FC)']], x.r.synthese.map((s) => [s.libelle, fmt(s.montant)]), { 1: { halign: 'right', cellWidth: 40 } });
+    table([['Synthèse', x.r.synthese[0]?.unite ? `Montant (${x.r.synthese[0].unite})` : 'Montant (FC)']], x.r.synthese.map((s) => [s.libelle, fmt(s.montant)]), { 1: { halign: 'right', cellWidth: 40 } });
   });
 
   titre('VI. CONSÉQUENCES FINANCIÈRES');

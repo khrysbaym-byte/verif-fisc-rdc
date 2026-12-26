@@ -28,12 +28,19 @@ export function lineaire(valeur: number, duree: number, moisMiseEnService = 1): 
   return out;
 }
 
-/** Coefficient dégressif : 4 ans → 2 ; 5-6 ans → 2,5 ; > 6 ans → 3 (diapo 22). Durée hors 4-20 ans : non éligible. */
-export function coefficientDegressif(duree: number): number | null {
+/** Coefficients dégressifs pour les durées de 4 ans, 5-6 ans et plus de 6 ans. */
+export interface CoefDegressif { c1: number; c2: number; c3: number }
+/** Jusqu'au 31/12/2025 : art. 43 ter G ICR (O.-L. 89-015). */
+export const COEF_AVANT_2026: CoefDegressif = { c1: 2, c2: 2.5, c3: 3 };
+/** Depuis le 01/01/2026 : art. 33 Loi n° 23/053. */
+export const COEF_2026: CoefDegressif = { c1: 1.5, c2: 2, c3: 2.5 };
+
+/** Coefficient dégressif avant 2026 : 4 ans → 2 ; 5-6 ans → 2,5 ; > 6 ans → 3 (diapo 22). Durée hors 4-20 ans : non éligible. */
+export function coefficientDegressif(duree: number, c: CoefDegressif = COEF_AVANT_2026): number | null {
   if (duree < 4 || duree > 20) return null;
-  if (duree === 4) return 2;
-  if (duree <= 6) return 2.5;
-  return 3;
+  if (duree < 5) return c.c1;
+  if (duree <= 6) return c.c2;
+  return c.c3;
 }
 
 /**
@@ -44,9 +51,9 @@ export function coefficientDegressif(duree: number): number | null {
  * - Bascule (art. 43 ter I) : dès que l'annuité dégressive < VNC / années restant à courir
  *   (comptées en fraction d'année), on retient cette dernière ; jamais plus que la VNC.
  */
-export function degressif(valeur: number, duree: number, exceptionnel = false, moisMiseEnService = 1, tauxExceptionnel = 0.6): Annuite[] {
+export function degressif(valeur: number, duree: number, exceptionnel = false, moisMiseEnService = 1, tauxExceptionnel = 0.6, coefs: CoefDegressif = COEF_AVANT_2026, artBascule = 'art. 43 ter I'): Annuite[] {
   verifierSaisie(valeur, duree);
-  const coef = coefficientDegressif(duree);
+  const coef = coefficientDegressif(duree, coefs);
   if (coef === null) throw new Error('Amortissement dégressif réservé aux biens neufs d’une durée de 4 à 20 ans (diapo 20).');
   const tauxDeg = (1 / duree) * coef;
   const out: Annuite[] = [];
@@ -75,7 +82,7 @@ export function degressif(valeur: number, duree: number, exceptionnel = false, m
       const lin = restantes > 0 ? vnc / restantes : vnc;
       if (dot < lin) {
         dot = lin;
-        note = 'Bascule : VNC / années restant à courir (art. 43 ter I)';
+        note = `Bascule : VNC / années restant à courir (${artBascule})`;
       }
       moisUtilises += 12;
     }

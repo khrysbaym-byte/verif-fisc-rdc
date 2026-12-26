@@ -1,6 +1,7 @@
 import type { Source } from '../knowledge/sources';
 import type { Ligne } from '../engine/num';
-import { r2 } from '../engine/num';
+import { r2, fmt, pctCourt, arrondi150 } from '../engine/num';
+import { irppAnnuel } from '../engine/irpp';
 import * as CA from '../engine/ca';
 import * as IPR from '../engine/ipr';
 import * as IMP from '../engine/impots';
@@ -102,6 +103,7 @@ export const CALCS: Calc[] = [
     champs: () => [{ k: 'tva', l: 'TVA déduite à l’acquisition' }, { k: 'nature', l: 'Nature du bien', choix: [{ v: 'meuble', l: 'Bien meuble (5 ans)' }, { v: 'immeuble', l: 'Immeuble (20 ans)' }], def: 'meuble' }, { k: 'acq', l: 'Date d’acquisition', date: true }, { k: 'evt', l: 'Date de cession / changement', date: true }],
     calcul: (v) => {
       if (!v.acq || !v.evt) return { alertes: [{ niveau: 'info', t: 'Saisir les deux dates.' }] };
+      if (v.evt < v.acq) return { alertes: [{ niveau: 'erreur', t: 'La cession ou le changement est antérieur à l’acquisition : dates à corriger.' }] };
       const r = TVA.regularisationTVA(n(v, 'tva'), v.nature ?? 'meuble', v.acq, v.evt);
       return { resultats: [{ l: 'Années (ou fractions) écoulées', v: r.ecoulees }, { l: 'Années restant à courir', v: r.restantes }, { l: `TVA à régulariser = TVA × ${r.restantes}/${r.delai}`, v: r.montant, fort: true }] };
     } },
@@ -109,6 +111,7 @@ export const CALCS: Calc[] = [
     sources: [{ doc: 'SERIE_A', loc: 'cas prorata (arrondi à l’unité supérieure)' }],
     champs: () => [{ k: 'imp', l: 'CA ouvrant droit à déduction (imposable)' }, { k: 'tot', l: 'CA total' }, { k: 'tvaSup', l: 'TVA supportée' }],
     calcul: (v) => {
+      if (n(v, 'imp') > n(v, 'tot')) return { alertes: [{ niveau: 'erreur', t: 'Le CA ouvrant droit à déduction dépasse le CA total : montants à corriger (un prorata ne peut pas dépasser 100 %).' }] };
       const p = TVA.prorataDeduction(n(v, 'imp'), n(v, 'tot'));
       const arr = Math.ceil(p * 100 - 1e-9) / 100;
       return { resultats: [{ l: 'Prorata exact', v: p, pct: true }, { l: 'Prorata arrondi à l’unité supérieure (corrigé série A)', v: arr, pct: true }, { l: 'TVA déductible (prorata arrondi)', v: r2(n(v, 'tvaSup') * arr), fort: true }] };
@@ -116,11 +119,18 @@ export const CALCS: Calc[] = [
   // ---------------------------------------------------------------- IPR
   { id: 'ipr.bareme', groupe: 'IPR / IRPP / IERE', titre: 'IPR / IRPP au barème progressif (plafond 30 %)',
     sources: [{ doc: 'SERIE_C', loc: 'onglet BAREME IPR' }, { doc: 'ISIRPP' }, { doc: 'SP1', loc: 'chap. 3' }],
-    champs: () => [{ k: 'base', l: 'Base imposable' }, { k: 'per', l: 'Période', choix: [{ v: 'mensuel', l: 'Mensuelle' }, { v: 'annuel', l: 'Annuelle' }], def: 'mensuel' }],
+    champs: () => [{ k: 'base', l: 'Base imposable' }, { k: 'per', l: 'Période', choix: [{ v: 'mensuel', l: 'Mensuelle' }, { v: 'annuel', l: 'Annuelle' }], def: 'mensuel' },
+      { k: 'reg', l: 'Régime', choix: [{ v: 'ipr', l: 'IPR (revenus jusqu’à 2025)' }, { v: 'irpp', l: 'IRPP (revenus depuis 2026)' }], def: 'ipr' }, { k: 'pers', l: 'Personnes à charge (IRPP, 9 au plus)' }],
     calcul: (v, p) => {
+      if (v.reg === 'irpp') {
+        const k = (v.per ?? 'mensuel') === 'mensuel' ? 12 : 1;
+        const a = irppAnnuel(n(v, 'base') * k, n(v, 'pers'), { plafond: taux(p, 'ipr.plafond'), famille: taux(p, 'irpp.famille'), max: taux(p, 'irpp.famille.max') });
+        return { resultats: [{ l: 'Revenu annuel imposable (arrondi au millier inférieur, art. 118)', v: a.R }, { l: 'Impôt annuel au barème' + (a.plafonne ? ' (plafonné à 30 %)' : ''), v: a.impot118 }, { l: 'Réduction pour personnes à charge (annuelle)', v: a.reduction }, { l: k === 12 ? 'Impôt dû pour le mois (annuel ÷ 12, arrondi art. 150)' : 'Impôt dû pour l’année (arrondi art. 150)', v: arrondi150(a.impot / k), fort: true }],
+          alertes: [{ niveau: 'info', t: 'Réduction de 2 % par personne à charge sur l’impôt des trois premières tranches seulement (Loi n° 23/053).' }] };
+      }
       const r = IPR.calculIPR(n(v, 'base'), v.per ?? 'mensuel', taux(p, 'ipr.plafond'));
       return { resultats: [{ l: 'Impôt au barème', v: r.impotBareme }, { l: 'Plafond 30 % de la base', v: r.plafond }, { l: 'Impôt dû', v: r.impot, fort: true }, { l: 'Taux effectif', v: r.tauxEffectif, pct: true }],
-        alertes: [{ niveau: 'info', t: `Seuil mensuel du plafond (calcul exact) : ${IPR.seuilPlafond(taux(p, 'ipr.plafond')).toLocaleString('fr-FR')} FC. Le cours imprime 6.945.000 FC (écart signalé).` }] };
+        alertes: [{ niveau: 'info', t: `Seuil mensuel du plafond (calcul exact) : ${fmt(IPR.seuilPlafond(taux(p, 'ipr.plafond')))} FC. Le cours imprime 6.945.000 FC (écart signalé).` }] };
     } },
   { id: 'ipr.salarie', groupe: 'IPR / IRPP / IERE', titre: 'Liquidation d’une rémunération (logement, transport, QPO, IERE)',
     sources: [{ doc: 'SP1', loc: 'chap. 3' }, { doc: 'ANX1', loc: 'point V' }, { doc: 'SERIE_A', loc: 'cas expatrié' }],
@@ -195,8 +205,15 @@ export const CALCS: Calc[] = [
   // ---------------------------------------------------------------- IBP / IS
   { id: 'ibp.base', groupe: 'IBP / IS', titre: 'Base reconstituée et impôt (minimum 1 % du CA, pertes 60 %)',
     sources: [{ doc: 'FORM_IBP' }, { doc: 'ISIRPP' }, { doc: 'ANX1', loc: 'B.I' }, { doc: 'SP2', art: 'art. 42 ICR' }],
-    champs: () => [{ k: 'A', l: 'Base déclarée (A)' }, { k: 'B', l: 'Réintégrations (B)' }, { k: 'C', l: 'Déductions (C)' }, { k: 'pertes', l: 'Pertes reportables' }, { k: 'ca', l: 'Chiffre d’affaires (compte 70)' }, { k: 'paye', l: 'Impôt payé au 1er degré' }],
+    champs: () => [{ k: 'A', l: 'Base déclarée (A)' }, { k: 'B', l: 'Réintégrations (B)' }, { k: 'C', l: 'Déductions (C)' }, { k: 'pertes', l: 'Pertes reportables' }, { k: 'ca', l: 'Chiffre d’affaires (compte 70)' }, { k: 'paye', l: 'Impôt payé au 1er degré' },
+      { k: 'reg', l: 'Régime', choix: [{ v: 'ibp', l: 'IBP (exercices jusqu’à 2025)' }, { v: 'is', l: 'IS (exercices depuis 2026)' }], def: 'ibp' }],
     calcul: (v, p) => {
+      if (v.reg === 'is') {
+        const q = IMP.consequencesBenefice({ baseDeclaree: n(v, 'A'), reintegrations: [{ libelle: '', montant: n(v, 'B') }], deductions: [{ libelle: '', montant: n(v, 'C') }], taux: taux(p, 'is.taux'), chiffreAffaires: n(v, 'ca'), tauxMinimum: taux(p, 'is.minimum'), impotPaye: n(v, 'paye'), pertesReportables: n(v, 'pertes'), plafondPertes: 1 });
+        const du = arrondi150(q.impotDu);
+        return { resultats: [{ l: 'Pertes imputées (sans plafond en %)', v: q.imputationPertes }, { l: 'Bénéfice net imposable (D)', v: q.D }, { l: `IS au taux de ${pctCourt(taux(p, 'is.taux'))}`, v: q.impotTaux }, { l: `Minimum (${pctCourt(taux(p, 'is.minimum'))} du CA)`, v: q.minimum }, { l: 'IS dû, arrondi art. 150' + (q.minimumApplique ? ' (minimum)' : ''), v: du, fort: true }, { l: 'Supplément', v: r2(du - n(v, 'paye')), fort: true }],
+          alertes: [{ niveau: 'info', t: 'Loi n° 23/053 : ne saisir que les pertes des trois exercices précédents (art. 51) ; aucun plafond en pourcentage, contrairement aux 60 % de l’IBP.' }] };
+      }
       const r = IMP.consequencesBenefice({ baseDeclaree: n(v, 'A'), reintegrations: [{ libelle: '', montant: n(v, 'B') }], deductions: [{ libelle: '', montant: n(v, 'C') }], taux: taux(p, 'ibp.taux'), chiffreAffaires: n(v, 'ca'), tauxMinimum: taux(p, 'ibp.minimum'), impotPaye: n(v, 'paye'), pertesReportables: n(v, 'pertes'), plafondPertes: taux(p, 'ibp.pertes') });
       return { resultats: [{ l: 'Pertes imputées (≤ 60 %)', v: r.imputationPertes }, { l: 'Base reconstituée (D)', v: r.D }, { l: 'Impôt au taux', v: r.impotTaux }, { l: 'Minimum (1 % CA)', v: r.minimum }, { l: 'Impôt dû' + (r.minimumApplique ? ' (minimum)' : ''), v: r.impotDu, fort: true }, { l: 'Supplément', v: r.supplement, fort: true }] };
     } },
@@ -209,22 +226,29 @@ export const CALCS: Calc[] = [
     champs: () => [{ k: 'ca', l: 'Chiffre d’affaires annuel' }, { k: 'act', l: 'Activité', choix: [{ v: 'vente', l: 'Vente (1 %)' }, { v: 'service', l: 'Prestations de services (2 %)' }], def: 'vente' }],
     calcul: (v, p) => {
       const r = IMP.irppForfaitPE(n(v, 'ca'), v.act ?? 'vente', { vente: taux(p, 'irpp.pe.vente'), service: taux(p, 'irpp.pe.service') });
-      return { resultats: [{ l: 'Impôt', v: r.impot, fort: true }, { l: '1re quotité (60 %)', v: r.quotite1 }, { l: '2e quotité (40 %)', v: r.quotite2 }] };
+      const ca = n(v, 'ca'), max = taux(p, 'seuil.pe'), micro = taux(p, 'seuil.micro');
+      const al: Sortie['alertes'] = [];
+      if (ca > max) al.push({ niveau: 'alerte', t: `CA supérieur à ${fmt(max)} FC : ce n’est plus une petite entreprise, le régime réel s’applique.` });
+      else if (ca > 0 && ca <= micro) al.push({ niveau: 'alerte', t: `CA jusqu’à ${fmt(micro)} FC : micro-entreprise, impôt forfaitaire propre à ce régime et non ce calcul.` });
+      return { alertes: al, resultats: [{ l: 'Impôt', v: r.impot, fort: true }, { l: '1re quotité (60 %)', v: r.quotite1 }, { l: '2e quotité (40 %)', v: r.quotite2 }] };
     } },
   // ---------------------------------------------------------------- AMORTISSEMENTS
   { id: 'amort', groupe: 'Amortissements et provisions', titre: 'Plan d’amortissement fiscal',
     sources: [{ doc: 'SP2', loc: 'diapos 18-23', art: 'O.-L. 89-015 ; art. 43 ter ICR' }, { doc: 'SERIE_A' }],
     champs: () => [{ k: 'val', l: 'Valeur d’origine' }, { k: 'duree', l: 'Durée (années)' }, { k: 'mois', l: 'Mois de mise en service (1 à 12)', def: 1 },
-      { k: 'meth', l: 'Méthode', choix: [{ v: 'lin', l: 'Linéaire' }, { v: 'deg', l: 'Dégressif' }, { v: 'exc', l: 'Exceptionnel (60 % la 1re année)' }], def: 'lin' }, { k: 'export', l: 'Part du CA à l’exportation (exceptionnel)', pct: true }],
+      { k: 'meth', l: 'Méthode', choix: [{ v: 'lin', l: 'Linéaire' }, { v: 'deg', l: 'Dégressif' }, { v: 'exc', l: 'Exceptionnel (60 % la 1re année)' }], def: 'lin' }, { k: 'export', l: 'Part du CA à l’exportation (exceptionnel)', pct: true },
+      { k: 'reg', l: 'Régime', choix: [{ v: 'avant', l: 'Jusqu’à 2025 (O.-L. 89-015)' }, { v: 'loi', l: 'Depuis 2026 (Loi n° 23/053)' }], def: 'avant' }],
     calcul: (v, p) => {
       const val = n(v, 'val'); const d = n(v, 'duree'); const m = Math.min(12, Math.max(1, n(v, 'mois') || 1));
       if (!val || !d) return { alertes: [{ niveau: 'info', t: 'Saisir la valeur et la durée.' }] };
       const al: Sortie['alertes'] = [];
+      const loi = v.reg === 'loi';
+      const coefs = loi ? { c1: taux(p, 'amort.degr.c1'), c2: taux(p, 'amort.degr.c2'), c3: taux(p, 'amort.degr.c3') } : AM.COEF_AVANT_2026;
       let tab;
       try {
         if (v.meth === 'deg' || v.meth === 'exc') {
-          tab = AM.degressif(val, d, v.meth === 'exc', m, taux(p, 'amort.exc.taux'));
-          al.push({ niveau: 'info', t: `Coefficient ${AM.coefficientDegressif(d)} → taux dégressif ${((1 / d) * (AM.coefficientDegressif(d) ?? 0) * 100).toFixed(2)} %. Réservé aux biens neufs de 4 à 20 ans, hors incorporels (art. 43 ter F), sur option, régime réel.` });
+          tab = AM.degressif(val, d, v.meth === 'exc', m, taux(p, 'amort.exc.taux'), coefs, loi ? 'art. 35 Loi 23/053' : 'art. 43 ter I');
+          al.push({ niveau: 'info', t: `Coefficient ${fmt(AM.coefficientDegressif(d, coefs) ?? 0, 2).replace(/,?0+$/, '')} → taux dégressif ${pctCourt((1 / d) * (AM.coefficientDegressif(d, coefs) ?? 0))}. Réservé aux biens neufs de 4 à 20 ans, hors incorporels (${loi ? 'art. 31 à 35 Loi n° 23/053' : 'art. 43 ter F'}), sur option, régime réel.` });
           if (v.meth === 'exc') {
             if ((v.export ?? 0) < taux(p, 'amort.exc.export')) al.push({ niveau: 'erreur', t: 'Condition non remplie : CA à l’exportation < 20 % — amortissement exceptionnel non admis (entreprises industrielles fabriquant des produits ouvrés ou semi-ouvrés).' });
           }
@@ -232,7 +256,7 @@ export const CALCS: Calc[] = [
       } catch (e) {
         return { alertes: [{ niveau: 'erreur', t: (e as Error).message }] };
       }
-      return { table: { cols: ['Année', 'Taux', 'Dotation', 'Cumul', 'VNC', 'Note'], rows: tab.map((a) => [a.annee, (a.taux * 100).toFixed(2) + ' %', a.dotation, a.cumul, a.vnc, a.note ?? '']) }, alertes: al };
+      return { table: { cols: ['Année', 'Taux', 'Dotation', 'Cumul', 'VNC', 'Note'], rows: tab.map((a) => [a.annee, pctCourt(a.taux), a.dotation, a.cumul, a.vnc, a.note ?? '']) }, alertes: al };
     } },
   { id: 'reeval', groupe: 'Amortissements et provisions', titre: 'Amende pour défaut de réévaluation',
     sources: [{ doc: 'SP2', loc: 'chap. 6', art: 'art. 20 O.-L. 89-017' }],
@@ -255,22 +279,22 @@ export const CALCS: Calc[] = [
       const tg = taux(p, 'min.prov.gisement.ca'), tr = taux(p, 'min.prov.ca'), tc = taux(p, 'min.prov.communautaire');
       const pg = r2(ca * tg), prb = r2(ca * tr), pr = r2(Math.max(0, prb - n(v, 'sur'))), mc = r2(ca * tc);
       const al: { niveau: 'info' | 'alerte' | 'erreur' | 'ok'; t: string }[] = [{ niveau: 'info', t: 'Art. 257 : emploi en recherches sur le territoire national sous 3 ans, sinon réintégration au 4e exercice. Art. 258 : emploi sous 10 ans, sinon réintégration au 11e exercice.' }];
-      if (n(v, 'com') > 0 && n(v, 'com') < mc) al.push({ niveau: 'alerte', t: `Dotation communautaire inférieure au minimum de ${(tc * 100).toFixed(1)} % du CA (art. 258 bis) : obligation du cahier des charges à vérifier.` });
+      if (n(v, 'com') > 0 && n(v, 'com') < mc) al.push({ niveau: 'alerte', t: `Dotation communautaire inférieure au minimum de ${pctCourt(tc)} du CA (art. 258 bis) : obligation du cahier des charges à vérifier.` });
       return { resultats: [
-        { l: `Plafond gisement (${(tg * 100).toFixed(1)} % du CA, art. 257)`, v: pg }, { l: 'Excédent à réintégrer', v: r2(Math.max(0, n(v, 'g') - pg)), fort: true },
-        { l: `Plafond réhabilitation brut (${(tr * 100).toFixed(1)} % du CA)`, v: prb }, { l: 'Plafond après déduction de la sûreté (art. 258 al. 4)', v: pr },
+        { l: `Plafond gisement (${pctCourt(tg)} du CA, art. 257)`, v: pg }, { l: 'Excédent à réintégrer', v: r2(Math.max(0, n(v, 'g') - pg)), fort: true },
+        { l: `Plafond réhabilitation brut (${pctCourt(tr)} du CA)`, v: prb }, { l: 'Plafond après déduction de la sûreté (art. 258 al. 4)', v: pr },
         { l: 'Excédent à réintégrer', v: r2(Math.max(0, n(v, 'r') - pr)), fort: true },
-        { l: `Dotation communautaire minimale (${(tc * 100).toFixed(1)} % du CA)`, v: mc },
+        { l: `Dotation communautaire minimale (${pctCourt(tc)} du CA)`, v: mc },
       ], alertes: al };
     } },
   { id: 'minier.redevance', groupe: 'Fiscalité minière', titre: 'Redevance minière et répartition (art. 240-242 ; décret 23/32)',
     sources: [{ doc: 'CM2018', loc: 'JO 3/05/2018, p. 137-138', art: 'art. 240 à 242' }, { doc: 'D23032', art: 'art. 526 RM' }],
-    champs: () => [{ k: 'vcb', l: 'Valeur commerciale brute du produit marchand' }, { k: 'cat', l: 'Catégorie (art. 241)', choix: MIN.CATEGORIES_REDEVANCE.map((c) => ({ v: c.id, l: `${c.lettre}. ${c.libelle} – ${(c.taux * 100).toFixed(1).replace('.0', '')} %` })), def: 'nonferreux' }, { k: 'decl', l: 'Redevance déclarée / payée' }],
+    champs: () => [{ k: 'vcb', l: 'Valeur commerciale brute du produit marchand' }, { k: 'cat', l: 'Catégorie (art. 241)', choix: MIN.CATEGORIES_REDEVANCE.map((c) => ({ v: c.id, l: `${c.lettre}. ${c.libelle} – ${pctCourt(c.taux)}` })), def: 'nonferreux' }, { k: 'decl', l: 'Redevance déclarée / payée' }],
     calcul: (v) => {
       const r = MIN.redevanceMiniere(n(v, 'vcb'), String(v.cat) as MIN.CategorieRedevance);
       const rep = MIN.repartitionRedevance(r.montant);
       const ecart = r2(r.montant - n(v, 'decl'));
-      return { resultats: [{ l: `Redevance due (${(r.taux * 100).toFixed(1)} %)`, v: r.montant, fort: true }, { l: 'Écart dû − déclaré', v: ecart, fort: true }],
+      return { resultats: [{ l: `Redevance due (${pctCourt(r.taux)})`, v: r.montant, fort: true }, { l: 'Écart dû − déclaré', v: ecart, fort: true }],
         table: { cols: ['Bénéficiaire', 'Art. 242 CM (loi)', 'Décret 23/32'], rows: [0, 1, 2, 3, 4].map((i) => [rep.decret[i]?.beneficiaire ?? '', rep.loi[i]?.montant ?? '—', rep.decret[i]?.montant ?? '—']) },
         alertes: [{ niveau: 'info', t: 'Répartition : l’art. 242 du Code minier (loi) et le décret n° 23/32 divergent ; les deux sont affichés, la hiérarchie des normes est à apprécier par le service. Redevance déductible de l’IBP (art. 255).' }, ...(ecart > 0.5 ? [{ niveau: 'alerte' as const, t: 'Redevance insuffisante : recoupement avec les notes de débit et de perception et la déclaration d’origine et de vente (RM art. 523).' }] : [])] };
     } },
@@ -285,14 +309,14 @@ export const CALCS: Calc[] = [
   { id: 'irpp.pv84', groupe: 'IPR / IRPP / IERE', titre: 'Plus-value d’un particulier : base (art. 84) et retenue de 20 %',
     sources: [{ doc: 'LOI23053', loc: 'p. 33', art: 'art. 83-84' }, { doc: 'LOI23053', loc: 'p. 40', art: 'art. 120' }, { doc: 'KABWA_IRPP', loc: 'p. 23-24' }],
     champs: () => [{ k: 'pc', l: 'Prix de cession' }, { k: 'fc', l: 'Frais du vendeur' }, { k: 'pa', l: 'Prix d’acquisition (0 si indéterminable)' }, { k: 'fa', l: 'Frais d’acquisition justifiés (vide = forfait 10 %)' },
-      { k: 'nat', l: 'Nature', choix: [{ v: 'immeuble', l: 'Immeuble' }, { v: 'autre', l: 'Autre bien ou droit' }, { v: 'gratuit', l: 'Bien reçu à titre gratuit' }], def: 'immeuble' }, { k: 'tr', l: 'Travaux justifiés (vide = forfait 15 %, immeuble)' }],
+      { k: 'nat', l: 'Nature', choix: [{ v: 'immeuble', l: 'Immeuble' }, { v: 'autre', l: 'Autre bien ou droit' }, { v: 'gratuit', l: 'Bien reçu à titre gratuit (autre qu’un immeuble)' }, { v: 'immgratuit', l: 'Immeuble reçu à titre gratuit' }], def: 'immeuble' }, { k: 'tr', l: 'Travaux justifiés (vide = forfait 15 %, immeuble)' }],
     calcul: (v, p) => {
       const t = { frais: taux(p, 'irpp.pv.frais'), travaux: taux(p, 'irpp.pv.travaux'), forfait: taux(p, 'irpp.pv.forfait') };
       const vide = (k: string) => v[k] === undefined || v[k] === '';
-      const r = basePlusValue({ prixCession: n(v, 'pc'), fraisCession: n(v, 'fc'), prixAcquisition: n(v, 'pa'), acquisInconnue: !n(v, 'pa'), gratuit: v.nat === 'gratuit',
-        fraisJustifies: !vide('fa'), fraisAcquisition: n(v, 'fa'), immobilier: v.nat === 'immeuble', travauxJustifies: !vide('tr'), travaux: n(v, 'tr') }, t);
-      const retenue = r2(r.plusValue * taux(p, 'irpp.pv'));
-      return { resultats: [{ l: 'Prix de cession net', v: r.cessionNette }, { l: 'Frais d’acquisition retenus', v: r.frais }, { l: 'Travaux retenus', v: r.travaux }, { l: 'Prix d’acquisition majoré', v: r.acquisition }, { l: 'Plus-value imposable', v: r.plusValue, fort: true }, { l: 'Retenue de 20 % (avant arrondi)', v: retenue, fort: true }],
+      const r = basePlusValue({ prixCession: n(v, 'pc'), fraisCession: n(v, 'fc'), prixAcquisition: n(v, 'pa'), acquisInconnue: !n(v, 'pa'), gratuit: v.nat === 'gratuit' || v.nat === 'immgratuit',
+        fraisJustifies: !vide('fa'), fraisAcquisition: n(v, 'fa'), immobilier: v.nat === 'immeuble' || v.nat === 'immgratuit', travauxJustifies: !vide('tr'), travaux: n(v, 'tr') }, t);
+      const retenue = arrondi150(r.plusValue * taux(p, 'irpp.pv'));
+      return { resultats: [{ l: 'Prix de cession net', v: r.cessionNette }, { l: 'Frais d’acquisition retenus', v: r.frais }, { l: 'Travaux retenus', v: r.travaux }, { l: 'Prix d’acquisition majoré', v: r.acquisition }, { l: 'Plus-value imposable', v: r.plusValue, fort: true }, { l: 'Retenue de 20 % (arrondie, art. 150)', v: retenue, fort: true }],
         alertes: [{ niveau: 'info', t: r.forfaitTotal ? 'Prix d’acquisition indéterminable : 75 % de la valeur de cession (art. 84, 5°).' : 'Exonérations à vérifier avant tout calcul : résidence principale, meubles, voiture, terrain agricole, indemnité d’assurance (art. 83).' }] };
     } },
   // ---------------------------------------------------------------- ANALYSE FINANCIÈRE
@@ -335,7 +359,7 @@ export const CALCS: Calc[] = [
       const mois = v.ech && v.notif ? PEN.moisRetardAssiette(v.ech, v.notif) : 0;
       const it = PEN.interetRetard(n(v, 'p'), mois, taux(p, 'int.retard'), taux(p, 'int.retard.plafond'));
       const tot = r2(pr.total + it.montant);
-      return { resultats: [{ l: 'Pénalité (1re infraction)', v: pr.premiere }, { l: 'Pénalité (récidive)', v: pr.recidive }, { l: 'Nombre de mois de retard', v: mois }, { l: `Intérêt de retard (${(it.taux * 100).toFixed(0)} %${it.plafonne ? ', plafonné' : ''})`, v: it.montant },
+      return { resultats: [{ l: 'Pénalité (1re infraction)', v: pr.premiere }, { l: 'Pénalité (récidive)', v: pr.recidive }, { l: 'Nombre de mois de retard', v: mois }, { l: `Intérêt de retard (${pctCourt(it.taux)}${it.plafonne ? ', plafonné' : ''})`, v: it.montant },
         { l: 'Total pénalités', v: tot, fort: true }, { l: 'Part Trésor (principal + 50 %)', v: r2(n(v, 'p') + tot * taux(p, 'pen.part.tresor')) }, { l: 'Part DGI (50 %)', v: r2(tot * (1 - taux(p, 'pen.part.tresor'))) }],
         alertes: [{ niveau: 'info', t: 'Mois comptés du 1er jour du mois suivant l’échéance au dernier jour du mois de notification (corrigé série D).' }] };
     } },
@@ -345,6 +369,6 @@ export const CALCS: Calc[] = [
     calcul: (v, p) => {
       const mois = v.ech && v.pay ? PEN.moisRetardMoratoire(v.ech, v.pay) : 0;
       const r = PEN.interetMoratoire(n(v, 'p'), mois, taux(p, 'int.moratoire'));
-      return { resultats: [{ l: 'Mois (tout mois commencé compté)', v: mois }, { l: `Intérêt moratoire (${(r.taux * 100).toFixed(0)} %)`, v: r.montant, fort: true }] };
+      return { resultats: [{ l: 'Mois (tout mois commencé compté)', v: mois }, { l: `Intérêt moratoire (${pctCourt(r.taux)})`, v: r.montant, fort: true }] };
     } },
 ];

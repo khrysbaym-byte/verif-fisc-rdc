@@ -36,7 +36,7 @@ export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, par
   return m.calculer(v, { periode, taux: (id) => taux(params, id), piecesFournies: piecesFournies(d) });
 }
 
-const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info' };
+const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info', penalites: 'alerte' };
 
 export function OngletControle({ d, maj, params, horsDossier }: P) {
   const annee = (d.periodeFin || d.periodeDebut || aujourdhui()).slice(0, 4);
@@ -58,15 +58,24 @@ export function OngletControle({ d, maj, params, horsDossier }: P) {
 
   function creerChefs() {
     if (!res || !mod) return;
-    const deja = new Set(d.chefs.map((c) => c.libelle + '|' + c.exercice));
-    const nouveaux: Chef[] = res.chefs.filter((c) => !deja.has(c.libelle + '|' + c.exercice)).map((c) => ({
-      id: crypto.randomUUID(), impot: c.impot as Chef['impot'], exercice: c.exercice, libelle: c.libelle, faits: c.faits, droit: c.droit,
-      conclusion: c.conclusion, nature: 'impot', montant: c.montant, procedure: c.procedure, recidive: false,
-    }));
+    const devise = res.chefs.filter((c) => c.aConvertir);
+    const prets = res.chefs.filter((c) => !c.aConvertir);
+    const avecDevise = devise.length ? ` ${devise.length} supplément(s) en ${devise[0].aConvertir} non porté(s) : saisissez le taux de change ou choisissez FC.` : '';
+    const cle = (c: { impot: string; exercice: string; libelle: string }) => [c.impot, c.exercice, c.libelle].join('|');
+    const chefs = [...d.chefs];
+    let ajoutes = 0, revus = 0;
+    for (const c of prets) {
+      const i = chefs.findIndex((x) => cle(x) === cle(c));
+      const p = { faits: c.faits, droit: c.droit, conclusion: c.conclusion, montant: c.montant, procedure: c.procedure };
+      if (i < 0) { chefs.push({ id: crypto.randomUUID(), impot: c.impot as Chef['impot'], exercice: c.exercice, libelle: c.libelle, nature: 'impot', recidive: false, ...p }); ajoutes++; }
+      // Le contrôle a été recalculé : le montant de l'avis suit ; récidive, observations et textes complétés par l'agent sont gardés.
+      else if (chefs[i].montant !== c.montant || chefs[i].procedure !== c.procedure) { chefs[i] = { ...chefs[i], ...p }; revus++; }
+    }
     const pg = { ...d.paramsGroupes };
-    for (const c of res.chefs) if (c.echeance) pg[c.impot + '|' + c.exercice] = { ...(pg[c.impot + '|' + c.exercice] ?? {}), echeance: c.echeance };
-    maj({ chefs: [...d.chefs, ...nouveaux], paramsGroupes: pg });
-    informer(nouveaux.length ? `${nouveaux.length} chef(s) de redressement ajouté(s) à l’onglet Redressements (récidive à vérifier).` : 'Ces chefs figurent déjà dans le dossier.');
+    for (const c of prets) if (c.echeance) pg[c.impot + '|' + c.exercice] = { ...(pg[c.impot + '|' + c.exercice] ?? {}), echeance: c.echeance };
+    maj({ chefs, paramsGroupes: pg });
+    const faits = [ajoutes ? `${ajoutes} chef(s) ajouté(s) à l’onglet Redressements (récidive à vérifier)` : '', revus ? `${revus} chef(s) mis à jour avec le nouveau calcul` : ''].filter(Boolean).join(' ; ');
+    informer((faits ? faits + '.' : prets.length ? 'Ces chefs figurent déjà dans le dossier, avec les mêmes montants.' : '') + avecDevise);
   }
 
   return (
@@ -169,7 +178,7 @@ export function OngletControle({ d, maj, params, horsDossier }: P) {
 
           <Card title="5. Verdict motivé">
             <Alerte niveau={VERDICT_CLASSE[res.verdict.code]}><b>{res.verdict.libelle}.</b> {res.verdict.motivation} <Arts ids={res.verdict.textes} /></Alerte>
-            <div className="tbl-wrap"><table className="tbl"><tbody>{res.synthese.map((x) => <tr key={x.libelle}><td>{x.libelle}</td><td className="num">{fmt(x.montant)}</td></tr>)}</tbody></table></div>
+            <div className="tbl-wrap"><table className="tbl"><tbody>{res.synthese.map((x) => <tr key={x.libelle}><td>{x.libelle}</td><td className="num">{fmt(x.montant)}{x.unite && x.unite !== 'FC' ? ' ' + x.unite : ''}</td></tr>)}</tbody></table></div>
             {res.chefs.length > 0 && !horsDossier && <button className="btn primary" onClick={creerChefs}>Créer {res.chefs.length} chef(s) de redressement → avis</button>}
             <p className="tiny muted">Les pénalités et intérêts sont calculés dans l’onglet Avis à partir des chefs (art. 89). Le verdict reste une proposition : l’agent apprécie les faits et la procédure.</p>
           </Card>

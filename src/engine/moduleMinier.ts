@@ -5,7 +5,7 @@ import { r2, fmt } from './num';
 import { redevanceMiniere, superprofits, penaliteDOV, CATEGORIES_REDEVANCE, type CategorieRedevance } from './minier';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Champ,
-  n, s, b, lignes, ln, controlePieces, verdict, manquantes, SOURCES_TEXTES,
+  n, s, b, ouiNon, renseigne, lignes, ln, controlePieces, echeanceReportee, aujourdhui, verdict, manquantes, SOURCES_TEXTES,
 } from './controle';
 
 const VCB: { id: string; cat: CategorieRedevance }[] = CATEGORIES_REDEVANCE.filter((c) => c.taux > 0).map((c) => ({ id: 'vcb.' + c.id, cat: c.id }));
@@ -13,6 +13,7 @@ const STABILITE_FIN = '2023-03-09'; // art. 276 a : 5 ans à compter de l'entré
 
 const CHAMPS: Champ[] = [
   { id: 'devise', libelle: 'Monnaie des montants saisis', type: 'choix', groupe: 'declaration', options: [{ v: 'USD', l: 'USD' }, { v: 'FC', l: 'FC' }] },
+  { id: 'change', libelle: 'Taux de change USD → FC (pour porter les suppléments dans l’avis, établi en FC)', type: 'nombre', groupe: 'controle', aide: 'Inutile si les montants sont saisis en FC. Taux officiel à la date retenue par le service.' },
   { id: 'deposee', libelle: 'Déclaration IBP souscrite', type: 'bool', groupe: 'declaration', requis: true },
   { id: 'titreAnterieur', libelle: 'Droit d’exploitation existant au 9/03/2018 (stabilité art. 276 a)', type: 'bool', groupe: 'declaration', textes: ['CM.276'] },
   ...VCB.map((x): Champ => {
@@ -120,6 +121,10 @@ export const MODULE_MINIER: Module = {
       const couvert = fin < STABILITE_FIN;
       etapes.push({ libelle: `Garantie de stabilité (5 ans à compter du 09/03/2018) : ${couvert ? 'en cours pour cet exercice' : 'expirée le 09/03/2023 pour cet exercice'}`, resultat: couvert ? 'stabilité' : 'expirée', textes: ['CM.276'] });
     }
+    if (ouiNon(v, 'deposee') === false) {
+      const lim = echeanceReportee(`${Number(ctx.periode.slice(0, 4)) + 1}-04-30`);
+      if ((ctx.dateControle || aujourdhui()) > lim) m.push({ id: 'non-depot', gravite: 'majeur', libelle: 'Défaut de déclaration IBP', faits: `Aucune déclaration IBP souscrite pour l’exercice ${ctx.periode} (échéance ${lim.split('-').reverse().join('/')}).`, droit: 'Procédure de droit commun (art. 224 du Code minier) : relance valant mise en demeure (art. 5 Loi 004/2003), puis taxation d’office (art. 41-42), majoration de 50 % (100 % en récidive) et intérêt de 2 % par mois plafonné à 50 % (art. 89).', textes: ['CM.224', 'L004.5', 'L004.41', 'L004.42', 'L004.89'], consequence: 'Bases à reconstituer d’office.', procedure: 'office' });
+    }
     m.push({ id: 'min.articulation', gravite: 'information', libelle: 'Articulation Code minier / Loi n° 23/053', faits: 'La Loi n° 23/053 (art. 152) abroge des textes auxquels renvoie le Code minier (art. 244 bis, 247 bis), qui pose un régime exclusif (art. 220) et une stabilité (art. 276).', droit: 'Point signalé sans trancher : les deux lectures sont à apprécier par le service avant redressement.', textes: ['CM.220', 'CM.276'], consequence: 'Aucun montant calculé sur ce point.' });
 
     // 2. Redevance minière
@@ -183,7 +188,8 @@ export const MODULE_MINIER: Module = {
     if (n(v, 'excedentDegressif') > 0) reint.push({ l: 'Supplément d’amortissement non linéaire (art. 249)', x: n(v, 'excedentDegressif'), t: ['CM.249'] });
     const rdMax = r2(n(v, 'rdTotal') * 0.5);
     if (n(v, 'rdTotal') > 0) etapes.push({ libelle: 'R&D déductible sur l’exercice (50 % l’an sur 2 exercices)', formule: 'R&D × 50 %', valeurs: `${M(n(v, 'rdTotal'))} × 50 %`, resultat: rdMax, unite: '', textes: ['CM.252'] });
-    if (n(v, 'rdTotal') > 0 && n(v, 'rdDeduit') > rdMax + 0.5) reint.push({ l: 'R&D déduite au-delà de 50 % (art. 252)', x: r2(n(v, 'rdDeduit') - rdMax), t: ['CM.252'] });
+    if (n(v, 'rdDeduit') > 0 && !renseigne(v, 'rdTotal')) etapes.push({ libelle: 'R&D déduite, mais total des dépenses à amortir non saisi : plafond de 50 % l’an non vérifiable', resultat: 'à compléter', textes: ['CM.252'], alerte: true });
+    if (renseigne(v, 'rdTotal') && n(v, 'rdDeduit') > rdMax + 0.5) reint.push({ l: 'R&D déduite au-delà de 50 % (art. 252)', x: r2(n(v, 'rdDeduit') - rdMax), t: ['CM.252'] });
 
     // 5 bis. Charges financières et services (art. 254, 256) ; plus-value de titre minier (art. 253)
     const ie = n(v, 'interetsEtranger');
@@ -246,7 +252,7 @@ export const MODULE_MINIER: Module = {
       const ibp = r2(totR * tIbp);
       etapes.push({ libelle: 'IBP supplémentaire indicatif sur les réintégrations', formule: 'réintégrations × 30 %', valeurs: `${M(totR)} × ${P(tIbp)}`, resultat: ibp, unite: '', textes: ['CM.247'] });
       m.push({ id: 'min.reint', gravite: 'majeur', libelle: 'Charges déduites au-delà des limites du Code minier', faits: reint.map((x) => `${x.l} : ${M(x.x)}`).join(' ; ') + '.', droit: `Réintégrations fondées sur ${SOURCES_TEXTES([...new Set(reint.flatMap((x) => x.t))])} ; IBP au taux de 30 % (art. 247) ; procédure de droit commun (art. 224).`, textes: [...new Set(reint.flatMap((x) => x.t)), 'CM.247', 'L004.36'], consequence: `Base à réintégrer : ${M(totR)} ; IBP indicatif : ${M(ibp)} (avant imputation éventuelle des pertes dans l’ordre de RM art. 530).`, montantDroits: ibp, procedure: 'contradictoire' });
-      chefs.push({ impot: 'IBP minier', exercice: ctx.periode, libelle: `Réintégrations IBP (Code minier) ${ctx.periode}`, faits: reint.map((x) => `${x.l} : ${M(x.x)}`).join(' ; '), droit: SOURCES_TEXTES([...new Set(reint.flatMap((x) => x.t)), 'CM.247']), conclusion: `Réintégration de ${M(totR)} ; IBP supplémentaire indicatif ${M(ibp)}.`, montant: ibp, procedure: 'contradictoire' });
+      chefs.push({ impot: 'IBP minier', exercice: ctx.periode, libelle: `Réintégrations IBP (Code minier) ${ctx.periode}`, faits: reint.map((x) => `${x.l} : ${M(x.x)}`).join(' ; '), droit: SOURCES_TEXTES([...new Set(reint.flatMap((x) => x.t)), 'CM.247']), conclusion: `Réintégration de ${M(totR)} ; IBP supplémentaire indicatif ${M(ibp)}.`, montant: ibp, procedure: 'contradictoire', echeance: echeanceReportee(`${Number(ctx.periode.slice(0, 4)) + 1}-04-30`) });
     }
 
     // 7. Retenues propres au régime minier
@@ -312,9 +318,24 @@ export const MODULE_MINIER: Module = {
     const REP: [string, string][] = [['r.volumes', 'volumes'], ['r.teneur', 'teneurs'], ['r.prix', 'prix et taux de paiement'], ['r.affilies', 'opérations avec les affiliés'], ['r.cessions', 'cessions d’actifs ou de titres']];
     for (const [k, l] of REP) if (b(v, k)) m.push({ id: 'rep:' + k, gravite: 'information', libelle: `Repère de recoupement : ${l}`, faits: 'Signalé par l’agent lors du contrôle.', droit: 'Repère de contrôle issu de la modélisation fiscale ITIE (février 2026) : ce n’est pas une règle légale. À recouper avec les déclarations d’origine et de vente, les analyses de laboratoire, les données d’exportation et les données ITIE.', textes: [], consequence: 'Investigation à mener avant tout redressement.' });
 
+    // L'avis est établi en francs congolais : les suppléments en devise sont convertis, jamais mélangés.
+    const syntheseChefs = chefs.map((c) => ({ libelle: c.libelle, montant: c.montant }));
+    if (dev !== 'FC' && chefs.length) {
+      const tc = n(v, 'change');
+      for (const c of chefs) {
+        if (tc > 0) {
+          const fc = r2(c.montant * tc);
+          c.conclusion += ` Soit ${fmt(fc, 2)} FC au taux de ${fmt(tc, 2)} FC pour 1 ${dev}.`;
+          c.montant = fc;
+        } else c.aConvertir = dev;
+      }
+      etapes.push(tc > 0 ? { libelle: 'Conversion des suppléments en FC pour l’avis', formule: 'supplément × taux de change', valeurs: `1 ${dev} = ${fmt(tc, 2)} FC`, resultat: r2(chefs.reduce((t, c) => t + c.montant, 0)), unite: 'FC' }
+        : { libelle: 'Taux de change non saisi : les suppléments en devise ne peuvent pas être portés dans l’avis, établi en FC', resultat: 'à compléter', alerte: true });
+    }
+
     controlePieces(PIECES, v, ctx, m, etapes);
     const manq = manquantes(CHAMPS, v);
     return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs,
-      synthese: [{ libelle: 'Redevance calculée', montant: redev }, { libelle: 'Réintégrations IBP', montant: totR }, ...chefs.map((c) => ({ libelle: c.libelle, montant: c.montant }))] };
+      synthese: [{ libelle: 'Redevance calculée', montant: redev }, { libelle: 'Réintégrations IBP', montant: totR }, ...syntheseChefs].map((x) => ({ ...x, unite: dev })) };
   },
 };

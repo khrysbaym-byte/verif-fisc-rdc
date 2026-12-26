@@ -1,8 +1,9 @@
 // Contrôle guidé IS (Loi 23/053, exercices à partir de 2026) et IBP (OL 69/009, exercices antérieurs).
 import { r2 } from './num';
+import { BAREME_ANNUEL } from '../knowledge/rates';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type Champ, type PieceRequise,
-  n, s, b, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, fr, jourOuvrableSuivant,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, fr, jourOuvrableSuivant,
 } from './controle';
 
 const COLS_REINT = [
@@ -173,8 +174,8 @@ function calculer(is: boolean) {
       if (n(v, 'communication') > 0) rq('Frais de communication (hors internet) : part non déductible (50 %)', n(v, 'communication') * (1 - ctx.taux('is.communication')), 'frais × (1 − 50 %)', `${F(n(v, 'communication'))} × ${P(1 - ctx.taux('is.communication'))}`, ['L23053.49']);
       if (n(v, 'redevancesLiees') > 0) rq('Redevances à des entités liées : excédent sur 3,5 % du CA HT', n(v, 'redevancesLiees') - CA * ctx.taux('is.redevances'), 'redevances − 3,5 % × CA HT', `${F(n(v, 'redevancesLiees'))} − ${P(ctx.taux('is.redevances'))} × ${F(CA)}`, ['L23053.43']);
       if (n(v, 'interetsLies') > 0) {
-        if (!n(v, 'resultatRetraite')) etapes.push({ libelle: 'Intérêts versés à des entités liées : résultat retraité non saisi, plafond de 15 % non vérifiable', resultat: '—', textes: ['L23053.42'], alerte: true });
-        else rq('Intérêts à des entités liées : excédent sur 15 % du résultat retraité', n(v, 'interetsLies') - n(v, 'resultatRetraite') * ctx.taux('is.int.liees'), 'intérêts − 15 % × résultat retraité', `${F(n(v, 'interetsLies'))} − 15 % × ${F(n(v, 'resultatRetraite'))}`, ['L23053.42']);
+        if (!renseigne(v, 'resultatRetraite')) etapes.push({ libelle: 'Intérêts versés à des entités liées : résultat retraité non saisi, plafond de 15 % non vérifiable', resultat: '—', textes: ['L23053.42'], alerte: true });
+        else rq('Intérêts à des entités liées : excédent sur 15 % du résultat retraité', n(v, 'interetsLies') - Math.max(0, n(v, 'resultatRetraite')) * ctx.taux('is.int.liees'), 'intérêts − 15 % × résultat retraité (0 s’il est négatif)', `${F(n(v, 'interetsLies'))} − ${P(ctx.taux('is.int.liees'))} × ${F(Math.max(0, n(v, 'resultatRetraite')))}`, ['L23053.42']);
       }
       // v7 : réintégrations totales (Loi 23/053), chacune motivée
       const v7: { l: string; x: number; t: string[]; motif: string }[] = [];
@@ -237,13 +238,14 @@ function calculer(is: boolean) {
         faits: v7.map((x) => `${x.l} : ${F(x.x)}`).join(' ; ') + '.',
         droit: v7.map((x) => `${x.l} – ${x.motif}`).join(' ; ') + '.', textes: [...new Set(v7.flatMap((x) => x.t))],
         consequence: `Réintégration de ${F(v7.reduce((t, x) => t + x.x, 0))} dans la base (voir les étapes).` });
+      const tMax = Math.max(...BAREME_ANNUEL.map((x) => x.taux));
       if (n(v, 'r.commissionsAnonymes') > 0) m.push({ id: 'is.v7.occultes', gravite: 'majeur', libelle: 'Rémunérations occultes : IRPP à charge de la société',
         faits: `Sommes versées sans révéler l’identité des bénéficiaires : ${F(n(v, 'r.commissionsAnonymes'))}.`,
-        droit: 'Art. 117 : la société est assujettie à l’IRPP sur ces sommes au taux le plus élevé du barème (40 %), sans préjudice de l’imposition des bénéficiaires identifiés.',
-        textes: ['L23053.117', 'L23053.118'], consequence: `IRPP indicatif : ${F(r2(n(v, 'r.commissionsAnonymes') * 0.4))} (à établir dans le module IRPP).` });
+        droit: `Art. 117 : la société est assujettie à l’IRPP sur ces sommes au taux le plus élevé du barème (${P(tMax)}), sans préjudice de l’imposition des bénéficiaires identifiés.`,
+        textes: ['L23053.117', 'L23053.118'], consequence: `IRPP indicatif : ${F(r2(n(v, 'r.commissionsAnonymes') * tMax))} (à établir dans le module IRPP).` });
       if (n(v, 'r.remExcessives') > 0) m.push({ id: 'is.v7.distribution', gravite: 'mineur', libelle: 'Rémunérations d’associés requalifiées en distribution',
         faits: `Montant requalifié : ${F(n(v, 'r.remExcessives'))}.`, droit: 'Art. 22 : bénéfices distribués et traités comme tels ; retenue de 20 % sur les revenus des capitaux mobiliers (art. 120).',
-        textes: ['L23053.22', 'L23053.120'], consequence: `Retenue RCM indicative : ${F(r2(n(v, 'r.remExcessives') * 0.2))} (module IRPP – RCM).` });
+        textes: ['L23053.22', 'L23053.120'], consequence: `Retenue RCM indicative : ${F(r2(n(v, 'r.remExcessives') * ctx.taux('irpp.rcm')))} (module IRPP – RCM).` });
     }
     const autres = lignes(v, 'reintegrations').reduce((t, l) => t + ln(l, 'montant'), 0);
     const ded = lignes(v, 'deductions').reduce((t, l) => t + ln(l, 'montant'), 0);
@@ -295,6 +297,7 @@ function calculer(is: boolean) {
       etapes.push({ libelle: `${imp} dû (le plus élevé)`, resultat: du, unite: 'FC' });
     }
 
+    const dateRef = ctx.dateControle || aujourdhui();
     // Acomptes (IS)
     let acomptes = 0;
     if (is) {
@@ -313,19 +316,20 @@ function calculer(is: boolean) {
         const attendu = r2(ref * t3[i]);
         const report = limites[i] !== legales[i] ? ` (jour non ouvrable : reporté au ${fr(limites[i])}, art. 110 bis)` : '';
         etapes.push({ libelle: `${['1er', '2e', '3e'][i]} acompte : ${P(t3[i])} de l’impôt de référence, au plus tard le ${noms[i]} ${an}${report}`, formule: `${P(t3[i])} × impôt de référence`, valeurs: `${P(t3[i])} × ${F(ref)}`, resultat: attendu, unite: 'FC', textes: ['LF25060.31', ...(report ? ['L004.110bis'] : [])] });
-        if (ref > 0 && verse + 0.5 < attendu) m.push({ id: 'acompte' + (i + 1), gravite: 'majeur', libelle: `${i + 1}e acompte insuffisant ou non versé`, faits: `Attendu ${F(attendu)} ; versé ${F(verse)}.`, droit: 'Les acomptes provisionnels représentent 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(attendu - verse)}. La sanction applicable au retard d’acompte n’est pas fixée par les textes lus (l’art. 91 vise les impôts déclarés ou mis en recouvrement) : à apprécier.` });
-        if (verse > 0 && date && date > limites[i]) m.push({ id: 'acompte-date' + (i + 1), gravite: 'mineur', libelle: `${i + 1}e acompte versé tardivement`, faits: `Versé le ${fr(date)} ; date limite : ${fr(limites[i])}.`, droit: 'Acompte à verser au plus tard le ' + noms[i] + ' (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31', ...(report ? ['L004.110bis'] : [])], consequence: 'Retard à mentionner au rapport.' });
+        if (ref > 0 && verse + 0.5 < attendu && dateRef <= limites[i]) etapes.push({ libelle: `${['1er', '2e', '3e'][i]} acompte : reste à verser avant le ${fr(limites[i])}`, resultat: r2(attendu - verse), unite: 'FC', textes: ['LF25060.31'] });
+        else if (ref > 0 && verse + 0.5 < attendu) m.push({ id: 'acompte' + (i + 1), gravite: 'majeur', libelle: `${['1er', '2e', '3e'][i]} acompte insuffisant ou non versé`, faits: `Attendu ${F(attendu)} au ${fr(limites[i])} ; versé ${F(verse)}${renseigne(v, 'acompte' + (i + 1)) ? '' : ' (montant non saisi)'}.`, droit: 'Les acomptes provisionnels représentent 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(attendu - verse)}. La sanction applicable au retard d’acompte n’est pas fixée par les textes lus (l’art. 91 vise les impôts déclarés ou mis en recouvrement) : à apprécier.` });
+        if (verse > 0 && date && date > limites[i]) m.push({ id: 'acompte-date' + (i + 1), gravite: 'mineur', libelle: `${['1er', '2e', '3e'][i]} acompte versé tardivement`, faits: `Versé le ${fr(date)} ; date limite : ${fr(limites[i])}.`, droit: 'Acompte à verser au plus tard le ' + noms[i] + ' (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31', ...(report ? ['L004.110bis'] : [])], consequence: 'Retard à mentionner au rapport.' });
       }
     } else acomptes = n(v, 'acomptesVerses');
     const solde = r2(du - acomptes);
     etapes.push({ libelle: 'Solde à payer au dépôt de la déclaration', formule: 'impôt dû − acomptes versés', valeurs: `${F(du)} − ${F(acomptes)}`, resultat: solde, unite: 'FC', textes: is ? ['LF25060.31'] : [] });
 
     const echeance = `${an + 1}-04-30`;
-    const dateRef = ctx.dateControle || aujourdhui();
     controleDelais({
-      impot: imp, exercice: ex, echeance, textesEcheance: is ? ['L23052.12'] : ['L004.12'], deposee: b(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+      impot: imp, exercice: ex, echeance, textesEcheance: is ? ['L23052.12'] : ['L004.12'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
       apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: du, droitsDeclares: n(v, 'impotDeclare'),
       droitsPayes: acomptes + n(v, 'soldePaye'), datePaiement: s(v, 'datePaiement'), dateRef, etapes, manquements: m, chefs, libelleDroits: imp,
+      payesAvant: acomptes, paiementSaisi: renseigne(v, 'soldePaye'), taux: ctx.taux,
     });
     if (n(v, 'caDeclare') && n(v, 'caComptable') && n(v, 'caComptable') > n(v, 'caDeclare') + 0.5) {
       m.push({ id: 'ca', gravite: 'majeur', libelle: 'Chiffre d’affaires minoré dans la déclaration', faits: `CA comptable ${F(n(v, 'caComptable'))} ; CA déclaré ${F(n(v, 'caDeclare'))}.`, droit: is ? 'Le bénéfice imposable comprend le résultat de l’ensemble des activités (art. 9) ; le minimum se calcule sur le CA (art. 57).' : 'Le minimum se calcule sur le CA (compte 70).', textes: is ? ['L23053.9', 'L23053.57'] : [], consequence: 'Écart à justifier ; il alimente la base reconstituée.' });

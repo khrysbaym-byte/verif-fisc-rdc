@@ -3,7 +3,7 @@
 import { r2 } from './num';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Champ,
-  n, s, b, F, P, arrondi150, controlePieces, verdict, manquantes,
+  n, s, b, F, P, arrondi150, controlePieces, verdict, manquantes, echeanceMois, echeanceReportee, fr,
 } from './controle';
 
 export interface EntreePV {
@@ -81,8 +81,8 @@ export const MODULE_PV84: Module = {
     }
     const ec = r2(du - n(v, 'retenueDeclaree'));
     if (ec > 0.5) {
-      m.push({ id: 'pv84.insuff', gravite: 'majeur', libelle: 'Retenue sur plus-value insuffisante', faits: `Due ${F(du)} ; déclarée ${F(n(v, 'retenueDeclaree'))}.`, droit: 'Base de l’art. 84 et taux de 20 % (art. 120) ; versement dans les quinze jours suivant le mois de réalisation (art. 18 ter Loi 004/2003).', textes: ['L23053.84', 'L23053.120', 'L23052.18ter'], consequence: `Droits éludés : ${F(ec)}.`, montantDroits: ec, procedure: 'contradictoire' });
-      chefs.push({ impot: 'IRPP', exercice: ctx.periode, libelle: `Retenue IRPP sur plus-value ${ctx.periode}`, faits: `Retenue due ${F(du)} ; déclarée ${F(n(v, 'retenueDeclaree'))}.`, droit: 'Art. 84 et 120 Loi n° 23/053.', conclusion: `Supplément de ${F(ec)}.`, montant: ec, procedure: 'contradictoire' });
+      m.push({ id: 'pv84.insuff', gravite: 'majeur', libelle: 'Retenue sur plus-value insuffisante', faits: `Due ${F(du)} au plus tard le ${fr(echeanceReportee(echeanceMois(ctx.periode, 15)))} ; déclarée ${F(n(v, 'retenueDeclaree'))}.`, droit: 'Base de l’art. 84 et taux de 20 % (art. 120) ; versement dans les quinze jours suivant le mois de réalisation (art. 18 ter Loi 004/2003).', textes: ['L23053.84', 'L23053.120', 'L23052.18ter'], consequence: `Droits éludés : ${F(ec)}.`, montantDroits: ec, procedure: 'contradictoire' });
+      chefs.push({ impot: 'IRPP', exercice: ctx.periode, libelle: `Retenue IRPP sur plus-value ${ctx.periode}`, faits: `Retenue due ${F(du)} ; déclarée ${F(n(v, 'retenueDeclaree'))}.`, droit: 'Art. 84 et 120 Loi n° 23/053.', conclusion: `Supplément de ${F(ec)}.`, montant: ec, procedure: 'contradictoire', echeance: echeanceReportee(echeanceMois(ctx.periode, 15)) });
     }
     controlePieces(PIECES, v, ctx, m, etapes);
     const manq = manquantes(CHAMPS, v);

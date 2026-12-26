@@ -1,4 +1,4 @@
-import { r2 } from './num';
+import { r2, arrondi150 } from './num';
 
 export interface Ajustement { libelle: string; montant: number; premiereInfraction?: boolean }
 
@@ -85,6 +85,7 @@ export function ibppeLigne(netPaye: number, declare: number, taux = 0.14) {
 
 /** IRPP des petites entreprises au régime forfaitaire : 1 % (vente) ou 2 % (services), payable 60 % / 40 %. */
 export function irppForfaitPE(ca: number, activite: 'vente' | 'service', t = { vente: 0.01, service: 0.02 }) {
-  const impot = r2(ca * (activite === 'vente' ? t.vente : t.service));
-  return { impot, quotite1: r2(impot * 0.6), quotite2: r2(impot * 0.4) };
+  const impot = arrondi150(ca * (activite === 'vente' ? t.vente : t.service)); // art. 150 Loi 23/053
+  const quotite1 = r2(impot * 0.6);
+  return { impot, quotite1, quotite2: r2(impot - quotite1) };
 }

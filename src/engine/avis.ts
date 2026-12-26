@@ -1,20 +1,31 @@
-import { r2 } from './num';
+import { r2, fmt, pctCourt, arrondi150 } from './num';
 import { moisRetardAssiette, interetRetard, tauxPenalite, recapitulatif, type Procedure } from './penalites';
 
-export type Impot = 'IBP' | 'IS' | 'IM' | 'IBPPE' | 'IPR' | 'IRPP' | 'IERE' | 'TVA' | 'PNR' | 'EXPAT' | 'RCMNR';
-export const IMPOTS: { id: Impot; libelle: string; regime: 'OL69' | 'L23053' | 'commun'; periodicite: 'annuel' | 'mensuel' }[] = [
+export type Impot = 'IBP' | 'IS' | 'IM' | 'IBPPE' | 'IPR' | 'IRPP' | 'IERE' | 'TVA' | 'PNR' | 'EXPAT' | 'RCMNR'
+  | 'IBP minier' | 'Profits excédentaires' | 'Impôt mobilier sur dividendes (10 %)' | 'Impôt sur prestations de non-résidents (14 %)';
+export const IMPOTS: { id: Impot; libelle: string; regime: 'OL69' | 'L23053' | 'commun'; periodicite: 'annuel' | 'mensuel'; /** Régime du Code minier : proposé seulement quand le dossier en contient. */ minier?: boolean }[] = [
   { id: 'IBP', libelle: 'Impôt sur les bénéfices et profits', regime: 'OL69', periodicite: 'annuel' },
   { id: 'IS', libelle: 'Impôt sur les sociétés', regime: 'L23053', periodicite: 'annuel' },
   { id: 'IM', libelle: 'Impôt mobilier', regime: 'OL69', periodicite: 'mensuel' },
   { id: 'IBPPE', libelle: 'Impôt professionnel des non-résidents (IBPPE)', regime: 'OL69', periodicite: 'mensuel' },
   { id: 'IPR', libelle: 'Impôt professionnel sur les rémunérations', regime: 'OL69', periodicite: 'mensuel' },
-  { id: 'IRPP', libelle: 'Impôt sur le revenu des personnes physiques (retenues)', regime: 'L23053', periodicite: 'mensuel' },
+  { id: 'IRPP', libelle: 'Impôt sur le revenu des personnes physiques', regime: 'L23053', periodicite: 'mensuel' },
   { id: 'IERE', libelle: 'Impôt exceptionnel sur les rémunérations des expatriés', regime: 'OL69', periodicite: 'mensuel' },
   { id: 'PNR', libelle: 'Prélèvement sur les sommes payées aux prestataires non-résidents', regime: 'L23053', periodicite: 'mensuel' },
   { id: 'EXPAT', libelle: 'Prélèvement exceptionnel sur les rémunérations des expatriés', regime: 'L23053', periodicite: 'mensuel' },
   { id: 'RCMNR', libelle: 'Prélèvement sur RCM et autres revenus passifs versés à des non-résidents', regime: 'L23053', periodicite: 'mensuel' },
   { id: 'TVA', libelle: 'Taxe sur la valeur ajoutée', regime: 'commun', periodicite: 'mensuel' },
+  { id: 'IBP minier', libelle: 'Impôt sur les bénéfices et profits (Code minier, art. 247)', regime: 'commun', periodicite: 'annuel', minier: true },
+  { id: 'Profits excédentaires', libelle: 'Impôt spécial sur les profits excédentaires (Code minier, art. 251 bis)', regime: 'commun', periodicite: 'annuel', minier: true },
+  { id: 'Impôt mobilier sur dividendes (10 %)', libelle: 'Impôt mobilier sur dividendes (Code minier, art. 246)', regime: 'commun', periodicite: 'mensuel', minier: true },
+  { id: 'Impôt sur prestations de non-résidents (14 %)', libelle: 'Impôt sur prestations de non-résidents (Code minier, art. 246 bis)', regime: 'commun', periodicite: 'mensuel', minier: true },
 ];
+
+/** Impôts à proposer : régime du dossier, et impôts miniers seulement s'ils sont déjà utilisés. */
+export const impotsPour = (regime: string, utilises: Iterable<string> = []) => {
+  const u = new Set(utilises);
+  return IMPOTS.filter((i) => (i.minier ? u.has(i.id) || [...u].some((x) => IMPOTS.find((y) => y.id === x)?.minier) : i.regime === 'commun' || i.regime === regime || u.has(i.id)));
+};
 
 export interface Chef {
   id: string;
@@ -111,18 +122,22 @@ export function calculerAvis(chefs: Chef[], params: Record<string, ParamGroupe>,
       const D = A + reint - ded;
       const impotTaux = Math.max(0, D) * (taux ?? 0);
       const minimum = p.chiffreAffaires ? p.chiffreAffaires * t.minimum : 0;
-      const du = Math.max(impotTaux, minimum);
+      // Art. 150 Loi 23/053 : l'IS dû est arrondi à la centaine de FC
+      const du = impot === 'IS' ? arrondi150(Math.max(impotTaux, minimum)) : Math.max(impotTaux, minimum);
       principal = du - (p.impotPaye ?? 0) + direct;
       detail.push(
         { libelle: 'Base imposable déclarée (A)', montant: A },
         { libelle: 'Total des réintégrations (B)', montant: r2(reint) },
         { libelle: 'Total des déductions (C)', montant: r2(ded) },
         { libelle: 'Base imposable reconstituée (D = A + B − C)', montant: r2(D) },
-        { libelle: `${impot} dû ${(100 * (taux ?? 0)).toFixed(0)} %` + (minimum > impotTaux ? ' (minimum 1 % du CA appliqué)' : ''), montant: r2(du) },
+        { libelle: `${impot} dû ${pctCourt(taux ?? 0)}` + (minimum > impotTaux ? ` (minimum ${pctCourt(t.minimum)} du CA appliqué)` : ''), montant: r2(du) },
         { libelle: 'Impôt payé au 1er degré', montant: -(p.impotPaye ?? 0) },
       );
       if (direct) detail.push({ libelle: 'Suppléments saisis directement', montant: r2(direct) });
       if (p.baseDeclaree === undefined && (reint || ded)) avert.push('Base imposable déclarée non saisie (0 retenu).');
+      if (p.impotPaye === undefined) avert.push('Impôt payé au 1er degré non saisi (0 retenu) : le supplément comprend alors tout l’impôt dû.');
+      if (!p.chiffreAffaires) avert.push('Chiffre d’affaires non saisi : le minimum d’impôt n’est pas contrôlé.');
+      if (direct && (reint || ded)) avert.push('Des suppléments calculés par le contrôle guidé s’ajoutent à des bases saisies : vérifier que la même base n’est pas comptée deux fois.');
       const totalPoids = reint + direct || 1;
       for (const c of cs) if (c.nature !== 'deduction') poids.push({ chef: c, part: montantChef(c, rectificatif) / totalPoids });
     } else {
@@ -140,7 +155,7 @@ export function calculerAvis(chefs: Chef[], params: Record<string, ParamGroupe>,
           totalBase += m;
         }
         principal += imp;
-        detail.push({ libelle: `${c.libelle}${c.nature === 'base' && taux !== null ? ` (base ${m.toLocaleString('fr-FR')} × ${(taux * 100).toFixed(0)} %)` : ''}`, montant: r2(imp) });
+        detail.push({ libelle: `${c.libelle}${c.nature === 'base' && taux !== null ? ` (base ${fmt(m)} × ${pctCourt(taux)})` : ''}`, montant: r2(imp) });
       }
       if (totalBase) detail.unshift({ libelle: 'Base imposable éludée', montant: r2(totalBase) });
       const tot = principal || 1;
@@ -151,6 +166,7 @@ export function calculerAvis(chefs: Chef[], params: Record<string, ParamGroupe>,
       }
     }
     principal = r2(principal);
+    if (principal < 0) avert.push('Le résultat est négatif : aucun supplément n’est dû pour ce groupe, un trop-perçu est à examiner. Il ne se compense pas de lui-même avec les autres impôts.');
     // Pénalités d'assiette : principal × (part du chef) × taux (procédure, récidive) — généralisation du prorata (diapo 20)
     let penAss = 0;
     for (const { chef, part } of poids) penAss += principal * part * tauxPenalite(chef.procedure, chef.recidive, t.pen);
