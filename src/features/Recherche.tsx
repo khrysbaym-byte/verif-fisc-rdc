@@ -10,6 +10,7 @@ type Onglet = 'question' | 'article' | 'biblio' | 'code' | 'favoris';
 const GENRES: Record<Genre, { l: string; c: string }> = {
   article: { l: 'Article vérifié', c: '#1d3557' }, plein: { l: 'Texte intégral', c: '#457b9d' }, fiche: { l: 'Fiche', c: '#2a7d72' },
   taux: { l: 'Taux et délais', c: '#a8620a' }, doctrine: { l: 'Doctrine DG', c: '#6a4c93' }, document: { l: 'Document', c: '#5b6475' },
+  projet: { l: 'Projet 2027, pas en vigueur', c: '#9b2226' },
 };
 const EXEMPLES: Record<'question' | 'article', string[]> = {
   question: ['Quel est le délai de réponse à un avis de redressement ?', 'Quelles sont les dates des acomptes provisionnels ?', 'Les dons sont-ils déductibles ?', 'Quelle est la redevance minière du cobalt ?'],

@@ -1,3 +1,4 @@
+import { BAREME_2027, ETAT_2027, est2027 } from './projet2027';
 import type { Source } from './sources';
 
 export type Statut = 'confirmé' | 'à confirmer' | 'écart signalé';
@@ -189,6 +190,8 @@ export const BAREME_ANNUEL: Tranche[] = [
   { de: 21_600_000, a: 43_200_000, taux: 0.3 },
   { de: 43_200_000, a: null, taux: 0.4 },
 ];
+/** Barème de l'IRPP pour une période (AAAA…) : celui de 2026 tant que la loi de finances 2027 n'est pas vérifiée. */
+export const baremeAu = (periode: string): Tranche[] => (ETAT_2027 === 'loi' && est2027(periode) ? BAREME_2027 : BAREME_ANNUEL);
 export const BAREME_SOURCES: Source[] = [
   { doc: 'SERIE_C', loc: 'onglet BAREME IPR' },
   { doc: 'LOI23053', loc: 'p. 39', art: 'art. 118 (montants vérifiés sur l’image)' },

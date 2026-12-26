@@ -5,6 +5,7 @@ import { TEXTES, type Texte } from './textes';
 import { REMPLACES_2026 } from './textes2026';
 import { FICHES } from './guide';
 import { TAUX } from './rates';
+import { ETAT_2027, MESURES, texteMesure } from './projet2027';
 import { DOCTRINE } from './doctrine';
 import { DOCS, fmtSource, type Source } from './sources';
 import type { Matiere } from './quiz/types';
@@ -38,7 +39,7 @@ const GROUPES = SYNONYMES.map((g) => g.map((x) => termes(x)));
 const PROCHES: string[][] = [['déductible', 'déduire', 'déduction', 'déduit'], ['imposable', 'imposition', 'imposer'], ['déclarer', 'déclaration'], ['payer', 'paiement', 'acquitter'], ['exonérer', 'exonération', 'exempté', 'exemption'], ['répondre', 'réponse'], ['retenir', 'retenue'], ['récidive', 'récidiviste']];
 const FAMILLES = PROCHES.map((g) => [...new Set(g.map((x) => termes(x)[0]))]);
 
-export type Genre = 'article' | 'plein' | 'fiche' | 'taux' | 'doctrine' | 'document';
+export type Genre = 'article' | 'plein' | 'fiche' | 'taux' | 'doctrine' | 'document' | 'projet';
 export interface Entree {
   id: string; genre: Genre; titre: string; texte: string; doc: string; page?: number;
   loi?: string; art?: string; source: string; nature?: string; note?: string; matiere?: Matiere;
@@ -48,6 +49,7 @@ export const cleArt = (a: string) => norm(a).replace(/\b1er\b/, '1').replace(/[^
 
 const LOIS: { re: RegExp; m: RegExp }[] = [
   { re: /23[\s/-]*053|\bis\b.*irpp/, m: /23\/053/ }, { re: /23[\s/-]*052/, m: /23\/052/ }, { re: /0*0?4[\s/-]*(20)?03|procedures? fiscales?/, m: /004\/2003/ },
+  { re: /plf ?2027|(projet de )?(loi de finances|lf) 2027|reforme 2027/, m: /Projet LF 2027/ },
   { re: /25[\s/-]*060|loi de finances 2026|lf 2026/, m: /25\/060/ }, { re: /26[\s/-]*032|rectificative/, m: /26\/032/ },
   { re: /10[\s/-]*001/, m: /10\/001/ }, { re: /69[\s/-]*0*09/, m: /69\/009/ }, { re: /69[\s/-]*0*07/, m: /69-007/ },
   { re: /code minier|007[\s/-]*2002/, m: /Code minier/ }, { re: /reglement minier|038[\s/-]*2003/, m: /Règlement minier/ },
@@ -95,6 +97,7 @@ export function entreesDeBase(): Entree[] {
     e.push({ id: 'X:' + t.id, genre: 'taux', titre: t.libelle, texte: `${v}${quand ? ' (' + quand + ')' : ''}${t.note ? '. ' + t.note : ''}`, doc: String(t.sources[0]?.doc ?? ''), source: t.sources.map((s) => fmtSource(s)).join(' ; '), nature: t.statut, matiere: matiereDe(t.libelle) });
   }
   for (const d of DOCTRINE) e.push({ id: 'D:' + d.ref, genre: 'doctrine', titre: `${d.ref} – ${d.objet}`, texte: d.solution + '\nTextes visés : ' + d.textes.join(' ; '), doc: 'DG', source: 'Lettre du Directeur Général des Impôts, ' + d.ref, matiere: matiereDe(d.impots.join(' ') + ' ' + d.objet) });
+  if (ETAT_2027 === 'projet') for (const m of MESURES) e.push({ id: 'J:' + m.id, genre: 'projet', titre: `Projet 2027 – ${m.titre}`, texte: texteMesure(m), doc: 'PLF2027', loi: 'Projet LF 2027', source: `Projet de loi de finances 2027 (pas en vigueur), art. ${m.art}, p. ${m.page} ; vise ${m.vise}`, matiere: matiereDe(m.titre) });
   for (const d of Object.values(DOCS)) e.push({ id: 'B:' + d.id, genre: 'document', titre: d.titre, texte: d.nature, doc: d.id, source: d.nature });
   return e;
 }
@@ -181,7 +184,7 @@ export function indexer(entrees: Entree[]): Index {
 }
 
 export interface Resultat { e: Entree; score: number; couverture: number; exact?: boolean }
-const POIDS: Record<Genre, number> = { article: 1.25, fiche: 1.2, taux: 1.1, doctrine: 1, plein: 0.9, document: 0.55 };
+const POIDS: Record<Genre, number> = { article: 1.25, fiche: 1.2, taux: 1.1, doctrine: 1, plein: 0.9, document: 0.55, projet: 0.5 };
 
 interface Terme { r: string; formes: string[]; syn: string[][] }
 export function analyser(q: string): Terme[] {
@@ -228,7 +231,12 @@ export function chercher(q: string, index: Index, limite = 30, seuil = 0.5): Res
       res.push({ e: d.e, score: s * (0.4 + couverture * couverture) * POIDS[d.e.genre] * note2, couverture });
     }
   }
-  return res.sort((a, b) => b.score - a.score).slice(0, limite);
+  res.sort((a, b) => b.score - a.score);
+  // Projet de loi : toujours après le droit en vigueur, sauf si la question porte sur lui.
+  const projets = res.filter((r) => r.e.genre === 'projet');
+  if (!projets.length || ref.loi) return res.slice(0, limite);
+  const p = projets.slice(0, 5), droit = res.filter((r) => r.e.genre !== 'projet');
+  return [...droit.slice(0, Math.max(1, limite - p.length)), ...p].slice(0, limite);
 }
 function note(d: Doc, m: string, idf: number, moy: number): number {
   const f = d.t.get(m);

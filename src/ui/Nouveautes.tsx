@@ -1,11 +1,13 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '9.6', CLE = 'verif-fisc:nouveautes';
+const EDITION = '9.7', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Version 9.7 : préparer 2027</h4>
+    <p>Le projet de loi de finances 2027 est résumé dans le Guide, onglet « Réforme 2027 ». Dans Calculs, « Comparer 2026 et 2027 » montre l’effet du nouveau barème, de l’impôt sur les services numériques et du paiement tardif. Ce texte n’est pas confirmé comme loi : vos dossiers gardent les règles de 2026.</p>
     <h4>Version 9.6 : application Android</h4>
     <p>Elle se télécharge maintenant depuis le site, sur l’écran de connexion ou plus bas sur cette page. Dans l’application Android, le même endroit sert à prendre la dernière version.</p>
     <h4>Version 9.5 : mot de passe oublié</h4>
@@ -37,6 +39,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

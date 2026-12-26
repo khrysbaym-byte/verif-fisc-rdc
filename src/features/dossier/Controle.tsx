@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Dossier, Parametres } from '../../state/store';
+import { Alerte2027 } from '../Reforme2027';
 import { taux } from '../../state/store';
 import { Alerte, Card, ChampNombre, Field, Num, Sources, Txt } from '../../ui/kit';
 import { informer } from '../../ui/dialogue';
@@ -95,6 +96,7 @@ export function OngletControle({ d, maj, params, horsDossier }: P) {
             Régime appliqué automatiquement : <b>{regime === 'L23053' ? 'Loi n° 23/053 (IS / IRPP) et Loi n° 23/052' : 'O.-L. 69/009 (impôts cédulaires : IBP, IPR, IM, IBPPE)'}</b>, selon la date d’entrée en vigueur du {params.dateLoi23053.split('-').reverse().join('/')} (art. 153 Loi 23/053). <Arts ids={['L23053.153', 'L23052.6']} />
           </Alerte>
         ) : <Alerte niveau="erreur">Période invalide.</Alerte>}
+        <Alerte2027 periode={per} />
         {mod && (
           <>
             <p><b>{mod.libelle}</b> — {mod.resume}</p>

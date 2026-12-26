@@ -6,11 +6,13 @@ import { TEXTES } from '../knowledge/textes';
 import { ETAT_CONFIG, modifTaux, modifTexte, tauxOrigine, baremeModifie } from '../knowledge/config';
 import { fmtSource } from '../knowledge/sources';
 import { BLOCS, MODULES } from '../knowledge/objectifs';
+import { Reforme2027 } from './Reforme2027';
+import { MESURES } from '../knowledge/projet2027';
 import { DOCS } from '../knowledge/sources';
 import { Alerte, Card, Sources, Tabs } from '../ui/kit';
 import { fmt } from '../engine/num';
 
-type Onglet = 'fiches' | 'textes' | 'objectifs' | 'doctrine' | 'taux' | 'ecarts' | 'docs';
+type Onglet = 'fiches' | 'textes' | 'objectifs' | 'doctrine' | 'taux' | 'ecarts' | 'docs' | 'reforme';
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export function Guide({ ongletInitial = 'fiches', onAccueil, onPrecedent }: { ongletInitial?: 'fiches' | 'textes'; onAccueil?: () => void; onPrecedent?: () => void } = {}) {
@@ -35,6 +37,7 @@ export function Guide({ ongletInitial = 'fiches', onAccueil, onPrecedent }: { on
     doctrine: () => !DOCTRINE.some((d) => match(d.ref, d.objet, d.solution, ...d.textes, ...d.impots)),
     taux: () => !TAUX.some((t) => match(t.libelle, t.impot, t.note ?? '')),
     ecarts: () => ![...ECARTS, ...ECARTS_RESOLUS].some((e) => match(e.titre, e.detail)),
+    reforme: () => !MESURES.some((m) => match(m.titre, m.projet, m.avant, m.vise, 'art. ' + m.art)),
     docs: () => !Object.values(DOCS).some((d) => match(d.titre, d.nature)),
   })[ong]();
   const themes = useMemo(() => [...new Set(FICHES.map((f) => f.theme))], []);
@@ -50,7 +53,7 @@ export function Guide({ ongletInitial = 'fiches', onAccueil, onPrecedent }: { on
         <input className="search" placeholder="Rechercher (ex. inopiné, 43 bis, surestaries, logement…)" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <Tabs value={ong} onChange={setOng} tabs={[
-        { v: 'fiches', l: 'Fiches' }, { v: 'textes', l: `Textes officiels (${TEXTES.length})` }, { v: 'objectifs', l: 'Objectifs de contrôle' }, { v: 'doctrine', l: 'Doctrine DG' },
+        { v: 'fiches', l: 'Fiches' }, { v: 'reforme', l: 'Réforme 2027' }, { v: 'textes', l: `Textes officiels (${TEXTES.length})` }, { v: 'objectifs', l: 'Objectifs de contrôle' }, { v: 'doctrine', l: 'Doctrine DG' },
         { v: 'taux', l: 'Taux et barème' }, { v: 'ecarts', l: `Écarts (${ECARTS.length})` }, { v: 'docs', l: 'Documents sources' }]} />
 
       {rien && <Alerte niveau="info">Aucun résultat ici pour « {q.trim()} ». Essayez un autre onglet, ou l’onglet Recherche.</Alerte>}
@@ -168,6 +171,8 @@ export function Guide({ ongletInitial = 'fiches', onAccueil, onPrecedent }: { on
           })}
         </>
       )}
+
+      {ong === 'reforme' && <Reforme2027 match={match} />}
 
       {ong === 'docs' && (
         <Card title="Documents sur lesquels repose l’application">

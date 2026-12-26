@@ -31,6 +31,7 @@ export const DOCS: Record<string, DocRef> = {
   KABWA_IRPP: { id: 'KABWA_IRPP', titre: 'Module de formation DGI – Impôt sur le revenu des personnes physiques (Loi n° 23/053), 89 p.', nature: 'Support de formation (le Journal officiel prévaut)' },
   ISIRPP: { id: 'ISIRPP', titre: 'Notions essentielles IS-IRPP – Loi n° 23/053 du 30/11/2023 (DGI, www.dgi.gouv.cd, 8 p.)', nature: 'Document DGI' },
   DF2024: { id: 'DF2024', titre: 'Rapport sur les dépenses fiscales 2024 – annexé à la LF n° 25/060 (Tome I Recettes, partie V)', nature: 'Document budgétaire officiel' },
+  PLF2027: { id: 'PLF2027', titre: 'Projet de loi de finances 2027, document n° 1 (ministère du Budget, septembre 2026, 105 p.)', nature: 'Projet de loi, pas encore en vigueur : jamais utilisé dans les calculs de dossier' },
   SENAT23: { id: 'SENAT23', titre: 'Loi relative à l’IS et à l’IRPP – version adoptée par le Sénat (novembre 2023, 65 p.) : sert uniquement à comparer avec le JO', nature: 'Texte parlementaire (non promulgué)' },
   SERIE_A: { id: 'SERIE_A', titre: 'Corrigé exercices série A (Ewango)', nature: 'Exercice corrigé ENF' },
   SERIE_C: { id: 'SERIE_C', titre: 'Résolution exercice série C – IPR (ENF 2023), onglet BAREME IPR', nature: 'Exercice corrigé ENF' },

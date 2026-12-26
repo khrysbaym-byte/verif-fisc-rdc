@@ -71,3 +71,7 @@ L’application n’applique que des valeurs tirées d’un **texte lu**, avec s
 ## Application Android sur le site
 
 La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `VERIF-FISC.apk.sha256` et `android.json` (`{"version","taille"}`). `pages.yml` vérifie l’empreinte puis copie le fichier sur le site. Après une nouvelle signature : remplacer ces trois fichiers, pousser la branche, puis relancer « Version web (GitHub Pages) ». Sans `android.json`, le bouton n’apparaît pas.
+
+## Loi de finances 2027
+
+`src/knowledge/projet2027.ts` contient le projet déposé en septembre 2026. Tant que `ETAT_2027` vaut `projet`, aucun moteur ne l’utilise. À la promulgation : comparer chaque mesure au Journal officiel, corriger, reporter les taux datés dans `rates.ts` et les articles dans les textes, puis passer l’état à `loi` (`baremeAu` applique alors le nouveau barème aux périodes 2027).

@@ -1,3 +1,4 @@
+import { Alerte2027 } from '../Reforme2027';
 import { useMemo, useState } from 'react';
 import { telecharger } from '../../ui/dialogue';
 import { tauxAvis, type Dossier, type Parametres } from '../../state/store';
@@ -30,6 +31,7 @@ export function OngletAvis({ d, maj, params }: P) {
     <>
       <Tabs value={mode} onChange={setMode} tabs={[{ v: 'redressement', l: 'Avis de redressement (annexe 1)' }, { v: 'rectificatif', l: 'Avis rectificatif (annexe 2)' }]} />
       <Card title="Références de l’avis">
+        <Alerte2027 periode={[d.periodeFin, ...d.chefs.map((c) => c.exercice)].sort().pop() ?? ''} />
         <div className="grid">
           <Txt label="Numéro de l’avis de redressement" value={d.avisNumero} onChange={(v) => maj({ avisNumero: v })} />
           <Txt label="Date de notification (point d’arrivée des intérêts)" type="date" value={d.notification} onChange={(v) => maj({ notification: v })} />

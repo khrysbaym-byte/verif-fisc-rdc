@@ -1,5 +1,5 @@
 // Contrôle guidé IRPP (Loi 23/053) et IPR (OL 69/009, exercices antérieurs à 2026).
-import { BAREME_ANNUEL } from '../knowledge/rates';
+import { BAREME_ANNUEL, baremeAu, type Tranche } from '../knowledge/rates';
 import { impotProgressif, liquiderSalaire } from './ipr';
 import { r2 } from './num';
 import {
@@ -22,15 +22,15 @@ export interface ResultatIRPP { R: number; impot118: number; plafonne: boolean; 
  * plafond de 30 % du revenu imposable, réduction de 2 % par personne à charge (max. 9) non accordée sur l'impôt
  * afférent à la partie du revenu qui excède la 3e tranche.
  */
-export function irppAnnuel(revenuNet: number, personnes: number, t = { plafond: 0.3, famille: 0.02, max: 9 }): ResultatIRPP {
+export function irppAnnuel(revenuNet: number, personnes: number, t = { plafond: 0.3, famille: 0.02, max: 9 }, tranches: Tranche[] = BAREME_ANNUEL): ResultatIRPP {
   // r2 : un revenu calculé à 12 999 999,9999 pour cause de virgule flottante reste 13 000 000
   const R = Math.max(0, Math.floor(r2(revenuNet) / 1000) * 1000);
-  const bareme = impotProgressif(R, BAREME_ANNUEL);
+  const bareme = impotProgressif(R, tranches);
   const plafond = R * t.plafond;
   const plafonne = bareme > plafond;
   const impot118 = plafonne ? plafond : bareme;
-  const limite3 = BAREME_ANNUEL[2].a ?? Infinity;
-  const impotJusqu3 = Math.min(impot118, impotProgressif(Math.min(R, limite3), BAREME_ANNUEL));
+  const limite3 = tranches[2].a ?? Infinity;
+  const impotJusqu3 = Math.min(impot118, impotProgressif(Math.min(R, limite3), tranches));
   const nb = Math.min(Math.max(0, Math.floor(personnes)), t.max);
   const reduction = impotJusqu3 * t.famille * nb;
   return { R, impot118: r2(impot118), plafonne, reduction: r2(reduction), impot: r2(impot118 - reduction) };
@@ -58,7 +58,7 @@ function calculerSalaires(v: Valeurs, ctx: Contexte) {
     const brut = ln(l, 'brut');
     const logImp = Math.max(0, ln(l, 'logement') - brut * ctx.taux('ipr.logement'));
     const net = brut + logImp + ln(l, 'transportExcedent') - ln(l, 'cotisations');
-    const r = irppAnnuel(net * 12, ln(l, 'personnes'), t);
+    const r = irppAnnuel(net * 12, ln(l, 'personnes'), t, baremeAu(ctx.periode));
     const mensuel = arrondi150(r.impot / 12);
     total += mensuel; retenu += ln(l, 'retenu');
     etapes.push({
@@ -301,7 +301,7 @@ function calculerReel(v: Valeurs, ctx: Contexte) {
   if (n(v, 'deficitFoncier') > 0) etapes.push({ libelle: `Déficit foncier de ${F(n(v, 'deficitFoncier'))} : non déductible du revenu global, donc non retranché dans ce calcul`, resultat: 'non admis', textes: ['L23053.116'], alerte: true });
   const rng = r2(Math.max(0, benef + n(v, 'autresRevenus') - chargesGlob));
   etapes.push({ libelle: 'Revenu net global imposable', formule: 'revenu de la catégorie + autres revenus − charges déductibles (art. 116)', valeurs: `${F(benef)} + ${F(n(v, 'autresRevenus'))} − ${F(chargesGlob)}`, resultat: rng, unite: 'FC', textes: ['L23053.116'] });
-  const r = irppAnnuel(rng, n(v, 'personnes'), { plafond: ctx.taux('ipr.plafond'), famille: ctx.taux('irpp.famille'), max: ctx.taux('irpp.famille.max') });
+  const r = irppAnnuel(rng, n(v, 'personnes'), { plafond: ctx.taux('ipr.plafond'), famille: ctx.taux('irpp.famille'), max: ctx.taux('irpp.famille.max') }, baremeAu(ctx.periode));
   etapes.push({ libelle: `Impôt au barème${r.plafonne ? ' (plafonné à 30 % du revenu)' : ''}`, formule: 'barème progressif (art. 118) sur le revenu arrondi au millier', valeurs: F(r.R), resultat: r.impot118, unite: 'FC', textes: ['L23053.118'] });
   if (r.reduction) etapes.push({ libelle: 'Réduction pour charges de famille (2 % par personne, 9 au plus)', resultat: -r.reduction, unite: 'FC', textes: ['L23053.123'] });
   const minimum = r2(ca * ctx.taux('irpp.minimum'));
