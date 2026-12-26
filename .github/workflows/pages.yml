@@ -25,6 +25,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Application Android signée hors de GitHub, déposée seule dans la branche « android » avec sa fiche et son empreinte.
+      - name: Ajouter l'application Android
+        run: |
+          git fetch -q --depth 1 origin android || exit 0
+          mkdir -p /tmp/apk && git archive FETCH_HEAD | tar -xf - -C /tmp/apk
+          cd /tmp/apk && sha256sum -c VERIF-FISC.apk.sha256
+          cp VERIF-FISC.apk android.json "$GITHUB_WORKSPACE/dist/"
       - name: Mettre à jour la branche gh-pages
         run: |
           cd dist

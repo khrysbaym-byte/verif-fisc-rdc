@@ -1,3 +1,4 @@
+import { LienAndroid } from '../ui/AppAndroid';
 import { libelleVersion } from '../ui/miseAJour';
 import { useEffect, useState } from 'react';
 import { Entete } from '../ui/decor/Entete';
@@ -170,6 +171,7 @@ export function Connexion({ onOuvert }: { onOuvert: () => void }) {
         {mode === 'connexion' && <button type="button" className="btn link" onClick={() => aller('oubli')}>Code d’accès oublié ?</button>}
         {profils.length > 0 && <button type="button" className="btn link" onClick={reinit}>Réinitialiser l’application (tous les profils)</button>}
         <button type="button" className="btn link" onClick={() => { location.hash = '#examen/'; }}>🎓 Passer un examen avec un code (sans compte)</button>
+        <LienAndroid />
         <p className="tiny muted version">{libelleVersion()}</p>
       </form>
     </div>

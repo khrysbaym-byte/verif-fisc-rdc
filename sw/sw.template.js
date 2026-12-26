@@ -48,6 +48,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   // Configuration de l'institution : toujours lue sur le réseau (l'application garde sa propre copie hors ligne).
   if (new URL(req.url).pathname.endsWith('/config/config.json')) return;
+  // Application Android : téléchargement direct, sans délai limite ni copie dans l'application.
+  if (/\/(android\.json|[^/]+\.apk)$/.test(new URL(req.url).pathname)) return;
   e.respondWith(req.mode === 'navigate' ? accueil(req) : fichier(req));
 });
 

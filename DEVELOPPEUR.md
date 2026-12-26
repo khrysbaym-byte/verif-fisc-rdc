@@ -67,3 +67,7 @@ L’application n’applique que des valeurs tirées d’un **texte lu**, avec s
 ## Import de questions (9.4)
 
 `src/engine/importQuestions.ts` transforme des lignes ou un tableau en questions (jamais de réponse devinée) ; `src/state/lireDocument.ts` lit Word, Excel, CSV, texte et PDF sur l’appareil ; `src/features/examen/ImportQuestions.tsx` affiche la vérification. Le lecteur PDF (pdfjs-dist) est chargé à la demande et absent des versions en un seul fichier.
+
+## Application Android sur le site
+
+La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `VERIF-FISC.apk.sha256` et `android.json` (`{"version","taille"}`). `pages.yml` vérifie l’empreinte puis copie le fichier sur le site. Après une nouvelle signature : remplacer ces trois fichiers, pousser la branche, puis relancer « Version web (GitHub Pages) ». Sans `android.json`, le bouton n’apparaît pas.

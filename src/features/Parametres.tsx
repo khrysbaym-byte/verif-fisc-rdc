@@ -3,6 +3,7 @@ import { confirmer, telecharger } from '../ui/dialogue';
 import { TAUX } from '../knowledge/rates';
 import { lireParametres, sauverParametres, type Parametres } from '../state/store';
 import { TexteNouveautes } from '../ui/Nouveautes';
+import { CarteAndroid } from '../ui/AppAndroid';
 import { libelleVersion } from '../ui/miseAJour';
 import { changerCode, exporterSauvegarde, importerSauvegarde, toutEffacer } from '../storage/db';
 import { evaluerCode } from '../storage/crypto';
@@ -124,6 +125,8 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
       </Card>
 
       <div id="nouveautes" style={{ scrollMarginTop: 'calc(var(--top-h, 60px) + 12px)' }}><Card title="Nouveautés"><TexteNouveautes onExamens={onExamens} /></Card></div>
+
+      <CarteAndroid />
 
       <Card title="Zone sensible">
         <button className="btn danger" onClick={async () => {
