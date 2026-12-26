@@ -123,7 +123,7 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
         })}
       </Card>
 
-      <Card title="Nouveautés"><TexteNouveautes onExamens={onExamens} /></Card>
+      <div id="nouveautes" style={{ scrollMarginTop: 'calc(var(--top-h, 60px) + 12px)' }}><Card title="Nouveautés"><TexteNouveautes onExamens={onExamens} /></Card></div>
 
       <Card title="Zone sensible">
         <button className="btn danger" onClick={async () => {

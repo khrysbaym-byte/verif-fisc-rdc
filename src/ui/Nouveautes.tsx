@@ -1,13 +1,19 @@
-// Nouveautés de la version : affichées une fois après la mise à jour, puis toujours disponibles dans les Paramètres.
+// Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '9.4', CLE = 'verif-fisc:nouveautes';
+const EDITION = '9.5', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
-    <p><b>Mot de passe oublié.</b> Un code de secours permet de choisir un nouveau code d’accès sans perdre ses dossiers. Il se crée à la connexion, ou plus haut dans « Sécurité ». L’examinateur confirme son changement de mot de passe avec son code d’accès d’agent.</p>
-    <p><b>Examens en ligne : importez vos questions depuis un fichier.</b></p>
+    <h4>Version 9.5 : mot de passe oublié</h4>
+    <ul className="pts">
+      <li><b>Agent :</b> créez votre code de secours dans « Sécurité », sur cette page. En cas d’oubli, touchez « Code d’accès oublié ? » à la connexion. Vos dossiers sont conservés.</li>
+      <li><b>Examinateur :</b> touchez « Mot de passe oublié ? » dans l’espace examinateur, puis confirmez avec votre code d’accès d’agent.</li>
+      <li><b>Sauvegarde :</b> le code de secours ouvre aussi les sauvegardes faites après sa création.</li>
+    </ul>
+    <p className="tiny">Sans code de secours, un code d’accès oublié ne peut pas être remplacé. Gardez-le secret et ailleurs que sur cet appareil.</p>
+    <h4>Version 9.4 : importer ses questions d’examen</h4>
     <ol className="pts">
       <li>Onglet Quiz, « Examens en ligne », « Nouvel examen », puis « Questions ».</li>
       <li>Touchez « Importer mes questions » et choisissez votre fichier.</li>
@@ -24,11 +30,11 @@ export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
     <button className="btn primary" onClick={onExamens}>Ouvrir les examens en ligne</button>
   </>;
 }
-export function Nouveautes({ onExamens }: { onExamens: () => void }) {
+export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const [vu, setVu] = useState(lue);
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
-  return <section className="card" aria-label="Nouveautés"><h3>Nouveau : importez vos questions d’examen</h3>
-    <p>L’examinateur peut choisir un fichier Word, Excel, PDF ou texte. Le mode d’emploi est dans les Réglages.</p>
-    <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onExamens(); }}>Ouvrir les examens</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
+  return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
+    <ul className="pts"><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

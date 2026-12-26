@@ -129,7 +129,7 @@ function Application() {
       <div className="feuille">
       <Filigrane theme={nav.theme} />
       <main className="main" key={vue}>
-        {vue === 'dossiers' && <Dossiers params={params} annonce={<Nouveautes onExamens={ouvrirExamens} />} />}
+        {vue === 'dossiers' && <Dossiers params={params} annonce={<Nouveautes onReglages={() => { aller('parametres'); window.setTimeout(() => document.getElementById('nouveautes')?.scrollIntoView({ block: 'start' }), 150); }} />} />}
         {vue === 'calculs' && <Calculateurs params={params} />}
         {vue === 'guide' && <Guide key={ongletGuide} ongletInitial={ongletGuide} onAccueil={() => aller('entrainement')} onPrecedent={precedent} />}
         {vue === 'recherche' && <Recherche onEntrainer={(m) => { setSujet(m); aller('entrainement'); }} />}
