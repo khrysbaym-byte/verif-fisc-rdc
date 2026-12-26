@@ -8,7 +8,8 @@ import { MOTIVATIONS } from './knowledge/motivations';
 import { questionsDepuisTaux } from './knowledge/quiz/depuisDonnees';
 import * as REDIGEES from './knowledge/quiz/redigees';
 import { CALCS } from './features/calcs';
-import { PARAM_DEFAUT } from './state/store';
+import { PARAM_DEFAUT, taux } from './state/store';
+import { MODULE_PV84 } from './engine/plusValues';
 
 const fiche = (id: string) => FICHES.find((f) => f.id === id)!.points.join('\n');
 const t = (id: string) => TAUX.find((x) => x.id === id)!;
@@ -72,6 +73,14 @@ describe('Jours fériés : avertissement sans déplacer la date', () => {
     expect(echeanceReportee('2023-04-30')).toBe('2023-05-01');
     expect(alerteFerie('2023-05-01')).toContain('02/05/2023');
     expect(jourOuvrableSuivant('2023-05-01')).toBe('2023-05-01');
+  });
+  it('deux fériés qui se suivent : 16 et 17 janvier 2023 → 18 janvier', () => {
+    expect(echeanceReportee('2023-01-15')).toBe('2023-01-16');
+    expect(alerteFerie('2023-01-16')).toContain('18/01/2023');
+  });
+  it('retenue sur plus-value d’avril 2027 : 15 mai (samedi) → 17 mai, signalé férié', () => {
+    const r = MODULE_PV84.calculer({ prixCession: 1_000_000, prixAcquisition: 500_000 }, { periode: '2027-04', dateControle: '2027-06-01', piecesFournies: new Set(), taux: (id) => taux(PARAM_DEFAUT, id) });
+    expect(r.etapes.some((e) => /17 mai est annoncé férié.*18\/05\/2027/.test(e.libelle))).toBe(true);
   });
   it('rien avant 2022, ni le 6 avril 2022, ni un jour ordinaire', () => expect([alerteFerie('2020-05-01'), alerteFerie('2022-04-06'), alerteFerie('2026-04-30'), alerteFerie('')]).toEqual(['', '', '', '']));
   it('le contrôle des délais affiche l’avertissement dans l’étape et le manquement', () => {

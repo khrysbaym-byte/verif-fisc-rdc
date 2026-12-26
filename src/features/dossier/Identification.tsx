@@ -4,6 +4,7 @@ import type { Dossier, Parametres } from '../../state/store';
 import { taux } from '../../state/store';
 import { Alerte, Card, Sel, Sources, Txt } from '../../ui/kit';
 import { impotsPour } from '../../engine/avis';
+import { alerteFerie } from '../../engine/dates';
 import { controlerProcedure, CAUSES_TAXATION_OFFICE, finDelaiMois, finDelaiJours } from '../../engine/procedure';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
@@ -120,7 +121,7 @@ export function OngletProcedure({ d, maj, params }: P) {
           <ul className="pts">
             <li>Observations motivées : 20 jours à compter du premier jour ouvrable qui suit la réception de l’avis (art. 37 et 110 bis), soit le {finDelaiJours(d.notification, 20).split('-').reverse().join('/')} si l’avis est reçu le jour de la notification.</li>
             <li>Après mise en recouvrement : paiement dans les 15 jours de la réception de l’AMR.</li>
-            <li>Réclamation : trois mois à partir de la déclaration ou de la réception de l’AMR, sous peine de déchéance (art. 104). Exemple pour un AMR reçu le jour de la notification : {finDelaiMois(d.notification, 3).split('-').reverse().join('/')}.</li>
+            <li>Réclamation : trois mois à partir de la déclaration ou de la réception de l’AMR, sous peine de déchéance (art. 104). Exemple pour un AMR reçu le jour de la notification : {finDelaiMois(d.notification, 3).split('-').reverse().join('/')}.{alerteFerie(finDelaiMois(d.notification, 3)) && ' ' + alerteFerie(finDelaiMois(d.notification, 3)) + '.'}</li>
             <li>Rejet de la réclamation (décision, ou silence de trois mois) : recours devant la Cour administrative d’appel dans les trois mois, sous peine de déchéance (art. 105 et 108).</li>
             <li>Jours fériés : la date limite passe au premier jour ouvrable suivant (art. 110 bis). L’application ne déplace la date que pour les samedis et dimanches.</li>
             <li>Sursis de recouvrement : versement d’un dixième du supplément contesté ; exclu en cas de taxation d’office (art. 110).</li>

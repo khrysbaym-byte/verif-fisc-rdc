@@ -3,7 +3,7 @@ import { r2 } from './num';
 import { BAREME_ANNUEL } from '../knowledge/rates';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type Champ, type PieceRequise,
-  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, fr, jourOuvrableSuivant,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, fr, jourOuvrableSuivant, alerteFerie,
 } from './controle';
 
 const COLS_REINT = [
@@ -304,12 +304,14 @@ function calculer(is: boolean) {
       const ref = n(v, 'impotReference');
       // Art. 57 bis modifié par l'art. 31 LF n° 25/060 : au plus tard le 25/07, 25/09 et 25/11 ;
       // jour non ouvrable (samedi, dimanche) : report au premier jour ouvrable suivant (art. 110 bis).
-      // Les jours fériés ne sont pas connus de l'application.
+      // Les jours fériés sont signalés, sans déplacer la date.
       const legales = [`${an}-07-25`, `${an}-09-25`, `${an}-11-25`];
       const limites = legales.map(jourOuvrableSuivant);
       const noms = ['25 juillet', '25 septembre', '25 novembre'];
       const t3 = [ctx.taux('is.acompte1'), ctx.taux('is.acompte2'), ctx.taux('is.acompte3')];
       for (let i = 0; i < 3; i++) {
+        const ferie = alerteFerie(limites[i]);
+        if (ferie) etapes.push({ libelle: `${['1er', '2e', '3e'][i]} acompte. ${ferie}`, resultat: 'à vérifier', textes: ['L004.110bis'], alerte: true });
         const verse = n(v, 'acompte' + (i + 1));
         const date = s(v, 'dateAcompte' + (i + 1));
         acomptes += verse;

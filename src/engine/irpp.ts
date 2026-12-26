@@ -160,6 +160,7 @@ function calculerPE(v: Valeurs, ctx: Contexte) {
   const p1 = n(v, 'paye1'), p2 = n(v, 'paye2');
   const lim1 = echeanceReportee(`${an + 1}-01-31`), lim2 = echeanceReportee(`${an + 1}-04-30`);
   const ref = ctx.dateControle || aujourdhui();
+  if (alerteFerie(lim1)) etapes.push({ libelle: '1re quotité. ' + alerteFerie(lim1), resultat: 'à vérifier', textes: ['L004.110bis'], alerte: true });
   if (alerteFerie(lim2)) etapes.push({ libelle: '2e quotité. ' + alerteFerie(lim2), resultat: 'à vérifier', textes: ['L004.110bis'], alerte: true });
   if (decl > 0 && ((ref > lim1 && renseigne(v, 'paye1') && p1 + 0.5 < dq1) || s(v, 'datePaiement1') > lim1)) m.push({ id: 'q1', gravite: 'majeur', libelle: '1re quotité (60 %) non payée ou tardive', faits: `1re quotité due ${F(dq1)} au ${fr(lim1)} ; payé ${F(p1)}${s(v, 'datePaiement1') ? ' le ' + fr(s(v, 'datePaiement1')) : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; majoration de 2 % par mois de retard, tout mois commencé compté (art. 91).', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de recouvrement à calculer sur le montant payé en retard.' });
   if (decl > 0 && ((ref > lim2 && renseigne(v, 'paye2') && p1 + p2 + 0.5 < decl) || s(v, 'datePaiement2') > lim2)) m.push({ id: 'q2', gravite: 'majeur', libelle: '2e quotité (40 %) non payée ou tardive', faits: `Solde dû ${F(r2(decl - dq1))} au ${fr(lim2)} ; payé ${F(p2)}${s(v, 'datePaiement2') ? ' le ' + fr(s(v, 'datePaiement2')) : ''}.`, droit: 'Art. 57 quater Loi 004/2003 ; art. 91.', textes: ['L23052.57quater', 'L004.91'], consequence: 'Majoration de 2 % par mois de retard.' });
@@ -314,6 +315,7 @@ function calculerReel(v: Valeurs, ctx: Contexte) {
     const att = r2(ref * (ctx.taux('is.acompte1') + ctx.taux('is.acompte2') + ctx.taux('is.acompte3')));
     etapes.push({ libelle: 'Acomptes attendus (30 % + 30 % + 20 % de l’impôt de référence)', resultat: att, unite: 'FC', textes: ['LF25060.31'] });
     const lim3 = echeanceReportee(`${an}-11-25`);
+    if (alerteFerie(lim3)) etapes.push({ libelle: 'Acomptes. ' + alerteFerie(lim3), resultat: 'à vérifier', textes: ['L004.110bis'], alerte: true });
     if ((ctx.dateControle || aujourdhui()) > lim3 && n(v, 'acomptes') + 0.5 < att) m.push({ id: 'reel.acomptes', gravite: 'majeur', libelle: 'Acomptes provisionnels insuffisants', faits: `Attendus ${F(att)} ; versés ${F(n(v, 'acomptes'))}.`, droit: 'Art. 57 bis Loi 004/2003 (modifié par l’art. 31 LF n° 25/060) : 30 %, 30 % et 20 % de l’impôt de l’exercice précédent.', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(att - n(v, 'acomptes'))}.` });
   }
   if (n(v, 'deficitFoncier') > 0) m.push({ id: 'reel.foncier', gravite: 'mineur', libelle: 'Déficit foncier imputé sur le revenu global', faits: `Montant : ${F(n(v, 'deficitFoncier'))}.`, droit: 'Art. 116 : les déficits fonciers ne sont pas des charges déductibles du revenu net global.', textes: ['L23053.116'], consequence: 'Rejet de la déduction (pris en compte si le revenu déclaré l’incluait).' });

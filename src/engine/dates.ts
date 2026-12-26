@@ -21,11 +21,16 @@ const FERIES: Record<string, string> = {
   '01-01': '1er janvier', '01-04': '4 janvier', '01-16': '16 janvier', '01-17': '17 janvier', '04-06': '6 avril',
   '05-01': '1er mai', '05-17': '17 mai', '06-30': '30 juin', '08-01': '1er août', '12-25': '25 décembre',
 };
+/** Le 6 avril n'est férié que depuis 2023 ; pas de report avant 2022. */
+const nomFerie = (d: string): string => (d < REPORT_DEPUIS || (d.slice(5, 10) === '04-06' && d < '2023') ? '' : FERIES[d.slice(5, 10)] ?? '');
 /** Avertissement si la date limite tombe un jour férié ; chaîne vide sinon. */
 export function alerteFerie(d: string): string {
-  const nom = FERIES[d.slice(5, 10)];
-  if (!nom || d < REPORT_DEPUIS || (d.slice(5, 10) === '04-06' && d < '2023')) return '';
-  return `Le ${nom} est annoncé férié (liste rapportée par l’ACP, texte non lu). S’il est chômé, la date limite passe au premier jour ouvrable suivant, le ${jourOuvrableSuivant(ajouterJours(d, 1)).split('-').reverse().join('/')} (art. 110 bis) : à vérifier avant de relever un retard`;
+  const nom = nomFerie(d);
+  if (!nom) return '';
+  // Deux fériés peuvent se suivre (16 et 17 janvier) : on cherche le premier jour ni férié ni de fin de semaine.
+  let suivant = jourOuvrableSuivant(ajouterJours(d, 1));
+  while (nomFerie(suivant)) suivant = jourOuvrableSuivant(ajouterJours(suivant, 1));
+  return `Le ${nom} est annoncé férié (liste rapportée par l’ACP, texte non lu). S’il est chômé, la date limite passe au premier jour ouvrable suivant, le ${suivant.split('-').reverse().join('/')} (art. 110 bis) : à vérifier avant de relever un retard`;
 }
 
 /** Samedi ou dimanche → lundi suivant. Les jours fériés sont signalés par alerteFerie, sans déplacer la date. */
