@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { confirmer, informer } from '../../ui/dialogue';
 import type { Dossier } from '../../state/store';
-import { parseCSV, lignesVersBalance, controlerBalance, agregats } from '../../engine/balance';
+import { decoderTexte, parseCSV, lignesVersBalance, controlerBalance, agregats } from '../../engine/balance';
 import { Alerte, Card, ChoixFichier, Sources } from '../../ui/kit';
 import { fmt } from '../../engine/num';
 
@@ -19,7 +19,7 @@ export function OngletBalance({ d, maj }: P) {
       if (/\.xlsx$/i.test(f.name)) {
         const { readSheet } = await import('read-excel-file/browser');
         rows = (await readSheet(f)) as unknown[][];
-      } else rows = parseCSV(await f.text());
+      } else rows = parseCSV(decoderTexte(await f.arrayBuffer()));
       const { comptes, erreurs } = lignesVersBalance(rows);
       setErr(erreurs);
       if (comptes.length) maj({ balance: { nom: f.name, comptes, importeLe: new Date().toISOString() } });

@@ -58,17 +58,29 @@ export async function exporterExcel(d: Dossier, modules: { module: Module; perio
   return write(sheets as never).toBlob();
 }
 
+const ILLISIBLE: Record<string, string> = { date: 'date illisible', bool: 'répondre par oui ou non, lu' };
+
+/** Date AAAA-MM-JJ : date Excel, numéro de jour Excel, « 05/04/2027 », « 5-4-2027 », « 2027-04-05 ». undefined si elle n'existe pas. */
+function lireDate(x: unknown): string | undefined {
+  if (x instanceof Date) return Number.isNaN(x.getTime()) ? undefined : x.toISOString().slice(0, 10);
+  if (typeof x === 'number') return x >= 20000 && x < 80000 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(x) * 86_400_000).toISOString().slice(0, 10) : undefined;
+  const t = String(x).trim();
+  const a = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/), b = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const iso = a ? `${a[3]}-${a[2].padStart(2, '0')}-${a[1].padStart(2, '0')}` : b ? b[0] : '';
+  const d = new Date(iso + 'T00:00:00Z');
+  return iso && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso ? iso : undefined;
+}
+
+/** NaN : valeur illisible, à signaler. */
 function versValeur(type: string, x: unknown): number | string | boolean | undefined {
   if (x === null || x === undefined || x === '') return undefined;
   if (type === 'montant' || type === 'nombre') return lireNombre(x as string | number); // NaN : illisible
   if (type === 'taux') { const n = lireNombre(x as string | number, 'taux'); return typeof x === 'string' && x.trim().endsWith('%') ? n / 100 : n; }
-  if (type === 'bool') return /^(oui|o|vrai|true|1|x)$/i.test(String(x).trim());
-  if (type === 'date') {
-    if (x instanceof Date) return x.toISOString().slice(0, 10);
+  if (type === 'bool') {
     const t = String(x).trim();
-    const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    return m ? `${m[3]}-${m[2]}-${m[1]}` : t;
+    return /^(oui|o|vrai|true|1|x)$/i.test(t) ? true : /^(non|n|faux|false|0)$/i.test(t) ? false : NaN;
   }
+  if (type === 'date') return lireDate(x) ?? NaN;
   return String(x);
 }
 
@@ -93,8 +105,11 @@ export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], exi
     for (const r of c.data.slice(1)) {
       const id = String(r[0] ?? ''), v = r[2];
       if (!CHAMPS_CONTRIBUABLE.some((x) => x.id === id) || v === null || v === undefined || v === '') continue;
-      if (id.startsWith('c.')) (contrib as Record<string, string>)[id.slice(2)] = String(v);
-      else (res.contribuable as Record<string, string>)[id] = String(v);
+      const choix = id === 'c.typePersonne' ? ['morale', 'physique'] : id === 'c.taille' ? ['GE', 'ME', 'PE', 'micro'] : undefined;
+      const lu = id === 'c.dateDebutActivite' ? lireDate(v) : choix ? choix.find((o) => o.toLowerCase() === String(v).trim().toLowerCase()) : String(v);
+      if (lu === undefined) { res.erreurs.push(`${CHAMPS_CONTRIBUABLE.find((x) => x.id === id)!.libelle} : ${choix ? 'choix inconnu' : 'date illisible'} « ${String(v)} »`); continue; }
+      if (id.startsWith('c.')) (contrib as Record<string, string>)[id.slice(2)] = lu;
+      else (res.contribuable as Record<string, string>)[id] = lu;
       res.lus++;
     }
     if (Object.keys(contrib).length) res.contribuable.contribuable = { ...fiche, ...contrib } as Contribuable;
@@ -111,7 +126,7 @@ export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], exi
     if (!/^\d{4}(-\d{2})?$/.test(p)) { res.erreurs.push(`${m.id}.${ch.id} : période invalide « ${p} » (AAAA ou AAAA-MM)`); continue; }
     const v = versValeur(ch.type, val);
     if (v === undefined) continue;
-    if (Number.isNaN(v)) { res.erreurs.push(`${ch.libelle} (${p}) : nombre illisible « ${String(val)} »`); continue; }
+    if (Number.isNaN(v)) { res.erreurs.push(`${ch.libelle} (${p}) : ${ILLISIBLE[ch.type] ?? 'nombre illisible'} « ${String(val)} »`); continue; }
     if (ch.type === 'choix' && !ch.options?.some((o) => o.v === v)) { res.erreurs.push(`${ch.libelle} (${p}) : choix inconnu « ${String(val)} »`); continue; }
     ctl(m.id, p).valeurs[ch.id] = v;
     res.lus++;
@@ -131,7 +146,7 @@ export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], exi
         const col = ch.colonnes?.find((x) => x.id === id);
         if (!col) return;
         const v = versValeur(col.type, r[i + 1]);
-        if (Number.isNaN(v)) res.erreurs.push(`${col.libelle} (${p}) : nombre illisible « ${String(r[i + 1])} »`);
+        if (Number.isNaN(v)) res.erreurs.push(`${col.libelle} (${p}) : ${ILLISIBLE[col.type] ?? 'nombre illisible'} « ${String(r[i + 1])} »`);
         else if (v !== undefined) l[id] = v;
       });
       const t = ctl(m.module.id, p);

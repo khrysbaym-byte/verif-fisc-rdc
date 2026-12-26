@@ -26,9 +26,11 @@ export function detecterColonnes(entete: string[]): Record<keyof CompteBalance, 
   if (compte < 0 || num.length < 6) return null;
   const pick = (keys: string[][], fallback: number) => {
     const i = h.findIndex((c, k) => num.includes(k) && keys.every((g) => g.some((x) => c.includes(x))));
+    if (i < 0) devine = true;
     return i >= 0 ? i : num[fallback];
   };
-  return {
+  let devine = false;
+  const r = {
     compte, intitule: intitule < 0 ? compte : intitule,
     siD: pick([['ouv', 'initial', 'anterieur', 'an', 'si'], ['deb']], 0),
     siC: pick([['ouv', 'initial', 'anterieur', 'an', 'si'], ['cred']], 1),
@@ -37,6 +39,10 @@ export function detecterColonnes(entete: string[]): Record<keyof CompteBalance, 
     sfD: pick([['clot', 'final', 'fin', 'sf'], ['deb']], 4),
     sfC: pick([['clot', 'final', 'fin', 'sf'], ['cred']], 5),
   };
+  const m = [r.siD, r.siC, r.mvD, r.mvC, r.sfD, r.sfC];
+  // Libellés ambigus : l'ordre usuel ne vaut que s'il y a exactement six colonnes de montants. Sinon on ne devine pas.
+  if (devine || new Set(m).size < 6) return num.length === 6 ? { ...r, siD: num[0], siC: num[1], mvD: num[2], mvC: num[3], sfD: num[4], sfC: num[5] } : null;
+  return r;
 }
 
 export function lignesVersBalance(rows: unknown[][]): { comptes: CompteBalance[]; erreurs: string[] } {
@@ -47,7 +53,7 @@ export function lignesVersBalance(rows: unknown[][]): { comptes: CompteBalance[]
     cols = detecterColonnes(rows[i].map((x) => String(x ?? '')));
     if (cols) { hdr = i; break; }
   }
-  if (!cols) return { comptes: [], erreurs: ['En-tête introuvable : la balance doit contenir une colonne « Compte » et 6 colonnes de montants.'] };
+  if (!cols) return { comptes: [], erreurs: ['En-tête non reconnu : il faut une colonne « Compte », une colonne « Intitulé » et 6 colonnes de montants (ouverture, mouvements et clôture, débit puis crédit). Rien n’a été importé.'] };
   const comptes: CompteBalance[] = [];
   // Écriture anglaise dans le fichier (« 1234.50 », « 1,350.00 ») : le point y est décimal partout.
   const NUM: (keyof CompteBalance)[] = ['siD', 'siC', 'mvD', 'mvC', 'sfD', 'sfC'];
@@ -71,6 +77,11 @@ export function lignesVersBalance(rows: unknown[][]): { comptes: CompteBalance[]
   if (erreurs.length > 8) erreurs.splice(8, erreurs.length, `… et d’autres montants illisibles (${erreurs.length - 8}).`);
   if (!comptes.length) erreurs.push('Aucune ligne de compte reconnue.');
   return { comptes, erreurs };
+}
+
+/** Texte d'un CSV : UTF-8, sinon l'encodage Windows des anciens « CSV » d'Excel (accents). */
+export function decoderTexte(b: ArrayBuffer | Uint8Array<ArrayBuffer>): string {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); }
 }
 
 /** Lecture d'un CSV (séparateur ; , ou tabulation), guillemets gérés. */

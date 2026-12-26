@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { grouper, lireNombre, parseNum } from './engine/num';
 import { ajouterMois, jourLocal } from './engine/dates';
 import { degressif, lineaire } from './engine/amort';
-import { lignesVersBalance } from './engine/balance';
+import { decoderTexte, lignesVersBalance, parseCSV } from './engine/balance';
 import { corriger, graineDuJour, parseReponse } from './knowledge/quiz/tirage';
 import { banqueCommune } from './knowledge/quiz/banque';
 import { TAUX } from './knowledge/rates';
@@ -113,5 +113,28 @@ describe('9.2 : erreurs corrigées', () => {
     expect(corrigerFautes('amortisement dégressif', i, b)).toMatch(/^amortissement/);
     expect(corrigerFautes('delai de reclamation', i, b)).toBeUndefined();
     expect(corrigerFautes('xqzwk', i, b)).toBeUndefined();
+  });
+  it('9.2.1 : balance CSV Windows avec accents, colonnes jamais décalées', () => {
+    const t = 'Compte;Intitulé;SI débit;SI crédit;Mvt débit;Mvt crédit;SF débit;SF crédit\n571;Caisse;1;0;0;0;1;0';
+    for (const octets of [Uint8Array.from(t, (c) => c.charCodeAt(0)), new TextEncoder().encode(t)]) {
+      const r = lignesVersBalance(parseCSV(decoderTexte(octets)));
+      expect(r.erreurs).toEqual([]);
+      expect(r.comptes[0]).toMatchObject({ intitule: 'Caisse', siD: 1, siC: 0, sfD: 1, sfC: 0 });
+    }
+    const flou = lignesVersBalance([['Compte', 'Nom', 'A', 'B', 'C', 'D', 'E', 'F'], ['571', 'Caisse', 1, 0, 0, 0, 1, 0]]);
+    expect(flou.comptes).toEqual([]);
+    expect(flou.erreurs[0]).toMatch(/Rien n’a été importé/);
+  });
+  it('9.2.1 : Excel, dates et oui/non illisibles signalés', () => {
+    const lire1 = (champ: string, v: unknown) => { const r = lireFeuilles([{ sheet: 'Declarations', data: [[], ['IS', '2026', champ, '', '', v]] }], {}); return r.controles['IS|2026']?.valeurs[champ] ?? r.erreurs[0]; };
+    for (const v of ['5/4/2027', '05-04-2027', '2027-04-05', new Date(Date.UTC(2027, 3, 5)), 46482]) expect(lire1('dateDepot', v), String(v)).toBe('2027-04-05');
+    for (const v of ['abc', '32/13/2026', '30/02/2026', 5]) expect(lire1('dateDepot', v), String(v)).toMatch(/date illisible/);
+    const f = (id: string, v: unknown) => lireFeuilles([{ sheet: 'Contribuable', data: [[], [id, '', v]] }], {});
+    expect(f('c.typePersonne', 'Physique').contribuable.contribuable?.typePersonne).toBe('physique');
+    expect(f('c.typePersonne', 'société').erreurs[0]).toMatch(/choix inconnu/);
+    expect(f('c.dateDebutActivite', 'abc').erreurs[0]).toMatch(/date illisible/);
+    expect(lire1('deposee', 'Non')).toBe(false);
+    expect(lire1('deposee', true)).toBe(true);
+    expect(lire1('deposee', 'peut-être')).toMatch(/oui ou non/);
   });
 });

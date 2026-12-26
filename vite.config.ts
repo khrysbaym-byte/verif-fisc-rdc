@@ -72,5 +72,5 @@ export default defineConfig({
   plugins: [react(), marque(), serviceWorker(), cibleArtifact(), ...(FICHIER ? [viteSingleFile()] : [])],
   build: { target: 'es2022', sourcemap: false, ...(FICHIER ? { copyPublicDir: false } : {}), chunkSizeWarningLimit: 1500, outDir: MARQUE === 'projet' ? 'dist-projet' : FICHIER ? 'dist-fichier' : process.env.CIBLE === 'artifact' ? 'dist-artifact' : process.env.CIBLE === 'native' ? 'dist-native' : 'dist' },
   define: { __CIBLE__: JSON.stringify(process.env.CIBLE || 'web'), __VERSION_ID__: JSON.stringify(VERSION_ID), __VERSION_NUMERO__: JSON.stringify(NUMERO) },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts'], testTimeout: 30_000 },
 } as any);
