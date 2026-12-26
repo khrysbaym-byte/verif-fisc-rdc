@@ -63,3 +63,7 @@ npm run typecheck    # vérification des types
 ## Règle de fond
 
 L’application n’applique que des valeurs tirées d’un **texte lu**, avec sa source : document, page et article. Une valeur non vérifiée porte le statut « à confirmer ». Une contradiction entre documents est signalée dans `ECARTS` (`knowledge/rates.ts`), pas tranchée en silence.
+
+## Import de questions (9.4)
+
+`src/engine/importQuestions.ts` transforme des lignes ou un tableau en questions (jamais de réponse devinée) ; `src/state/lireDocument.ts` lit Word, Excel, CSV, texte et PDF sur l’appareil ; `src/features/examen/ImportQuestions.tsx` affiche la vérification. Le lecteur PDF (pdfjs-dist) est chargé à la demande et absent des versions en un seul fichier.

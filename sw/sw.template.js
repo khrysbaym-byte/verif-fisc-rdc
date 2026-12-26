@@ -66,5 +66,12 @@ async function accueil(req) {
 /** Fichiers au nom unique par version : copie de cette version, puis de la précédente, puis le site. */
 async function fichier(req) {
   const o = { ignoreSearch: true, ignoreVary: true };
-  return (await (await caches.open(CACHE)).match(req, o)) || (await caches.match(req, o)) || fetch(req);
+  return (await (await caches.open(CACHE)).match(req, o)) || (await caches.match(req, o)) || lecteurPdf(req);
+}
+
+/** Lecteur PDF : lourd et rarement utile, donc pris à la première utilisation puis gardé pour le travail hors ligne. */
+async function lecteurPdf(req) {
+  const r = await fetch(req);
+  if (r.ok && /\/assets\/pdf\.[^/]*$/.test(new URL(req.url).pathname)) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(req, c)).catch(() => undefined); }
+  return r;
 }

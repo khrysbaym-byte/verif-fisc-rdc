@@ -41,7 +41,7 @@ function serviceWorker(): Plugin {
     generateBundle(_o, bundle) {
       if (process.env.CIBLE === 'native' || FICHIER) return; // pas de service worker dans l'application installée
       const publics = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
-      const fichiers = ['./', './index.html', ...publics.map((f) => './' + f), ...Object.keys(bundle).filter((f) => f !== 'index.html').map((f) => './' + f)];
+      const fichiers = ['./', './index.html', ...publics.map((f) => './' + f), ...Object.keys(bundle).filter((f) => f !== 'index.html' && !/\/pdf\.[^/]*$/.test(f)).map((f) => './' + f)];
       const entree = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry)!.fileName;
       const src = readFileSync('sw/sw.template.js', 'utf8').replace('__VERSION__', VERSION_ID).replace('__ENTREE__', entree).replace('__FICHIERS__', JSON.stringify(fichiers));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: src });

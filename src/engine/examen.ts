@@ -112,6 +112,7 @@ export function controler(ex: Examen, maintenant = Date.now()): string[] {
       else if (new Set(c.map((x) => x.toLowerCase())).size < c.length) e.push(n + 'deux choix sont identiques.');
       if (q.bonne === undefined || q.bonne >= c.length) e.push(n + 'cochez la bonne réponse.');
     }
+    if (q.type === 'vraifaux' && q.bonne !== 0 && q.bonne !== 1) e.push(n + 'cochez la bonne réponse.');
     if (q.type === 'calcul' && !Number.isFinite(q.reponse)) e.push(n + 'indiquez la réponse attendue.');
     if (!(q.points > 0)) e.push(n + 'les points doivent être supérieurs à 0.');
     if (!(q.secondes >= 10)) e.push(n + 'prévoyez au moins 10 secondes.');

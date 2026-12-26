@@ -6,15 +6,17 @@ import { norm } from '../../knowledge/recherche';
 import { lireNombre } from '../../engine/num';
 import { mmss } from '../../ui/Chrono';
 import { Alerte, ChampNombre, Tabs } from '../../ui/kit';
+import { ImportQuestions } from './ImportQuestions';
 import { EcranQuestion } from './Participant';
 
-const TYPES: Record<TypeQE, { l: string; i: string }> = { qcm: { l: 'QCM', i: '🔘' }, vraifaux: { l: 'Vrai / Faux', i: '⚖️' }, calcul: { l: 'Calcul', i: '🧮' }, libre: { l: 'Réponse libre', i: '✍️' } };
+export const TYPES: Record<TypeQE, { l: string; i: string }> = { qcm: { l: 'QCM', i: '🔘' }, vraifaux: { l: 'Vrai / Faux', i: '⚖️' }, calcul: { l: 'Calcul', i: '🧮' }, libre: { l: 'Réponse libre', i: '✍️' } };
 type Vue = 'reglages' | 'questions' | 'banque' | 'apercu';
 
 export function Editeur({ ex, onMaj, onRetour, onCommencer }: { ex: Examen; onMaj: (e: Examen) => void; onRetour: () => void; onCommencer: (essai: boolean) => void }) {
   const [vue, setVue] = useState<Vue>(ex.titre ? 'questions' : 'reglages');
   const [ouverte, setOuverte] = useState('');
   const [erreurs, setErreurs] = useState<string[]>([]);
+  const [importe, setImporte] = useState(false), [ajoutees, setAjoutees] = useState(0);
   // Toute modification d'un examen validé le repasse en brouillon.
   const maj = (c: Partial<Examen>) => { setErreurs([]); onMaj({ ...ex, etat: 'brouillon', ...c, maj: new Date().toISOString() }); };
   const majQ = (id: string, c: Partial<QuestionExamen>) => maj({ questions: ex.questions.map((q) => (q.id === id ? { ...q, ...c } : q)) });
@@ -22,6 +24,7 @@ export function Editeur({ ex, onMaj, onRetour, onCommencer }: { ex: Examen; onMa
   const deplacer = (i: number, d: number) => { const l = [...ex.questions]; const [q] = l.splice(i, 1); l.splice(i + d, 0, q); maj({ questions: l }); };
   const valider = () => { const e = controler(ex); setErreurs(e); if (!e.length) onMaj({ ...ex, etat: 'valide', maj: new Date().toISOString() }); };
   const pts = ex.questions.reduce((s, q) => s + (q.points || 0), 0), libres = ex.questions.filter((q) => q.type === 'libre').length;
+  if (importe) return <ImportQuestions deja={ex.questions} onRetour={() => setImporte(false)} onAjouter={(l) => { maj({ questions: [...ex.questions, ...l] }); setAjoutees(l.length); setImporte(false); setVue('questions'); window.scrollTo(0, 0); }} />;
   return (
     <div>
       <div className="row gap between"><button className="btn small" onClick={onRetour}>← Mes examens</button><span className={'st ' + (ex.etat === 'valide' ? 'ok' : 'warn')}>{ex.etat === 'valide' ? 'Validé' : 'Brouillon, enregistré'}</span></div>
@@ -31,7 +34,8 @@ export function Editeur({ ex, onMaj, onRetour, onCommencer }: { ex: Examen; onMa
 
       {vue === 'reglages' && <Reglages ex={ex} maj={maj} />}
       {vue === 'questions' && <>
-        {!ex.questions.length && <Alerte niveau="info">Écrivez vos questions, ou prenez-en dans la banque de l’application.</Alerte>}
+        <button className="ent-action fort" style={{ width: '100%', marginBottom: 12 }} onClick={() => { setAjoutees(0); setImporte(true); }}><span>📂</span><b>Importer mes questions</b><small>depuis un fichier Word, Excel, PDF ou texte</small></button>
+        {ajoutees > 0 && <Alerte niveau="ok">{ajoutees} question(s) ajoutée(s).</Alerte>}
         {ex.questions.map((q, i) => (
           <div key={q.id} className="card exam-q">
             <button className="exam-q-t" aria-expanded={ouverte === q.id} onClick={() => setOuverte(ouverte === q.id ? '' : q.id)}><span className="ent-num">{i + 1}</span><span><b>{q.enonce.slice(0, 110) || 'Énoncé à écrire'}{q.enonce.length > 110 ? '…' : ''}</b><small>{TYPES[q.type].i} {TYPES[q.type].l} – {mmss(q.secondes || 0)} – {q.points} pt{q.points > 1 ? 's' : ''}{q.origine === 'banque' ? ' – banque' : ''}</small></span></button>
@@ -42,7 +46,7 @@ export function Editeur({ ex, onMaj, onRetour, onCommencer }: { ex: Examen; onMa
               <button className="btn small danger" onClick={() => maj({ questions: ex.questions.filter((x) => x.id !== q.id) })}>Retirer</button></div>}
           </div>
         ))}
-        <h4>Ajouter une question</h4>
+        <h4>Ou écrire une question</h4>
         <div className="ent-actions">{(Object.keys(TYPES) as TypeQE[]).map((t) => <button key={t} className="ent-action" onClick={() => ajouter(t)}><span>{TYPES[t].i}</span><b>{TYPES[t].l}</b><small>{t === 'libre' ? 'notée par vous' : 'correction automatique'}</small></button>)}</div>
       </>}
       {vue === 'banque' && <Banque ex={ex} onAjouter={(l) => maj({ questions: [...ex.questions, ...l] })} />}
@@ -58,17 +62,17 @@ export function Editeur({ ex, onMaj, onRetour, onCommencer }: { ex: Examen; onMa
   );
 }
 
-function Nombre({ l, v, onV, max = 9999, hint }: { l: string; v: number; onV: (n: number) => void; max?: number; hint?: string }) {
+export function Nombre({ l, v, onV, max = 9999, hint }: { l: string; v: number; onV: (n: number) => void; max?: number; hint?: string }) {
   const [t, setT] = useState(String(v).replace('.', ','));
   return <label className="field"><span className="lbl">{l}</span><input inputMode="decimal" value={t} onFocus={(e) => e.target.select()} onChange={(e) => { setT(e.target.value); const n = lireNombre(e.target.value); if (Number.isFinite(n) && n >= 0) onV(Math.min(max, n)); }} onBlur={() => setT(String(v).replace('.', ','))} />{hint && <span className="hint">{hint}</span>}</label>;
 }
-function Temps({ l, s, onS }: { l: string; s: number; onS: (s: number) => void }) {
+export function Temps({ l, s, onS }: { l: string; s: number; onS: (s: number) => void }) {
   const m = Math.floor(s / 60);
   return <div className="field"><span className="lbl">{l}</span><div className="row gap" style={{ alignItems: 'center' }}><input aria-label={l + ' – minutes'} inputMode="numeric" value={m} onFocus={(e) => e.target.select()} onChange={(e) => onS(Math.min(600, Number(e.target.value.replace(/\D/g, ''))) * 60 + (s % 60))} /><span className="tiny">min</span><input aria-label={l + ' – secondes'} inputMode="numeric" value={s % 60} onFocus={(e) => e.target.select()} onChange={(e) => onS(m * 60 + Math.min(59, Number(e.target.value.replace(/\D/g, ''))))} /><span className="tiny">s</span></div></div>;
 }
 const Coche = ({ l, v, onV }: { l: string; v: boolean; onV: (b: boolean) => void }) => <label className="row gap" style={{ alignItems: 'center', margin: '8px 0' }}><input type="checkbox" style={{ width: 'auto', minHeight: 0 }} checked={v} onChange={(e) => onV(e.target.checked)} /><span>{l}</span></label>;
 
-function EditQuestion({ q, maj }: { q: QuestionExamen; maj: (c: Partial<QuestionExamen>) => void }) {
+export function EditQuestion({ q, maj }: { q: QuestionExamen; maj: (c: Partial<QuestionExamen>) => void }) {
   const ch = q.choix ?? [];
   return (
     <div>
@@ -77,7 +81,7 @@ function EditQuestion({ q, maj }: { q: QuestionExamen; maj: (c: Partial<Question
         {ch.map((c, i) => <div key={i} className="row gap" style={{ alignItems: 'center', margin: '6px 0' }}>
           <input type="radio" name={'b' + q.id} aria-label={`Bonne réponse : choix ${i + 1}`} style={{ width: 22, minHeight: 0, flex: 'none' }} checked={q.bonne === i} onChange={() => maj({ bonne: i })} />
           {q.type === 'qcm' ? <input aria-label={`Choix ${i + 1}`} placeholder={`Choix ${i + 1}`} value={c} onChange={(e) => maj({ choix: ch.map((x, k) => (k === i ? e.target.value : x)) })} /> : <span>{c}</span>}
-          {q.type === 'qcm' && ch.length > 2 && <button className="btn small" aria-label={`Retirer le choix ${i + 1}`} onClick={() => maj({ choix: ch.filter((_, k) => k !== i), bonne: (q.bonne ?? 0) > i ? q.bonne! - 1 : q.bonne === i ? 0 : q.bonne })}>✕</button>}
+          {q.type === 'qcm' && ch.length > 2 && <button className="btn small" aria-label={`Retirer le choix ${i + 1}`} onClick={() => maj({ choix: ch.filter((_, k) => k !== i), bonne: (q.bonne ?? 0) > i ? q.bonne! - 1 : q.bonne === i ? undefined : q.bonne })}>✕</button>}
         </div>)}
         {q.type === 'qcm' && ch.length < 6 && <button className="btn small" onClick={() => maj({ choix: [...ch, ''] })}>+ Choix</button>}</>}
       {q.type === 'calcul' && <div className="grid">
