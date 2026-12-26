@@ -128,7 +128,7 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
           }
         }}>Effacer toutes les données</button>
       </Card>
-      <p className="tiny muted">{libelleVersion()} — application hors ligne ; aucune donnée de dossier ne quitte l’appareil. Seuls les services en ligne que vous ouvrez utilisent Internet : les examens en direct (noms, réponses et notes y passent chiffrés) et, si vous la configurez, la plateforme d’entraînement. <Sources sources={[{ doc: 'NOTIONS', loc: 'devoir de confidentialité du vérificateur' }]} /></p>
+      <div className="tiny muted">{libelleVersion()} — application hors ligne ; aucune donnée de dossier ne quitte l’appareil. Seuls les services en ligne que vous ouvrez utilisent Internet : les examens en direct (noms, réponses et notes y passent chiffrés) et, si vous la configurez, la plateforme d’entraînement. <Sources sources={[{ doc: 'NOTIONS', loc: 'devoir de confidentialité du vérificateur' }]} /></div>
     </div>
   );
 }
