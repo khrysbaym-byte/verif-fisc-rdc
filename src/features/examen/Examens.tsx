@@ -12,7 +12,7 @@ import { cleSalle, clePrivee, lireSalles, ouvrirSalle, poserCle, rouvrirSalle, s
 import { RESEAU_POSSIBLE } from './transport';
 import { Editeur } from './Editeur';
 import { Resultats } from './Resultats';
-import { SalleVue } from './Salle';
+import { SalleVue } from './SalleVue';
 
 export function Examens({ onRetour }: { onRetour: () => void }) {
   const session = useSession();

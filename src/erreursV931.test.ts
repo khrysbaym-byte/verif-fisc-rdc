@@ -90,3 +90,10 @@ describe('Jours fériés : avertissement sans déplacer la date', () => {
     expect(manquements[0].faits).toContain('à vérifier avant de relever un retard');
   });
 });
+
+describe('Fabrication iPhone', () => {
+  it('aucun fichier ne diffère d’un autre par la seule majuscule (un Mac les confond)', () => {
+    const noms = Object.keys(import.meta.glob('./**/*.{ts,tsx,css}')).map((f) => f.toLowerCase().replace(/\.(tsx?|css)$/, (x) => (x === '.css' ? x : '')));
+    expect(noms.filter((x, i) => noms.indexOf(x) !== i)).toEqual([]);
+  });
+});
