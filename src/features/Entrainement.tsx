@@ -36,12 +36,12 @@ function Tuile({ c, ic, t, s, onClick }: { c: string; ic: string; t: string; s: 
   return <button className="ent-tuile" style={{ '--c': c } as CSSProperties} onClick={onClick}><span className="ic">{ic}</span><b>{t}</b><small>{s}</small></button>;
 }
 
-export function Entrainement({ onGuide, sujet }: { onGuide?: (o: 'fiches' | 'textes') => void; sujet?: Matiere } = {}) {
+export function Entrainement({ onGuide, sujet, examens }: { onGuide?: (o: 'fiches' | 'textes') => void; sujet?: Matiere; examens?: boolean } = {}) {
   const [p, setP] = useState<Progression>(PROGRESSION_VIDE());
   const pRef = useRef(p);
   pRef.current = p;
   const [charge, setCharge] = useState(false);
-  const [ecran, setEcran] = useState<Ecran>(sujet ? 'filtres' : salleCourante() ? 'examens' : 'accueil');
+  const [ecran, setEcran] = useState<Ecran>(sujet ? 'filtres' : examens || salleCourante() ? 'examens' : 'accueil');
   const [config, setConfig] = useState<ConfigSession | null>(null);
   const [resultat, setResultat] = useState<ResultatSession | null>(null);
   const [nSession, setNSession] = useState(0);

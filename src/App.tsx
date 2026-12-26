@@ -12,6 +12,7 @@ import { PageExamen } from './features/examen/Participant';
 import { quitterSalle, poserCle, salleCourante, useSession } from './features/examen/session';
 import type { Matiere } from './knowledge/quiz/types';
 import { Entrainement } from './features/Entrainement';
+import { Nouveautes } from './ui/Nouveautes';
 import { appliquerMaj, majPrete, useMajPrete } from './ui/miseAJour';
 import { ParametresVue } from './features/Parametres';
 import { Entete } from './ui/decor/Entete';
@@ -49,6 +50,7 @@ function Application() {
   const [params, setParams] = useState<Parametres>(PARAM_DEFAUT);
   const [ongletGuide, setOngletGuide] = useState<'fiches' | 'textes'>('fiches');
   const [sujet, setSujet] = useState<Matiere | undefined>();
+  const [versExamens, setVersExamens] = useState(false);
   // Nouvelle version : appliquée seule sur l'écran de connexion (si rien n'est en cours de saisie), proposée ailleurs.
   const maj = useMajPrete(); const { salle } = useSession();
   useEffect(() => {
@@ -64,8 +66,9 @@ function Application() {
   const [passe, setPasse] = useState<{ vue: Vue; onglet: 'fiches' | 'textes'; y: number }[]>([]);
   const aller = (v: Vue, onglet: 'fiches' | 'textes' = 'fiches') => {
     if (v !== vue || (v === 'guide' && onglet !== ongletGuide)) { setPasse([...passe, { vue, onglet: ongletGuide, y: window.scrollY }].slice(-30)); window.scrollTo(0, 0); }
-    setOngletGuide(onglet); setVue(v);
+    setVersExamens(false); setOngletGuide(onglet); setVue(v);
   };
+  const ouvrirExamens = () => { setSujet(undefined); aller('entrainement'); setVersExamens(true); };
   const precedent = () => {
     const d = passe[passe.length - 1];
     if (!d) return aller('entrainement');
@@ -126,12 +129,12 @@ function Application() {
       <div className="feuille">
       <Filigrane theme={nav.theme} />
       <main className="main" key={vue}>
-        {vue === 'dossiers' && <Dossiers params={params} />}
+        {vue === 'dossiers' && <Dossiers params={params} annonce={<Nouveautes onExamens={ouvrirExamens} />} />}
         {vue === 'calculs' && <Calculateurs params={params} />}
         {vue === 'guide' && <Guide key={ongletGuide} ongletInitial={ongletGuide} onAccueil={() => aller('entrainement')} onPrecedent={precedent} />}
         {vue === 'recherche' && <Recherche onEntrainer={(m) => { setSujet(m); aller('entrainement'); }} />}
-        {vue === 'entrainement' && <Entrainement key={sujet ?? ''} sujet={sujet} onGuide={(o) => aller('guide', o)} />}
-        {vue === 'parametres' && <ParametresVue params={params} onChange={setParams} onDeconnexion={lock} />}
+        {vue === 'entrainement' && <Entrainement key={sujet ?? ''} sujet={sujet} examens={versExamens} onGuide={(o) => aller('guide', o)} />}
+        {vue === 'parametres' && <ParametresVue params={params} onChange={setParams} onDeconnexion={lock} onExamens={ouvrirExamens} />}
       </main>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { confirmer, telecharger } from '../ui/dialogue';
 import { TAUX } from '../knowledge/rates';
 import { lireParametres, sauverParametres, type Parametres } from '../state/store';
+import { TexteNouveautes } from '../ui/Nouveautes';
 import { libelleVersion } from '../ui/miseAJour';
 import { changerCode, exporterSauvegarde, importerSauvegarde, toutEffacer } from '../storage/db';
 import { evaluerCode } from '../storage/crypto';
@@ -11,7 +12,7 @@ import { fmt } from '../engine/num';
 import { AdminExamens } from './examen/AdminExamens';
 import { ProfilAgent } from './ProfilAgent';
 
-export function ParametresVue({ params, onChange, onDeconnexion }: { params: Parametres; onChange: (p: Parametres) => void; onDeconnexion: () => void }) {
+export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { params: Parametres; onChange: (p: Parametres) => void; onDeconnexion: () => void; onExamens: () => void }) {
   const [msg, setMsg] = useState<{ n: 'ok' | 'erreur' | 'info'; t: string } | null>(null);
   const [mdp, setMdp] = useState('');
   const [anc, setAnc] = useState('');
@@ -119,6 +120,8 @@ export function ParametresVue({ params, onChange, onDeconnexion }: { params: Par
           );
         })}
       </Card>
+
+      <Card title="Nouveautés de la version 9.4"><TexteNouveautes onExamens={onExamens} /></Card>
 
       <Card title="Zone sensible">
         <button className="btn danger" onClick={async () => {

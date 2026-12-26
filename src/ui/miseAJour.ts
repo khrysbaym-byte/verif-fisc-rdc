@@ -22,6 +22,7 @@ export function surveillerVersion() {
   sw.startMessages();
   const lancer = () => sw.register('./sw.js', { updateViaCache: 'none' }).then((r) => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => undefined); });
+    setInterval(() => r.update().catch(() => undefined), 3_600_000); // application laissée ouverte toute la journée
   }).catch(() => undefined);
   if (document.readyState === 'complete') void lancer(); else window.addEventListener('load', () => void lancer());
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { declarerSaisie } from '../state/attente';
 import { confirmer } from '../ui/dialogue';
 import { listerDossiers, nouveauDossier, sauverDossier, supprimerDossier, type Dossier, type Parametres } from '../state/store';
@@ -28,7 +28,7 @@ function Avance({ d }: { d: Dossier }) {
   return <span className="tdb-av"><small>Contrôle sur place : {fmt(a * 100, 0)} %{n ? `, ${n} anomalie${n > 1 ? 's' : ''}` : ''}</small><i><i style={{ width: `${a * 100}%` }} /></i></span>;
 }
 
-export function Dossiers({ params }: { params: Parametres }) {
+export function Dossiers({ params, annonce }: { params: Parametres; annonce?: ReactNode }) {
   const [liste, setListe] = useState<Dossier[] | null>(null);
   const [courant, setCourant] = useState<Dossier | null>(null);
   const charger = () => listerDossiers().then(setListe);
@@ -54,6 +54,7 @@ export function Dossiers({ params }: { params: Parametres }) {
   const evenements = liste ? activite(liste) : [];
   return (
     <div>
+      {annonce}
       <div className="row between wrap gap">
         <h2 className="h2">Dossiers de contrôle</h2>
         <button className="btn primary" onClick={async () => {
