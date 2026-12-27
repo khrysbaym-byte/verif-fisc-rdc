@@ -5,6 +5,7 @@ import { enregistrerSaisies } from './state/attente';
 import { estOuvert, verrouiller } from './storage/db';
 import { agentCourant, lireParametres, nomAgent, PARAM_DEFAUT, type Parametres } from './state/store';
 import { Dossiers } from './features/Dossiers';
+import type { VueAgenda } from './features/Agenda';
 import { Calculateurs } from './features/Calculateurs';
 import { Guide } from './features/Guide';
 import { Recherche } from './features/Recherche';
@@ -51,6 +52,8 @@ function Application() {
   const [ongletGuide, setOngletGuide] = useState<'fiches' | 'textes'>('fiches');
   const [sujet, setSujet] = useState<Matiere | undefined>();
   const [versExamens, setVersExamens] = useState(false);
+  // Article ouvert depuis l'agenda, puis retour à la même échéance.
+  const [deAgenda, setDeAgenda] = useState<{ base?: string; vue: VueAgenda } | null>(null);
   // Nouvelle version : appliquée seule sur l'écran de connexion (si rien n'est en cours de saisie), proposée ailleurs.
   const maj = useMajPrete(); const { salle } = useSession();
   useEffect(() => {
@@ -66,7 +69,7 @@ function Application() {
   const [passe, setPasse] = useState<{ vue: Vue; onglet: 'fiches' | 'textes'; y: number }[]>([]);
   const aller = (v: Vue, onglet: 'fiches' | 'textes' = 'fiches') => {
     if (v !== vue || (v === 'guide' && onglet !== ongletGuide)) { setPasse([...passe, { vue, onglet: ongletGuide, y: window.scrollY }].slice(-30)); window.scrollTo(0, 0); }
-    setVersExamens(false); setOngletGuide(onglet); setVue(v);
+    setVersExamens(false); setDeAgenda(null); setOngletGuide(onglet); setVue(v);
   };
   const ouvrirExamens = () => { setSujet(undefined); aller('entrainement'); setVersExamens(true); };
   const precedent = () => {
@@ -129,10 +132,10 @@ function Application() {
       <div className="feuille">
       <Filigrane theme={nav.theme} />
       <main className="main" key={vue}>
-        {vue === 'dossiers' && <Dossiers params={params} annonce={<Nouveautes onReglages={() => { aller('parametres'); window.setTimeout(() => { const e = document.getElementById('nouveautes') as HTMLDetailsElement | null; if (e) { e.open = true; e.scrollIntoView({ block: 'start' }); } }, 150); }} />} />}
+        {vue === 'dossiers' && <Dossiers params={params} agendaInitial={deAgenda?.vue} onArticle={(base, x) => { aller('recherche'); setDeAgenda({ base, vue: x }); }} annonce={<Nouveautes onReglages={() => { aller('parametres'); window.setTimeout(() => { const e = document.getElementById('nouveautes') as HTMLDetailsElement | null; if (e) { e.open = true; e.scrollIntoView({ block: 'start' }); } }, 150); }} />} />}
         {vue === 'calculs' && <Calculateurs params={params} />}
         {vue === 'guide' && <Guide key={ongletGuide} ongletInitial={ongletGuide} onAccueil={() => aller('entrainement')} onPrecedent={precedent} />}
-        {vue === 'recherche' && <Recherche onEntrainer={(m) => { setSujet(m); aller('entrainement'); }} />}
+        {vue === 'recherche' && <Recherche base={deAgenda?.base} onRetour={deAgenda ? () => { const x = deAgenda.vue; aller('dossiers'); setDeAgenda({ vue: x }); } : undefined} onEntrainer={(m) => { setSujet(m); aller('entrainement'); }} />}
         {vue === 'entrainement' && <Entrainement key={sujet ?? ''} sujet={sujet} examens={versExamens} onGuide={(o) => aller('guide', o)} />}
         {vue === 'parametres' && <ParametresVue params={params} onChange={setParams} onDeconnexion={lock} onExamens={ouvrirExamens} />}
       </main>

@@ -80,3 +80,10 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 ## Bibliothèque (10.0)
 
 `src/knowledge/biblio/` : `catalogue.ts` (documents, liens officiels, services en ligne), `procedures.ts`, `lettres.ts`, `declarations.ts`. Un document non publié par son auteur porte `prive: true` et n’a jamais d’adresse : l’utilisateur ajoute son exemplaire. `src/state/biblio.ts` chiffre les fichiers ajoutés et lit les paquets. `src/state/rechercheWeb.ts` interroge le site de la DGI au clic seulement, refuse un Numéro Impôt et n’accepte que des adresses https de `dgi.gouv.cd` (seule adresse ajoutée à `connect-src`). Ne placez jamais de document interne ou de cours dans le dépôt public.
+
+## Agenda des échéances (10.1)
+
+- `src/engine/agenda.ts` : calculs purs. Les délais viennent des champs `calc` de `src/knowledge/biblio/procedures.ts` ; les dates fiscales sont dans `REGLES` et un test les compare aux fiches de `declarations.ts`.
+- `src/state/agenda.ts` : délais ajoutés et échéances faites, dans l'entrée chiffrée `agenda` (comprise dans la sauvegarde).
+- `src/features/Agenda.tsx` : carte de l'accueil, liste, détail, ajout.
+- Pour ajouter un délai : l'écrire dans la procédure avec son article. Il apparaît seul dans « Ajouter un délai ».

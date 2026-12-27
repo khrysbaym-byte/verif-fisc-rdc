@@ -22,7 +22,7 @@ function Compteur({ c }: { c: Chiffre }) {
 export function Entete({ theme, tete, droite, sousLigne, accueil }: { theme: Theme; tete: Tete; droite?: ReactNode; sousLigne?: ReactNode; accueil?: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null), vieux = useRef<HTMLCanvasElement>(null), hero = useRef<HTMLDivElement>(null), txt = useRef<HTMLDivElement>(null);
   const centre = !!(accueil || tete.grand);
-  const etat = useRef({ theme, centre, villes: tete.villes ?? [], cote: centre ? 0 : 1, de: centre ? 0 : 1, tc: -1e9, t0: 0, penche: 0, vise: 0, touche: 0 });
+  const etat = useRef({ theme, centre, villes: tete.villes ?? [], cote: centre ? 0 : 1, de: centre ? 0 : 1, tc: -1e9, t0: 0, penche: 0, vise: 0, touche: 0, nu: !!tete.nu });
   const [descendu, setDescendu] = useState(false);
   const redessiner = useRef<() => void>(() => undefined);
 
@@ -32,7 +32,7 @@ export function Entete({ theme, tete, droite, sousLigne, accueil }: { theme: The
     if (e.theme !== theme && !calme() && a.width) { v.width = a.width; v.height = a.height; v.style.height = a.style.height; v.getContext('2d')?.drawImage(a, 0, 0); v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 550, easing: 'ease-out', fill: 'forwards' }); }
     e.theme = theme;
     if (e.centre !== centre) { e.centre = centre; e.de = e.cote; e.tc = performance.now(); }
-    e.villes = tete.villes ?? []; e.touche = performance.now();
+    e.villes = tete.villes ?? []; e.nu = !!tete.nu; e.touche = performance.now();
     redessiner.current();
   }, [theme, centre, tete]);
 
@@ -45,7 +45,7 @@ export function Entete({ theme, tete, droite, sousLigne, accueil }: { theme: The
       if (c.width !== w || c.height < hh * q || c.height > (hh + 200) * q) { c.width = w; c.height = Math.round(hh * q); c.style.height = hh + 'px'; }
       const n = performance.now(), u = fige ? 1 : Math.min(1, (n - e.tc) / 800);
       e.cote = e.de + ((e.centre ? 0 : 1) - e.de) * doux(u); e.penche += (e.vise - e.penche) * 0.06;
-      dessinerCarte(c, CARTES[e.theme], { W, H: c.height / q, haut: t.getBoundingClientRect().bottom - o.top + 6, bas: note ? note.top - o.top - 10 : bas + 4, cote: e.cote, t: fige ? 6.2 : (n - e.t0) / 1000 + 0.6, penche: e.penche, villes: e.villes, va: fige ? 1 : Math.max(0, Math.min(1, ((n - Math.max(e.tc, e.t0)) / 1000 - 0.8) * 1.4)) });
+      dessinerCarte(c, CARTES[e.theme], { W, H: c.height / q, haut: t.getBoundingClientRect().bottom - o.top + 6, bas: note ? note.top - o.top - 10 : bas + 4, cote: e.cote, nu: e.nu, t: fige ? 6.2 : (n - e.t0) / 1000 + 0.6, penche: e.penche, villes: e.villes, va: fige ? 1 : Math.max(0, Math.min(1, ((n - Math.max(e.tc, e.t0)) / 1000 - 0.8) * 1.4)) });
     };
     // Le dessin s'arrête quand l'en-tête n'est plus visible ou que la page est cachée ; il ralentit après 12 s sans toucher l'écran.
     const boucle = () => {
@@ -69,7 +69,7 @@ export function Entete({ theme, tete, droite, sousLigne, accueil }: { theme: The
     <>
       <canvas ref={cv} className="decor" aria-hidden="true" /><canvas ref={vieux} className="decor vieux" aria-hidden="true" />
       <header className={'top' + (descendu ? ' descendu' : '') + (accueil ? ' seul' : '')}><Marque theme={theme} /><span className="top-titre" aria-hidden="true">{tete.titre}</span><div className="top-d">{droite}</div></header>
-      <div ref={hero} className={'hero' + (accueil ? ' accueil' : tete.grand ? ' grand' : '')}>
+      <div ref={hero} className={'hero' + (accueil ? ' accueil' : tete.grand ? ' grand' : tete.nu ? ' nu' : '')}>
         <div ref={txt} className="hero-t">
           <h1 key={tete.titre}>{tete.titre.split(' ').map((m, i) => <Fragment key={i}>{i > 0 && ' '}<span className="mot"><i style={{ animationDelay: `${0.1 + i * 0.08}s` }}>{m}</i></span></Fragment>)}</h1>
           {tete.sous && <p className="hero-s">{tete.sous}</p>}

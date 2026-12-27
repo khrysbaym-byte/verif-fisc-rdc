@@ -7,6 +7,8 @@ import { fmt } from '../engine/num';
 import { activite, anomalies, aRedresser, avancement, court, synthese } from '../state/synthese';
 import { poserTete } from '../ui/decor/tete';
 import { Icone } from '../ui/decor/icones';
+import { lireAgenda, type Agenda } from '../state/agenda';
+import { AgendaVue, RappelAgenda, type VueAgenda } from './Agenda';
 import { OngletIdentification, OngletProcedure } from './dossier/Identification';
 import { OngletCSP } from './dossier/CSP';
 import { OngletBalance } from './dossier/Balance';
@@ -28,33 +30,38 @@ function Avance({ d }: { d: Dossier }) {
   return <span className="tdb-av"><small>Contrôle sur place : {fmt(a * 100, 0)} %{n ? `, ${n} anomalie${n > 1 ? 's' : ''}` : ''}</small><i><i style={{ width: `${a * 100}%` }} /></i></span>;
 }
 
-export function Dossiers({ params, annonce }: { params: Parametres; annonce?: ReactNode }) {
+export function Dossiers({ params, annonce, agendaInitial, onArticle }: { params: Parametres; annonce?: ReactNode; agendaInitial?: VueAgenda; onArticle: (base: string, vue: VueAgenda) => void }) {
   const [liste, setListe] = useState<Dossier[] | null>(null);
   const [courant, setCourant] = useState<Dossier | null>(null);
+  const [agenda, setAgenda] = useState<Agenda | null>(null);
+  const [vueAgenda, setVueAgenda] = useState<VueAgenda | null>(agendaInitial ?? null);
   const charger = () => listerDossiers().then(setListe);
   useEffect(() => {
     charger();
+    lireAgenda().then(setAgenda).catch(() => undefined);
   }, []);
 
   // En-tête : chiffres et carte de la liste, ou nom du dossier ouvert.
   useEffect(() => {
-    if (courant || !liste) return;
+    if (courant || vueAgenda || !liste) return;
     const s = synthese(liste, params), t = court(s.total);
     poserTete({
       titre: 'Mes dossiers', grand: true, villes: s.villes,
       chiffres: [{ v: s.dossiers, l: s.dossiers > 1 ? 'dossiers' : 'dossier' }, { v: s.anomalies, l: s.anomalies > 1 ? 'anomalies' : 'anomalie', rouge: true }, { v: t.v, d: t.d, s: t.s, l: 'FC à redresser' }],
       note: s.nonSitues ? `${s.nonSitues} dossier${s.nonSitues > 1 ? 's' : ''} sans ville reconnue, non placé${s.nonSitues > 1 ? 's' : ''} sur la carte` : undefined,
     });
-  }, [liste, courant, params]);
+  }, [liste, courant, params, vueAgenda]);
   useEffect(() => () => poserTete(null), []);
 
   if (courant) return <DossierVue initial={courant} params={params} onFermer={() => { setCourant(null); charger(); }} />;
+  if (vueAgenda) return agenda && liste ? <AgendaVue agenda={agenda} dossiers={liste} vue={vueAgenda} setVue={setVueAgenda} onAgenda={setAgenda} onFermer={() => { setVueAgenda(null); window.scrollTo(0, 0); }} onDossier={(d) => { setVueAgenda(null); setCourant(d); }} onArticle={onArticle} /> : <p>Chargement…</p>;
   const quand = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
   const recents = liste && liste.length > 5 ? liste.slice(0, 5) : [];
   const evenements = liste ? activite(liste) : [];
   return (
     <div>
       {annonce}
+      {agenda && liste && <RappelAgenda agenda={agenda} dossiers={liste} onOuvrir={() => { setVueAgenda({ v: 'liste' }); window.scrollTo(0, 0); }} />}
       <div className="row between wrap gap">
         <h2 className="h2">Dossiers de contrôle</h2>
         <button className="btn primary" onClick={async () => {

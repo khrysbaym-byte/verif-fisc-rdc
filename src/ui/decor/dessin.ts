@@ -30,7 +30,7 @@ export interface EtatCarte {
   /** Largeur et hauteur du canvas, en pixels CSS. */ W: number; H: number;
   /** Zone utile de la carte, sous le texte : haut et bas. */ haut: number; bas: number;
   /** 0 : carte centrée sous le texte ; 1 : petite carte à droite du titre. */ cote: number;
-  t: number; penche: number;
+  t: number; penche: number; /** Fond seul, sans la carte. */ nu?: boolean;
   /** Villes à étiqueter (tableau de bord) et leur apparition, de 0 à 1. */ villes: PointVille[]; va: number;
 }
 
@@ -45,6 +45,7 @@ export function dessinerCarte(cv: HTMLCanvasElement, C: CouleursCarte, s: EtatCa
   for (let i = -n; i <= n; i++) { x.moveTo(W / 2 + i * 34, 0); x.lineTo(W / 2 + i * 74, H); }
   for (let j = 0; j < 9; j++) { const y = ((j + T * 0.18) % 9) / 9; x.moveTo(0, y * y * H); x.lineTo(W, y * y * H); }
   x.stroke();
+  if (s.nu) return;
   const L = (a: number, b: number) => a + (b - a) * f;
   const zone = Math.max(40, s.bas - s.haut);
   const eC = Math.min((W * 0.86) / 19.4, zone / 18.6, 26), eD = Math.min(W * 0.4, 190, (s.bas - 28) * 1.05) / 19.4;

@@ -5,6 +5,7 @@ import { MATIERES } from '../knowledge/quiz/types';
 import { chargerPlein, chercher, chercherProches, citer, cleArt, corrigerFautes, entreesDeBase, evolution, indexer, lireReference, matiereDe, norm, passage, PLEINS, suggerer, surligner, type Entree, type Genre, type IdPlein, type Index, type Plein } from '../knowledge/recherche';
 import { ecrire, lire } from '../storage/db';
 import { Alerte, Tabs } from '../ui/kit';
+import { docDeBase } from '../knowledge/biblio';
 import { Documents, DocsTrouves } from './biblio/Documents';
 import type { Vue } from './biblio/commun';
 import { Internet } from './biblio/Internet';
@@ -29,10 +30,12 @@ function Marque({ t, q }: { t: string; q: string }) {
   return <>{surligner(t, q).map((x, i) => (x.m ? <mark key={i}>{x.t}</mark> : x.t))}</>;
 }
 
-export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }) {
-  const [ong, setOng] = useState<Onglet>('documents');
-  const [saisie, setSaisie] = useState('');
-  const [q, setQ] = useState('');
+export function Recherche({ onEntrainer, base: demande, onRetour }: { onEntrainer: (m: Matiere) => void; base?: string; onRetour?: () => void }) {
+  // Base légale demandée par l'agenda : un article, ou un document du catalogue.
+  const [docDemande] = useState(() => (demande ? docDeBase(demande) : undefined)), article = demande && !docDemande ? demande : '';
+  const [ong, setOng] = useState<Onglet>(article ? 'article' : 'documents');
+  const [saisie, setSaisie] = useState(article);
+  const [q, setQ] = useState(article);
   const [focus, setFocus] = useState(false);
   const [pleins, setPleins] = useState<Partial<Record<IdPlein, Plein>>>({});
   const [panne, setPanne] = useState(false);
@@ -42,7 +45,7 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
   const [lecture, setLecture] = useState<{ id: IdPlein; page: number; q: string; art?: string; retour?: Onglet; y?: number }>({ id: 'CI2023', page: 17, q: '' });
   const [doc, setDoc] = useState<string | null>(null);
   // Écrans ouverts dans « Documents », gardés quand on passe par un article ou un texte intégral.
-  const [pile, setPile] = useState<Vue[]>([{ v: 'accueil' }]);
+  const [pile, setPile] = useState<Vue[]>(docDemande ? [{ v: 'accueil' }, { v: 'doc', id: docDemande }] : [{ v: 'accueil' }]);
 
   useEffect(() => {
     lire<string[]>('recherche.recentes').then((x) => x && setRecentes(x)).catch(() => undefined);
@@ -100,6 +103,7 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
   const versDoc = (v: Vue) => { setPile([{ v: 'accueil' }, v]); setOng('documents'); window.scrollTo(0, 0); };
   return (
     <div>
+      {onRetour && <button type="button" className="btn small" style={{ marginBottom: 10 }} onClick={onRetour}>← Revenir à l’agenda</button>}
       <Tabs value={ong} onChange={(o) => { setOng(o); setDoc(null); if (o === 'code') setLecture((l) => ({ ...l, retour: undefined })); }} tabs={[
         { v: 'documents', l: '🗂 Documents' }, { v: 'question', l: '💬 Question' }, { v: 'article', l: '📄 Article' }, { v: 'biblio', l: '📚 De A à Z' }, { v: 'code', l: '📕 Code des impôts' }, { v: 'favoris', l: `★ Favoris (${favoris.length})` }]} />
 
