@@ -5,8 +5,11 @@ import { MATIERES } from '../knowledge/quiz/types';
 import { chargerPlein, chercher, chercherProches, citer, cleArt, corrigerFautes, entreesDeBase, evolution, indexer, lireReference, matiereDe, norm, passage, PLEINS, suggerer, surligner, type Entree, type Genre, type IdPlein, type Index, type Plein } from '../knowledge/recherche';
 import { ecrire, lire } from '../storage/db';
 import { Alerte, Tabs } from '../ui/kit';
+import { Documents, DocsTrouves } from './biblio/Documents';
+import type { Vue } from './biblio/commun';
+import { Internet } from './biblio/Internet';
 
-type Onglet = 'question' | 'article' | 'biblio' | 'code' | 'favoris';
+type Onglet = 'documents' | 'question' | 'article' | 'biblio' | 'code' | 'favoris';
 const GENRES: Record<Genre, { l: string; c: string }> = {
   article: { l: 'Article vérifié', c: '#1d3557' }, plein: { l: 'Texte intégral', c: '#457b9d' }, fiche: { l: 'Fiche', c: '#2a7d72' },
   taux: { l: 'Taux et délais', c: '#a8620a' }, doctrine: { l: 'Doctrine DG', c: '#6a4c93' }, document: { l: 'Document', c: '#5b6475' },
@@ -27,7 +30,7 @@ function Marque({ t, q }: { t: string; q: string }) {
 }
 
 export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }) {
-  const [ong, setOng] = useState<Onglet>('question');
+  const [ong, setOng] = useState<Onglet>('documents');
   const [saisie, setSaisie] = useState('');
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
@@ -38,6 +41,8 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
   const [filtre, setFiltre] = useState<Genre | ''>('');
   const [lecture, setLecture] = useState<{ id: IdPlein; page: number; q: string; art?: string; retour?: Onglet; y?: number }>({ id: 'CI2023', page: 17, q: '' });
   const [doc, setDoc] = useState<string | null>(null);
+  // Écrans ouverts dans « Documents », gardés quand on passe par un article ou un texte intégral.
+  const [pile, setPile] = useState<Vue[]>([{ v: 'accueil' }]);
 
   useEffect(() => {
     lire<string[]>('recherche.recentes').then((x) => x && setRecentes(x)).catch(() => undefined);
@@ -92,11 +97,14 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
   const parGenre = tous.reduce<Partial<Record<Genre, number>>>((a, r) => ({ ...a, [r.e.genre]: (a[r.e.genre] ?? 0) + 1 }), {});
   const sugs = focus && saisie.trim() !== q ? suggerer(saisie, base().entrees) : [];
 
+  const versDoc = (v: Vue) => { setPile([{ v: 'accueil' }, v]); setOng('documents'); window.scrollTo(0, 0); };
   return (
     <div>
       <Tabs value={ong} onChange={(o) => { setOng(o); setDoc(null); if (o === 'code') setLecture((l) => ({ ...l, retour: undefined })); }} tabs={[
-        { v: 'question', l: '💬 Question' }, { v: 'article', l: '📄 Article' }, { v: 'biblio', l: '📚 De A à Z' }, { v: 'code', l: '📕 Code des impôts' }, { v: 'favoris', l: `★ Favoris (${favoris.length})` }]} />
+        { v: 'documents', l: '🗂 Documents' }, { v: 'question', l: '💬 Question' }, { v: 'article', l: '📄 Article' }, { v: 'biblio', l: '📚 De A à Z' }, { v: 'code', l: '📕 Code des impôts' }, { v: 'favoris', l: `★ Favoris (${favoris.length})` }]} />
 
+      {ong === 'documents' && <Documents pile={pile} setPile={setPile} onArticle={(b) => { setOng('article'); lancer(b); window.scrollTo(0, 0); }} onQuestion={(t) => { setOng('question'); lancer(t); window.scrollTo(0, 0); }} onPlein={(id) => lirePage(id, id === 'CI2023' ? 17 : 1)} onExtraits={(d) => { setDoc(d); setOng('biblio'); window.scrollTo(0, 0); }} />}
+      {(ong === 'article' || ong === 'question' || ong === 'biblio') && pile.length > 1 && <button type="button" className="btn small" style={{ marginTop: 10 }} onClick={() => { setOng('documents'); window.scrollTo(0, 0); }}>← Revenir au document</button>}
       {(ong === 'question' || ong === 'article') && (
         <>
           <div className="rech-tete">
@@ -112,7 +120,7 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
           </div>
 
           {!q && recentes.length > 0 && <><h2 className="h2">Recherches récentes</h2><div className="row gap wrap">{recentes.map((r) => <button key={r} className="chip" onClick={() => lancer(r)}>🕘 {r}</button>)}</div></>}
-          {!q && <p className="tiny muted">L’application cite les textes avec leur source et leur page. Elle ne rédige pas de réponse et le dit quand elle ne trouve rien. Tout se passe sur votre appareil.</p>}
+          {!q && <p className="tiny muted">L’application cite les textes avec leur source et leur page. Elle ne rédige pas de réponse et le dit quand elle ne trouve rien. Tout se passe sur votre appareil, sauf « Chercher sur Internet », à votre clic seulement.</p>}
 
           {q && tous.length > 0 && !proches && (
             <div className="row gap wrap">
@@ -124,9 +132,11 @@ export function Recherche({ onEntrainer }: { onEntrainer: (m: Matiere) => void }
           {proches && <Alerte niveau="alerte">Aucun texte ne répond à toute votre question. Voici des textes proches, à vérifier.</Alerte>}
           {q && !tous.length && !attente && <Alerte niveau="alerte">Aucun texte de l’application ne correspond à « {q} ». Essayez d’autres mots, ou le numéro de l’article.</Alerte>}
           {principaux.filter((r) => !filtre || r.e.genre === filtre).slice(0, filtre ? 25 : 8).map((r, i) => carte(r.e, i, lu))}
+          {q && !filtre && ong === 'question' && <DocsTrouves q={q} max={6} aller={versDoc} />}
           {entiers.some((r) => !filtre || filtre === 'plein') && <h2 className="h2">Dans les textes intégraux</h2>}
           {entiers.filter(() => !filtre || filtre === 'plein').slice(0, filtre ? 15 : 6).map((r) => carte(r.e, 1, lu))}
           {q && attente && <p className="tiny muted">Lecture des textes intégraux…</p>}
+          {q && !attente && !filtre && <Internet q={q} absent={!tous.length || proches} aller={versDoc} />}
           {panne && <Alerte niveau="alerte">Un texte intégral n’a pas pu être chargé. Rouvrez l’onglet avec du réseau : il restera ensuite disponible hors ligne.</Alerte>}
         </>
       )}
@@ -238,7 +248,7 @@ function Lecteur({ depart, pleins, panne, onRevenir, onTexte }: { depart: { id: 
   return (
     <div ref={haut} style={{ scrollMarginTop: 70 }}>
       <div className="row gap wrap">
-        {onRevenir && <button className="btn small" onClick={onRevenir}>← Résultats</button>}
+        {onRevenir && <button className="btn small" onClick={onRevenir}>← Retour</button>}
         {PLEINS.map((x) => <button key={x.id} className={'chip' + (x.id === depart.id ? ' on' : '')} onClick={() => x.id !== depart.id && onTexte(x.id)}>{x.court}</button>)}
       </div>
       {depart.id === 'CI2023' && <Alerte niveau="alerte"><details><summary>Édition à jour au 10/07/2023 : des règles ont changé depuis</summary><p className="tiny">IS et IRPP : Loi n° 23/053. Procédures : Loi n° 23/052. Puis Lois n° 25/060 et 26/032. L’onglet « Article » signale les articles modifiés que l’application connaît.</p></details></Alerte>}

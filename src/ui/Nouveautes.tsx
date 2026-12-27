@@ -1,11 +1,19 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '9.9', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.0', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Version 10 : bibliothèque dans l’onglet Recherche</h4>
+    <ul className="pts">
+      <li><b>12 rubriques :</b> documents de la DGI, notes de service, lois, cours, procédures étape par étape avec calcul des délais.</li>
+      <li><b>Modèles :</b> lettres, actes de l’Huissier du Trésor et déclarations, vierges, en exemple ou à remplir, en PDF, Word ou Excel.</li>
+      <li><b>Vos documents :</b> « Ajouter un document » ou « Importer un paquet ». Ils sont chiffrés et restent sur cet appareil.</li>
+      <li><b>Services en ligne :</b> le rôle de chaque site officiel et ce qu’il faut préparer.</li>
+      <li><b>Document absent :</b> « Chercher sur Internet ». Rien ne part sans votre clic. N’écrivez jamais le nom ou le Numéro Impôt d’un contribuable.</li>
+    </ul>
     <h4>Version 9.9 : lois de finances 2024 et 2025</h4>
     <p>Leurs articles fiscaux sont dans le Guide, la Recherche et le contrôle guidé. Les délais de poursuites, les seuils de dégrèvement et plusieurs amendes sont à jour. Le contrôle guidé applique l’IPR minimum de 2 500 FC par mois (2024 et 2025) et, depuis 2025, la perte de la TVA déductible en cas de déclaration non déposée.</p>
     <h4>Version 9.8 : Réglages allégés</h4>
@@ -43,6 +51,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

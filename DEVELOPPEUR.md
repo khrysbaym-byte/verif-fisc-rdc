@@ -76,3 +76,7 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 ## Loi de finances 2027
 
 `src/knowledge/projet2027.ts` contient le projet déposé en septembre 2026. Tant que `ETAT_2027` vaut `projet`, aucun moteur ne l’utilise. À la promulgation : comparer chaque mesure au Journal officiel, corriger, reporter les taux datés dans `rates.ts` et les articles dans les textes, puis passer l’état à `loi` (`baremeAu` applique alors le nouveau barème aux périodes 2027).
+
+## Bibliothèque (10.0)
+
+`src/knowledge/biblio/` : `catalogue.ts` (documents, liens officiels, services en ligne), `procedures.ts`, `lettres.ts`, `declarations.ts`. Un document non publié par son auteur porte `prive: true` et n’a jamais d’adresse : l’utilisateur ajoute son exemplaire. `src/state/biblio.ts` chiffre les fichiers ajoutés et lit les paquets. `src/state/rechercheWeb.ts` interroge le site de la DGI au clic seulement, refuse un Numéro Impôt et n’accepte que des adresses https de `dgi.gouv.cd` (seule adresse ajoutée à `connect-src`). Ne placez jamais de document interne ou de cours dans le dépôt public.

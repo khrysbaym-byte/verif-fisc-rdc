@@ -174,7 +174,7 @@ export async function verifierAgent(code: string, accesSeul = false): Promise<bo
 export async function supprimerProfil(id: string): Promise<void> {
   await enFile(async () => {
     const p = prefixeDe(id);
-    for (const k of (await rawKeys()).map(String).filter((x) => x.startsWith(p))) await rawDel(k);
+    for (const k of (await rawKeys()).map(String).filter((x) => x.startsWith(p) || x.startsWith(`f:${id}:`))) await rawDel(k);
     await rawDel(metaCle(id));
     await sauverIndex((await listerProfils()).filter((x) => x.id !== id));
   });
@@ -195,6 +195,7 @@ export async function supprimerProfilCourant(): Promise<void> {
   const id = COFFRE?.profil;
   if (!id) return;
   for (const k of await cles()) await supprimer(k);
+  for (const k of (await rawKeys()).map(String).filter((x) => x.startsWith(`f:${id}:`))) await rawDel(k);
   await rawDel(metaCle(id));
   await sauverIndex((await listerProfils()).filter((p) => p.id !== id));
   verrouiller();
@@ -243,6 +244,48 @@ export async function supprimer(k: string): Promise<void> {
 export async function cles(prefixeCle = ''): Promise<string[]> {
   const p = prefixe();
   return (await rawKeys()).map(String).filter((k) => k.startsWith(p + prefixeCle)).map((k) => k.slice(p.length));
+}
+
+// ---------- Gros fichiers de la bibliothèque ----------
+// Chaque fichier a sa propre clé, tirée au hasard et gardée dans le coffre avec sa fiche : changer le code d'accès ne
+// demande pas de rechiffrer les fichiers. Ils ne font pas partie des sauvegardes .vfisc, trop lourdes pour un téléphone.
+const MORCEAU = 4 * 1024 * 1024;
+const cleFichier = (id: string, n: number | string) => `f:${coffre().profil}:${id}:${n}`;
+const marque = (id: string, n: number) => new TextEncoder().encode(`${id}:${n}`);
+/** Chiffre et range un fichier par morceaux. Rend sa clé et son nombre de morceaux, à garder dans le coffre. */
+export async function ecrireFichier(id: string, u: Uint8Array<ArrayBuffer>): Promise<{ cle: string; n: number }> {
+  await supprimerFichier(id);
+  const brute = randomBytes(32), k = await cleBrute(brute), n = Math.max(1, Math.ceil(u.length / MORCEAU));
+  try {
+    for (let i = 0; i < n; i++) {
+      const iv = randomBytes(12), nom = cleFichier(id, i);
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: marque(id, i) }, k, u.subarray(i * MORCEAU, (i + 1) * MORCEAU));
+      await rawPut(nom, { iv, ct });
+    }
+  } catch (e) { await supprimerFichier(id).catch(() => undefined); throw e; }
+  return { cle: b64(brute), n };
+}
+/** Fichier déchiffré, ou `null` s'il n'est pas (ou plus) sur cet appareil. */
+export async function lireFichier(id: string, cle: string, n: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  const k = await cleBrute(unb64(cle)), ms: Uint8Array[] = [];
+  for (let i = 0; i < n; i++) {
+    const m = await rawGet<{ iv: Uint8Array<ArrayBuffer>; ct: ArrayBuffer }>(cleFichier(id, i));
+    if (!m) return null;
+    try { ms.push(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: m.iv, additionalData: marque(id, i) }, k, m.ct))); } catch { return null; }
+  }
+  const u = new Uint8Array(new ArrayBuffer(ms.reduce((s, m) => s + m.length, 0)));
+  let o = 0;
+  for (const m of ms) { u.set(m, o); o += m.length; }
+  return u;
+}
+export async function supprimerFichier(id: string): Promise<void> {
+  const p = cleFichier(id, '');
+  for (const k of (await rawKeys()).map(String).filter((x) => x.startsWith(p))) await rawDel(k);
+}
+/** Identifiants des fichiers réellement présents sur l'appareil pour ce profil. */
+export async function fichiersPresents(): Promise<Set<string>> {
+  const p = `f:${coffre().profil}:`;
+  return new Set((await rawKeys()).map(String).filter((x) => x.startsWith(p)).map((x) => x.slice(p.length, x.lastIndexOf(':'))));
 }
 
 /** Change le code d'accès : tout est re-chiffré en mémoire, puis écrit en une seule transaction (tout ou rien). */

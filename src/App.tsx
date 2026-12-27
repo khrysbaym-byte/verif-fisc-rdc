@@ -27,7 +27,7 @@ const NAV: { v: Vue; l: string; court: string; theme: Theme; tete: Tete }[] = [
   { v: 'dossiers', l: 'Dossiers', court: 'Dossiers', theme: 'tableau', tete: { titre: 'Mes dossiers', grand: true } },
   { v: 'calculs', l: 'Calculateurs', court: 'Calculs', theme: 'jour', tete: { titre: 'Calculateurs', sous: 'Impôts, pénalités et intérêts' } },
   { v: 'guide', l: 'Guide', court: 'Guide', theme: 'jour', tete: { titre: 'Guide', sous: 'Fiches et textes officiels' } },
-  { v: 'recherche', l: 'Recherche', court: 'Recherche', theme: 'jour', tete: { titre: 'Recherche', sous: 'Une question, un article' } },
+  { v: 'recherche', l: 'Recherche', court: 'Recherche', theme: 'jour', tete: { titre: 'Recherche', sous: 'Documents, modèles et textes' } },
   { v: 'entrainement', l: 'Entraînement', court: 'Quiz', theme: 'jour', tete: { titre: 'Entraînement', sous: 'Quiz, cas pratiques, examens' } },
   { v: 'parametres', l: 'Paramètres', court: 'Réglages', theme: 'nuit', tete: { titre: 'Paramètres', sous: 'Profil, sécurité et sauvegarde' } },
 ];
