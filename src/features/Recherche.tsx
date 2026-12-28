@@ -30,7 +30,7 @@ function Marque({ t, q }: { t: string; q: string }) {
   return <>{surligner(t, q).map((x, i) => (x.m ? <mark key={i}>{x.t}</mark> : x.t))}</>;
 }
 
-export function Recherche({ onEntrainer, base: demande, lettre, retour, onRetour }: { onEntrainer: (m: Matiere) => void; base?: string; lettre?: { id: string; dossier: string; pieces?: string[] }; retour?: string; onRetour?: () => void }) {
+export function Recherche({ onEntrainer, base: demande, lettre, retour, onRetour }: { onEntrainer: (m: Matiere) => void; base?: string; lettre?: { id: string; dossier: string; pieces?: string[]; champs?: Record<string, string> }; retour?: string; onRetour?: () => void }) {
   // Base légale demandée par l'agenda : un article, ou un document du catalogue.
   const [docDemande] = useState(() => (demande ? docDeBase(demande) : undefined)), article = demande && !docDemande ? demande : '';
   const [ong, setOng] = useState<Onglet>(article ? 'article' : 'documents');

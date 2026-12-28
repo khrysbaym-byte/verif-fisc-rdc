@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Ajout } from '../engine/agenda';
 import { analyser, commence, ETAPES, situation, trier, type Analyse, type Cible, type Conseil, type Marques } from '../engine/copilote';
 import { jourLocal } from '../engine/dates';
+import { aExpliquer, detecter } from '../engine/ecarts';
 import { moduleParId } from '../engine/modules';
 import { fmt } from '../engine/num';
 import { controlerProcedure } from '../engine/procedure';
@@ -12,7 +13,7 @@ import { executer } from './dossier/Controle';
 export function analyserDossier(d: Dossier, params: Parametres, ajouts: Ajout[] = [], jour = jourLocal()): Analyse {
   const controles = Object.values(d.controles).filter((c) => commence(c.valeurs)).flatMap((c) => { const module = moduleParId(c.module); return module ? [{ module, periode: c.periode, res: executer(module, c.periode, c.valeurs, d, params) }] : []; });
   const constats = controlerProcedure({ ...d, avisRecuContribuable: undefined }, { avis: taux(params, 'proc.delai.avis'), inopineMois: taux(params, 'proc.inopine.periode'), rappelAns: taux(params, 'proc.rappel'), observations: taux(params, 'proc.delai.observations') });
-  return analyser(d, controles, constats, jour, aRedresser(d, params), ajouts);
+  return analyser(d, controles, constats, jour, aRedresser(d, params), ajouts, aExpliquer(detecter(d, (id) => taux(params, id)).ecarts, d));
 }
 export interface Suivi { d: Dossier; a: Analyse; s: ReturnType<typeof situation> }
 export const suivre = (d: Dossier, params: Parametres, ajouts: Ajout[], m: Marques): Suivi => { const a = analyserDossier(d, params, ajouts); return { d, a, s: situation(a, m) }; };
@@ -23,7 +24,7 @@ type Aller = (d: Dossier, vers: Cible) => void;
 interface Actions { onAller: Aller; onMarque: (cle: string, m: 'fait' | 'masque') => void; onArticle: (base: string) => void }
 const COULEUR = ['r', 'o', 'o', 'b'] as const;
 
-const Etoile = () => <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" /><path d="M24 9l4.2 10.8L39 24l-10.8 4.2L24 39l-4.2-10.8L9 24l10.8-4.2z" /></svg>;
+export const Etoile = () => <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" /><path d="M24 9l4.2 10.8L39 24l-10.8 4.2L24 39l-4.2-10.8L9 24l10.8-4.2z" /></svg>;
 function Sources({ c, onArticle }: { c: Conseil; onArticle: (b: string) => void }) {
   return <span className="cp-src">{c.bases.length ? c.bases.map((b) => <button key={b} type="button" onClick={() => onArticle(b)}>§ {b.replace(' art.', ', art.')}</button>) : <span>Source : {c.source}</span>}</span>;
 }

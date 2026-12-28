@@ -1,10 +1,13 @@
 // Outils numériques communs.
 export const r2 = (x: number): number => Math.round((x + Number.EPSILON) * 100) / 100;
 
+/** Un seul formateur par nombre de décimales : en créer un à chaque appel est lent. */
+const FORMATS = new Map<number, Intl.NumberFormat>();
+const format = (dec: number) => { let f = FORMATS.get(dec); if (!f) FORMATS.set(dec, f = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec })); return f; };
 export function fmt(x: number | null | undefined, dec = 2): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return '—';
   if (Math.abs(x) < 0.5 * 10 ** -dec) x = 0;
-  return x.toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace(/ /g, ' ');
+  return format(dec).format(x).replace(/ /g, ' ');
 }
 
 export function pct(x: number, dec = 2): string {

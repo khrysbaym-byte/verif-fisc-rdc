@@ -82,7 +82,7 @@ function Application() {
     void enregistrerSaisies(); // écritures mises en file avec la clé encore ouverte
     quitterSalle(); poserCle(null);
     verrouiller();
-    setOuvert(false);
+    setDeAgenda(null); setOuvert(false);
     if (majPrete()) appliquerMaj();
   }, []);
 

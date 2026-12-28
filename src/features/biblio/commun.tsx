@@ -5,7 +5,7 @@ import { ecrire, lire, supprimer } from '../../storage/db';
 import { telecharger } from '../../ui/dialogue';
 
 /** Un écran de la bibliothèque. Les écrans s'empilent : « retour » rend celui d'avant. */
-export type Vue = { v: 'accueil' } | { v: 'cat'; cat: Cat } | { v: 'doc' | 'procedure' | 'declaration' | 'lire'; id: string } | { v: 'lettre'; id: string; /** Dossier dont la lettre reprend les informations. */ dossier?: string; pieces?: string[] } | { v: 'ajout'; pour?: string; modifier?: string; cat?: Cat; titre?: string };
+export type Vue = { v: 'accueil' } | { v: 'cat'; cat: Cat } | { v: 'doc' | 'procedure' | 'declaration' | 'lire'; id: string } | { v: 'lettre'; id: string; /** Dossier dont la lettre reprend les informations. */ dossier?: string; pieces?: string[]; champs?: Record<string, string> } | { v: 'ajout'; pour?: string; modifier?: string; cat?: Cat; titre?: string };
 export interface Nav { aller: (v: Vue) => void; article: (base: string) => void }
 
 export function Bases({ bases, nav }: { bases: string[]; nav: Nav }) {

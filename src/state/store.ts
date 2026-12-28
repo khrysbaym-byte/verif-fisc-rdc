@@ -1,3 +1,4 @@
+import type { EtatEcarts } from '../engine/ecarts';
 import { lire, ecrire, supprimer, cles } from '../storage/db';
 import { TAUX } from '../knowledge/rates';
 import type { Chef, ParamGroupe, TauxAvis } from '../engine/avis';
@@ -41,7 +42,8 @@ export interface Dossier {
   rectificatifDate: string;
   comptesPaiement: { tresor: string; primeCDF: string; primeUSD: string; service: string; banque: string };
   verificateur: string; grade: string;
-  balance?: { nom: string; comptes: CompteBalance[]; importeLe: string };
+  balance?: { nom: string; comptes: CompteBalance[]; importeLe: string; exercice?: string };
+  /** Suivi des écarts : notes, redressements créés, ventes exonérées par exercice. */ ecarts?: EtatEcarts;
   cspSaisies: Record<string, Record<string, number>>;
   notes: string;
   contribuable: Contribuable;

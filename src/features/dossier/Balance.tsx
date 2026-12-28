@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { confirmer, informer } from '../../ui/dialogue';
 import type { Dossier } from '../../state/store';
 import { decoderTexte, parseCSV, lignesVersBalance, controlerBalance, agregats } from '../../engine/balance';
-import { Alerte, Card, ChoixFichier, Sources } from '../../ui/kit';
+import { Alerte, Card, ChoixFichier, Sources, Txt } from '../../ui/kit';
 import { fmt } from '../../engine/num';
+import { exerciceBalance } from '../../engine/ecarts';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void };
 
@@ -55,6 +56,7 @@ export function OngletBalance({ d, maj }: P) {
       </Card>
       {b && ctl && ag && (
         <>
+          <Card title="Exercice de la balance"><Txt label="Exercice (année)" value={b.exercice ?? exerciceBalance(d)} onChange={(v) => maj({ balance: { ...b, exercice: v.trim().slice(0, 4) } })} hint="Ex. : 2025. Il sert à comparer la balance aux déclarations, dans l’onglet « Écarts »." /></Card>
           <Card title={`Tests de validation et de cohérence — ${b.nom} (${b.comptes.length} comptes)`}>
             <div className="tbl-wrap"><table className="tbl">
               <thead><tr><th></th><th className="r">Débit</th><th className="r">Crédit</th></tr></thead>

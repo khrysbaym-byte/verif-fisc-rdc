@@ -18,7 +18,7 @@ export function exemple(cs: string[]): Record<string, string> {
 function duDossier(d: Dossier): Record<string, string> {
   return { nom: d.nom, nif: d.numeroImpot, adresse: [d.adresse, d.ville].filter(Boolean).join(', '), service: d.contribuable.centre ?? '', ordre: d.ordreRef, ordredate: d.ordreDate, periode: d.periodeDebut && d.periodeFin ? `du ${d.periodeDebut.split('-').reverse().join('/')} au ${d.periodeFin.split('-').reverse().join('/')}` : '', impot: d.impotsControles?.join(', ') ?? '' };
 }
-export function LettreVue({ id, nav, dossier, pieces }: { id: string; nav: Nav; dossier?: string; pieces?: string[] }) {
+export function LettreVue({ id, nav, dossier, pieces, champs }: { id: string; nav: Nav; dossier?: string; pieces?: string[]; /** Champs écrits par l'écran qui demande la lettre. */ champs?: Record<string, string> }) {
   const l = LETTRES.find((x) => x.id === id)!, cs = champsDe(l);
   const [mode, setMode] = useState<Mode>('vierge');
   const [v, setV, vider, pret] = useBrouillon('biblio.lettre:' + id);
@@ -30,7 +30,7 @@ export function LettreVue({ id, nav, dossier, pieces }: { id: string; nav: Nav; 
   const commencer = () => { setMode('remplir'); if (!Object.keys(v).length) setV({ date: jourLocal(), ...(l.emetteur !== 'contribuable' ? { [cs.includes('agent') ? 'agent' : 'signataire']: agentCourant() ? nomAgent() : '' } : {}) }); };
   /** Lettre neuve, aux informations du dossier demandé. */
   const depuis = (d: Dossier) => {
-    const s = { ...duDossier(d), ...(pieces?.length ? { pieces: pieces.map((p) => '- ' + p).join('\n') } : {}), date: jourLocal(), ...(l.emetteur !== 'contribuable' ? { [cs.includes('agent') ? 'agent' : 'signataire']: agentCourant() ? nomAgent() : '' } : {}) } as Record<string, string>;
+    const s = { ...duDossier(d), ...(pieces?.length ? { pieces: pieces.map((p) => '- ' + p).join('\n') } : {}), ...champs, date: jourLocal(), ...(l.emetteur !== 'contribuable' ? { [cs.includes('agent') ? 'agent' : 'signataire']: agentCourant() ? nomAgent() : '' } : {}) } as Record<string, string>;
     setV(Object.fromEntries(cs.filter((c) => s[c]).map((c) => [c, s[c]]))); setAutre(null); setMode('remplir');
   };
   // Une saisie déjà commencée n'est jamais remplacée sans l'accord de l'agent.

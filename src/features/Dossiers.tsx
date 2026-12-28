@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { declarerSaisie } from '../state/attente';
 import { confirmer, informer } from '../ui/dialogue';
-import { listerDossiers, nouveauDossier, sauverDossier, supprimerDossier, type Dossier, type Parametres } from '../state/store';
+import { taux, listerDossiers, nouveauDossier, sauverDossier, supprimerDossier, type Dossier, type Parametres } from '../state/store';
 import { Alerte, Card, Tabs } from '../ui/kit';
 import { fmt } from '../engine/num';
 import { activite, anomalies, aRedresser, avancement, court, synthese } from '../state/synthese';
@@ -14,6 +14,8 @@ import type { Cible, Marques } from '../engine/copilote';
 import { lireMarques, marquerConseil, reafficher } from '../state/copilote';
 import { OngletIdentification, OngletProcedure } from './dossier/Identification';
 import { OngletCSP } from './dossier/CSP';
+import { aExpliquer, detecter } from '../engine/ecarts';
+import { OngletEcarts } from './dossier/Ecarts';
 import { OngletBalance } from './dossier/Balance';
 import { OngletSurPlace } from './dossier/SurPlace';
 import { OngletChefs } from './dossier/Chefs';
@@ -22,7 +24,7 @@ import { OngletControle } from './dossier/Controle';
 import { OngletPieces } from './dossier/Pieces';
 import { OngletRapport } from './dossier/Rapport';
 
-type Ong = 'ident' | 'pieces' | 'controle' | 'proc' | 'csp' | 'balance' | 'place' | 'chefs' | 'avis' | 'rapport';
+type Ong = 'ident' | 'pieces' | 'controle' | 'proc' | 'csp' | 'balance' | 'ecarts' | 'place' | 'chefs' | 'avis' | 'rapport';
 
 const ACTES = { cree: { l: 'Dossier créé', i: 'dossiers' }, modifie: { l: 'Dossier modifié', i: 'dossiers' }, piece: { l: 'Pièce ajoutée', i: 'guide' }, controle: { l: 'Contrôle enregistré', i: 'calculs' } } as const;
 const montant = (v: number) => { const c = court(v); return fmt(c.v, c.d) + c.s; };
@@ -34,8 +36,8 @@ function Avance({ d }: { d: Dossier }) {
 }
 
 /** Écran quitté vers la bibliothèque : l'agenda, ou un dossier (vide : la liste). */
-export type Depart = { vue: VueAgenda } | { dossier: string };
-export interface LettreDemandee { id: string; dossier: string; pieces?: string[] }
+export type Depart = { vue: VueAgenda } | { dossier: string; /** Onglet à rouvrir au retour. */ cible?: Cible };
+export interface LettreDemandee { id: string; dossier: string; pieces?: string[]; champs?: Record<string, string> }
 
 export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { params: Parametres; annonce?: ReactNode; depart?: Depart; onArticle: (base: string, de: Depart) => void; onLettre: (l: LettreDemandee, de: Depart) => void }) {
   const [liste, setListe] = useState<Dossier[] | null>(null);
@@ -48,7 +50,7 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
   const ouvrir = (d: Dossier, vers?: Cible) => { setCible(vers); setCourant(d); };
   const charger = () => listerDossiers().then((l) => {
     const d = l.find((x) => x.id === aRouvrir.current); aRouvrir.current = '';
-    if (d) ouvrir(d);
+    if (d) ouvrir(d, depart && 'dossier' in depart ? depart.cible : undefined);
     setListe(l);
   });
   useEffect(() => {
@@ -73,7 +75,7 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
   const marquer = (p: Promise<Marques>) => p.then(setMarques).catch(() => informer('L’enregistrement a échoué. Rien n’a été changé : réessayez.'));
   const suiviDe = new Map(suivis.map((x) => [x.d.id, x]));
 
-  if (courant) return <DossierVue initial={courant} cible={cible} params={params} agenda={agenda} marques={marques} onMarque={(c, m) => marquer(marquerConseil(c, m))} onReafficher={() => marquer(reafficher(courant.id))} onArticle={(b) => onArticle(b, { dossier: courant.id })} onLettre={(l) => onLettre(l, { dossier: courant.id })} onFermer={() => { setCourant(null); charger(); }} />;
+  if (courant) return <DossierVue initial={courant} cible={cible} params={params} agenda={agenda} marques={marques} onMarque={(c, m) => marquer(marquerConseil(c, m))} onReafficher={() => marquer(reafficher(courant.id))} onArticle={(b, c) => onArticle(b, { dossier: courant.id, cible: c })} onLettre={(l, c) => onLettre(l, { dossier: courant.id, cible: c })} onFermer={() => { setCourant(null); charger(); }} />;
   if (vueAgenda) return agenda && liste ? <AgendaVue agenda={agenda} dossiers={liste} vue={vueAgenda} setVue={setVueAgenda} onAgenda={setAgenda} onFermer={() => { setVueAgenda(null); window.scrollTo(0, 0); }} onDossier={(d) => { setVueAgenda(null); ouvrir(d); }} onArticle={(b, vue) => onArticle(b, { vue })} /> : <p>Chargement…</p>;
   const quand = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
   const recents = liste && liste.length > 5 ? liste.slice(0, 5) : [];
@@ -83,7 +85,7 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
       {annonce}
       <div className={suivis.length ? 'cp-2' : undefined}>
       <Aujourdhui suivis={suivis} onArticle={(b) => onArticle(b, { dossier: '' })} onMarque={(c, m) => marquer(marquerConseil(c, m))}
-        onAller={(d, v) => ('lettre' in v ? onLettre({ id: v.lettre, pieces: v.pieces, dossier: d.id }, { dossier: '' }) : ouvrir(d, v))} />
+        onAller={(d, v) => ('lettre' in v ? onLettre({ id: v.lettre, pieces: v.pieces, champs: v.champs, dossier: d.id }, { dossier: '' }) : ouvrir(d, v))} />
       <div>
       {agenda && liste && <RappelAgenda agenda={agenda} dossiers={liste} onOuvrir={() => { setVueAgenda({ v: 'liste' }); window.scrollTo(0, 0); }} />}
       <div className="row between wrap gap">
@@ -126,7 +128,7 @@ export const libType = (t: Dossier['typeControle']) =>
 
 function DossierVue({ initial, cible, params, agenda, marques, onMarque, onReafficher, onArticle, onLettre, onFermer }: {
   initial: Dossier; cible?: Cible; params: Parametres; agenda: Agenda | null; marques: Marques | null; onMarque: (cle: string, m: 'fait' | 'masque') => void; onReafficher: () => void;
-  onArticle: (base: string) => void; onLettre: (l: LettreDemandee) => void; onFermer: () => void;
+  onArticle: (base: string, retour?: Cible) => void; onLettre: (l: LettreDemandee, retour?: Cible) => void; onFermer: () => void;
 }) {
   const [d, setD] = useState<Dossier>(initial);
   // Écran demandé par un conseil ; `n` remonte l'onglet quand on redemande le même.
@@ -161,10 +163,12 @@ function DossierVue({ initial, cible, params, agenda, marques, onMarque, onReaff
   };
 
   const suivi = useMemo(() => marques && agenda && suivre(d, params, agenda.ajouts, marques), [d, params, agenda, marques]);
+  const nbEcarts = useMemo(() => aExpliquer(detecter(d, (id) => taux(params, id)).ecarts, d).length, [d, params]);
   /** Quitte le dossier seulement si la saisie est bien enregistrée. */
   const quitter = async (f: () => void) => { await enregistrer(); if (!enAttente.current) f(); };
+  const retour: Cible | undefined = ong === 'ecarts' ? { onglet: 'ecarts' } : undefined;
   const aller = (v: Cible) => {
-    if ('lettre' in v) { void quitter(() => onLettre({ id: v.lettre, pieces: v.pieces, dossier: d.id })); return; }
+    if ('lettre' in v) { void quitter(() => onLettre({ id: v.lettre, pieces: v.pieces, champs: v.champs, dossier: d.id }, retour)); return; }
     setVers((x) => ({ c: v, n: x.n + 1 })); setOng(v.onglet); setCarte(false);
     window.setTimeout(() => { const e = onglets.current; if (e) window.scrollTo(0, Math.max(0, e.getBoundingClientRect().top + window.scrollY - 90)); }, 30);
   };
@@ -180,7 +184,7 @@ function DossierVue({ initial, cible, params, agenda, marques, onMarque, onReaff
       <div ref={onglets} />
       <Tabs value={ong} onChange={(o) => { setVers((x) => ({ c: undefined, n: x.n })); setOng(o); setCarte(false); }} tabs={[
         { v: 'ident', l: 'Contribuable' }, { v: 'pieces', l: `Pièces et données (${d.pieces.length})` }, { v: 'controle', l: 'Contrôle guidé' },
-        { v: 'proc', l: 'Procédure' }, { v: 'csp', l: 'Contrôle sur pièces' }, { v: 'balance', l: 'Balance' },
+        { v: 'proc', l: 'Procédure' }, { v: 'csp', l: 'Contrôle sur pièces' }, { v: 'balance', l: 'Balance' }, { v: 'ecarts', l: nbEcarts ? `Écarts (${nbEcarts})` : 'Écarts' },
         { v: 'place', l: 'Sur place' }, { v: 'chefs', l: `Redressements (${d.chefs.length})` }, { v: 'avis', l: 'Avis' }, { v: 'rapport', l: 'Rapport' }]} />
       {ong === 'ident' && <OngletIdentification d={d} maj={maj} params={params} />}
       {ong === 'pieces' && <OngletPieces d={d} maj={maj} />}
@@ -189,8 +193,9 @@ function DossierVue({ initial, cible, params, agenda, marques, onMarque, onReaff
       {ong === 'proc' && <OngletProcedure d={d} maj={maj} params={params} />}
       {ong === 'csp' && <OngletCSP d={d} maj={maj} params={params} />}
       {ong === 'balance' && <OngletBalance d={d} maj={maj} />}
+      {ong === 'ecarts' && <OngletEcarts d={d} maj={maj} params={params} onAller={aller} onArticle={(b) => void quitter(() => onArticle(b, retour))} />}
       {ong === 'place' && <OngletSurPlace d={d} maj={maj} />}
-      {ong === 'chefs' && <OngletChefs d={d} maj={maj} params={params} />}
+      {ong === 'chefs' && <OngletChefs key={vers.n} depart={vers.c?.chef} d={d} maj={maj} params={params} />}
       {ong === 'avis' && <OngletAvis key={vers.n} reponse={vers.c?.reponse} d={d} maj={maj} params={params} />}
       <Card title="Supprimer le dossier">
         <button className="btn danger small" onClick={async () => {

@@ -81,6 +81,12 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 
 `src/knowledge/biblio/` : `catalogue.ts` (documents, liens officiels, services en ligne), `procedures.ts`, `lettres.ts`, `declarations.ts`. Un document non publié par son auteur porte `prive: true` et n’a jamais d’adresse : l’utilisateur ajoute son exemplaire. `src/state/biblio.ts` chiffre les fichiers ajoutés et lit les paquets. `src/state/rechercheWeb.ts` interroge le site de la DGI au clic seulement, refuse un Numéro Impôt et n’accepte que des adresses https de `dgi.gouv.cd` (seule adresse ajoutée à `connect-src`). Ne placez jamais de document interne ou de cours dans le dépôt public.
 
+## Écarts (10.3)
+
+- `src/engine/ecarts.ts` : règles pures. `detecter` compare les contrôles guidés et la balance d'un dossier ; il rend les écarts, les comparaisons sans écart et celles qui sont impossibles, avec le motif. Aucun chiffre n'est estimé et seul l'arrondi au franc est toléré.
+- `src/features/dossier/Ecarts.tsx` : liste et détail. Le suivi (`dossier.ecarts`) garde la signature des chiffres : une note ou un redressement ne vaut plus si les chiffres changent.
+- La balance porte son exercice (`balance.exercice`) ; à défaut, l'année du dossier quand il n'en couvre qu'une.
+
 ## Copilote (10.2)
 
 - `src/engine/copilote.ts` : règles pures. `analyser` donne les conseils d'un dossier dans l'ordre et les points qui restent avant l'avis ; `situation` retire ceux que l'agent a traités ou masqués ; `trier` prépare « Aujourd'hui ».

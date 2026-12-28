@@ -73,7 +73,7 @@ export function Documents({ pile, setPile, onArticle, onQuestion, onPlein, onExt
           {'id' in vue && vue.v !== 'lire' && <button type="button" className="btn small" aria-pressed={favs.includes(cle)} onClick={() => favori(cle)}>{favs.includes(cle) ? '★ Favori' : '☆ Favori'}</button>}</div>
         {vue.v === 'cat' && <Rayon key={vue.cat} cat={vue.cat} miens={miens} aller={aller} />}
         {vue.v === 'procedure' && <ProcedureVue key={vue.id} id={vue.id} nav={nav} />}
-        {vue.v === 'lettre' && <LettreVue key={vue.id} id={vue.id} dossier={vue.dossier} pieces={vue.pieces} nav={nav} />}
+        {vue.v === 'lettre' && <LettreVue key={vue.id} id={vue.id} dossier={vue.dossier} pieces={vue.pieces} champs={vue.champs} nav={nav} />}
         {vue.v === 'declaration' && <DeclarationVue key={vue.id} id={vue.id} nav={nav} />}
         {vue.v === 'doc' && <DocVue key={vue.id} id={vue.id} mien={miens.find((m) => m.id === vue.id)} aller={aller} onPlein={onPlein} onExtraits={onExtraits} onSuppr={async () => { await supprimerDoc(vue.id); await relire(); if (!CATALOGUE.some((c) => c.id === vue.id)) retour(); }} />}
         {vue.v === 'lire' && <Lire d={miens.find((m) => m.id === vue.id)} />}

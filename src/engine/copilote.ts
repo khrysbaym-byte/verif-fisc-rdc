@@ -5,12 +5,13 @@ import { AVIS_REDRESSEMENT, finDuDelai, jj, joursEntre, type Ajout } from './age
 import { IMPOTS } from './avis';
 import { renseigne, type Module, type Resultat } from './controle';
 import { ajouterJours, jourOuvrableSuivant } from './dates';
+import { francs, signature, type Ecart } from './ecarts';
 import type { Constat } from './procedure';
 
 export const ETAPES = ['Préparer', 'Contrôler', 'Notifier', 'Répondre', 'Recouvrer'] as const;
-export type OngletDossier = 'ident' | 'pieces' | 'controle' | 'proc' | 'chefs' | 'avis';
+export type OngletDossier = 'ident' | 'pieces' | 'controle' | 'proc' | 'chefs' | 'avis' | 'ecarts' | 'balance';
 /** Où mène un bouton : un onglet du dossier (et un contrôle précis), ou une lettre de la bibliothèque. */
-export type Cible = { onglet: OngletDossier; module?: string; periode?: string; reponse?: boolean } | { lettre: string; pieces?: string[] };
+export type Cible = { onglet: OngletDossier; module?: string; periode?: string; reponse?: boolean; /** Redressement à ouvrir. */ chef?: string } | { lettre: string; pieces?: string[]; champs?: Record<string, string> };
 export interface Bouton { l: string; vers: Cible }
 export interface Conseil {
   /** Règle et situation : un conseil masqué revient si la situation change. */ cle: string;
@@ -38,7 +39,7 @@ const liste = (l: string[], max = 3) => (l.length > max ? `${l.slice(0, max).joi
 /** Contrôle réellement commencé : au moins une donnée saisie. */
 export const commence = (valeurs: Record<string, unknown>) => Object.keys(valeurs).some((k) => renseigne(valeurs as never, k));
 
-export function analyser(d: Dossier, controles: ControleFait[], constats: Constat[], jour: string, total: number, ajouts: Ajout[] = []): Analyse {
+export function analyser(d: Dossier, controles: ControleFait[], constats: Constat[], jour: string, total: number, ajouts: Ajout[] = [], ecarts: Ecart[] = []): Analyse {
   const conseils: Conseil[] = [], points: Point[] = [];
   const dire = (regle: string, situation: string, c: Omit<Conseil, 'cle' | 'regle'>) => conseils.push({ ...c, regle, cle: `${d.id}|${regle}|${situation}` });
   const rep = d.reponseContribuable ?? { ref: '', date: '' };
@@ -112,6 +113,12 @@ export function analyser(d: Dossier, controles: ControleFait[], constats: Consta
   }
 
   if (!controles.length && !d.chefs.length) dire('commencer', d.impotsControles.join(), { etape: 1, urgence: 2, titre: 'Commencer le contrôle', raison: d.impotsControles.length ? `Aucune déclaration n’est encore contrôlée. Impôts prévus : ${liste(d.impotsControles, 5)}.` : 'Aucune déclaration n’est encore contrôlée.', bases: [], source: 'données du dossier', action: { l: 'Ouvrir le contrôle guidé', vers: { onglet: 'controle' } } });
+
+  if (ecarts.length) {
+    const e = ecarts[0], b: Bouton = { l: 'Voir les écarts', vers: { onglet: 'ecarts' } };
+    dire('ecarts', ecarts.map((x) => x.cle + signature(x)).join(), { etape: 1, urgence: 2, titre: `Expliquer ${pl(ecarts.length, 'écart', 'écarts')}`, raison: `${ecarts.length > 1 ? 'Le plus grand' : 'À vérifier'} : ${e.titre}, ${francs(e.montant)} FC${e.exercice ? `, exercice ${e.exercice}` : ''}. Un écart n’est pas une fraude.`, bases: [], source: e.source, action: b, fait: 'Explications demandées' });
+    points.push({ id: 'ecarts', grave: false, texte: pl(ecarts.length, 'écart à expliquer', 'écarts à expliquer'), detail: e.titre, bouton: { ...b, l: 'Voir' } });
+  }
 
   const pieces = new Map<string, { nom: string; ou: string[]; textes: boolean; impot: string }>();
   const aReprendre: { c: Resultat['chefs'][number]; x: ControleFait }[] = [];

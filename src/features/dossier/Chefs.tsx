@@ -8,9 +8,9 @@ import { Alerte, Card, Num, Sel, Txt, money } from '../../ui/kit';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
-export function OngletChefs({ d, maj }: P) {
+export function OngletChefs({ d, maj, depart }: P & { depart?: string }) {
   const impots = impotsPour(d.regime, d.chefs.map((c) => c.impot));
-  const [ouvert, setOuvert] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState<string | null>(depart ?? null);
   const exDefaut = d.periodeFin ? d.periodeFin.slice(0, 4) : '';
 
   function ajouter() {
