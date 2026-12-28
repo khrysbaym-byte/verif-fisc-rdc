@@ -12,6 +12,8 @@ import { piecesEffectives, modifTaux, tauxOrigine } from '../../knowledge/config
 import { TAUX } from '../../knowledge/rates';
 import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
+import type { SaisieTVA } from '../../engine/saisieTVA';
+import { SaisieAssistee } from './SaisieAssistee';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean; /** Contrôle à ouvrir d'emblée. */ depart?: { module?: string; periode?: string } };
 
@@ -54,6 +56,14 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
     // mise à jour fonctionnelle : évite qu'une saisie validée au blur soit écrasée par la saisie suivante
     maj((cur) => ({ controles: { ...cur.controles, [cle]: { module: id, periode: per, valeurs: { ...(cur.controles[cle]?.valeurs ?? {}), [k]: typeof x === 'function' ? x(cur.controles[cle]?.valeurs?.[k]) : x }, maj: new Date().toISOString() } } }));
   };
+  // Saisie assistée : toutes les cases d'un coup, sans toucher aux autres données du contrôle.
+  const [assistee, setAssistee] = useState(''), [gardee, setGardee] = useState('');
+  const garder = (s: SaisieTVA) => {
+    if (!mod) return;
+    const id = mod.id;
+    maj((cur) => ({ controles: { ...cur.controles, [cle]: { module: id, periode: per, valeurs: { ...(cur.controles[cle]?.valeurs ?? {}), ...s }, maj: new Date().toISOString() } } }));
+    setAssistee(''); setGardee(cle);
+  };
   const res = useMemo(() => (mod ? executer(mod, per, valeurs, d, params) : null), [mod, per, valeurs, d, params]);
   const enregistres = Object.values(d.controles).sort((a, b) => (a.periode + a.module).localeCompare(b.periode + b.module));
 
@@ -79,6 +89,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
     informer((faits ? faits + '.' : prets.length ? 'Ces chefs figurent déjà dans le dossier, avec les mêmes montants.' : '') + avecDevise);
   }
 
+  if (assistee && assistee === cle) return <SaisieAssistee periode={per} avant={valeurs} onFin={garder} onQuitter={() => setAssistee('')} />;
   return (
     <>
       <Card title="1. Impôt et période">
@@ -117,6 +128,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
       {mod && res && (
         <>
           <Card title="2. Données requises (déclaration, comptabilité, contrôle)">
+            {mod.id === 'TVA' && <><button type="button" className="btn primary sa-o" onClick={() => { setGardee(''); setAssistee(cle); }}>📄 Saisir avec la déclaration sous les yeux</button>{gardee === cle && <Alerte niveau="ok">Montants de la déclaration enregistrés.</Alerte>}</>}
             {res.manquantes.length > 0 && <Alerte niveau="alerte">À compléter : {res.manquantes.join(' ; ')}.</Alerte>}
             {(['declaration', 'comptabilite', 'controle'] as const).map((g) => {
               const cs = mod.champs.filter((c) => c.groupe === g);

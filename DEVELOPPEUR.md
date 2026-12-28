@@ -81,6 +81,12 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 
 `src/knowledge/biblio/` : `catalogue.ts` (documents, liens officiels, services en ligne), `procedures.ts`, `lettres.ts`, `declarations.ts`. Un document non publié par son auteur porte `prive: true` et n’a jamais d’adresse : l’utilisateur ajoute son exemplaire. `src/state/biblio.ts` chiffre les fichiers ajoutés et lit les paquets. `src/state/rechercheWeb.ts` interroge le site de la DGI au clic seulement, refuse un Numéro Impôt et n’accepte que des adresses https de `dgi.gouv.cd` (seule adresse ajoutée à `connect-src`). Ne placez jamais de document interne ou de cours dans le dépôt public.
 
+## Saisie assistée et assistant du dossier (10.5)
+
+- `src/engine/saisieTVA.ts` : ordre des cases, vérification du calcul imprimé (`calculDeclTVA`), montants qui seraient remplacés. `src/features/dossier/SaisieAssistee.tsx` : le document (photo ou PDF) reste en mémoire, il n'est ni enregistré ni envoyé. Aucune lecture automatique : un essai sur des déclarations manuscrites n'a donné aucun montant juste.
+- `src/engine/assistant.ts` : `comprendre` rend une demande sûre, un choix (question ambiguë ou mot inattendu) ou rien ; `repondre` compose la réponse à partir du copilote, de l'agenda, des écarts et de l'avis. Pour un nouvel acte ajouté aux procédures, compléter `ACTES` et `CONNUS` : un test échoue tant que l'acte n'est pas compris.
+- `src/features/dossier/Assistant.tsx` : onglet « Assistant ». Les questions ne sont pas gardées.
+
 ## Bilan pour le chef (10.4)
 
 - `src/state/bilan.ts` : `bilanDossier` et `bilanMois` rassemblent les saisies (étape du copilote, avis, écarts, pièces, agenda). Les étapes et les montants sont ceux du jour : l'état passé d'un dossier n'est pas gardé. Le message et les dossiers retirés de chaque mois sont dans l'entrée chiffrée `bilan`.

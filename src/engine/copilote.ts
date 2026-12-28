@@ -6,12 +6,13 @@ import { IMPOTS } from './avis';
 import { renseigne, type Module, type Resultat } from './controle';
 import { ajouterJours, jourOuvrableSuivant } from './dates';
 import { francs, signature, type Ecart } from './ecarts';
+import type { Demande } from './assistant';
 import type { Constat } from './procedure';
 
 export const ETAPES = ['Préparer', 'Contrôler', 'Notifier', 'Répondre', 'Recouvrer'] as const;
-export type OngletDossier = 'ident' | 'pieces' | 'controle' | 'proc' | 'chefs' | 'avis' | 'ecarts' | 'balance';
+export type OngletDossier = 'ident' | 'pieces' | 'controle' | 'proc' | 'chefs' | 'avis' | 'ecarts' | 'balance' | 'assistant';
 /** Où mène un bouton : un onglet du dossier (et un contrôle précis), ou une lettre de la bibliothèque. */
-export type Cible = { onglet: OngletDossier; module?: string; periode?: string; reponse?: boolean; /** Redressement à ouvrir. */ chef?: string } | { lettre: string; pieces?: string[]; champs?: Record<string, string> };
+export type Cible = { onglet: OngletDossier; module?: string; periode?: string; reponse?: boolean; /** Redressement à ouvrir. */ chef?: string; /** Question à reposer à l'assistant. */ demande?: Demande } | { lettre: string; pieces?: string[]; champs?: Record<string, string> };
 export interface Bouton { l: string; vers: Cible }
 export interface Conseil {
   /** Règle et situation : un conseil masqué revient si la situation change. */ cle: string;
