@@ -34,6 +34,8 @@ export interface Progression {
   defis: Record<string, Stat>;
   /** Questions manquées récemment (identifiants), pour « À retravailler ». */
   ratees: string[];
+  /** Réponses données depuis un dossier : à part, elles ne comptent ni dans les points, ni dans les performances, ni dans le classement. */
+  travail?: Partial<Record<Matiere, Stat>>;
 }
 
 export const PROGRESSION_VIDE = (): Progression => ({ v: 1, points: 0, stats: {}, historique: [], vues: [], jours: [], defis: {}, ratees: [] });
@@ -78,6 +80,18 @@ export function enregistrerReponse(p: Progression, q: Question, ok: boolean, mai
     jours: p.jours.includes(j) ? p.jours : [...p.jours, j].slice(-400),
     ratees,
   };
+}
+
+/** Réponse donnée depuis un dossier : ni points, ni série, ni historique. Seulement ce qui sert à choisir les prochaines questions. */
+export function enregistrerReponseDossier(p: Progression, q: Question, ok: boolean): Progression {
+  const { vues, ratees } = enregistrerReponse(p, q, ok);
+  const s = p.travail?.[q.matiere] ?? { ok: 0, total: 0 };
+  return { ...p, vues, ratees, travail: { ...p.travail, [q.matiere]: { ok: s.ok + (ok ? 1 : 0), total: s.total + 1 } } };
+}
+/** Quiz et dossiers réunis : pour « Vos points à revoir » seulement. */
+export function statTravail(p: Progression, m: Matiere): Stat {
+  const a = statMatiere(p, m), b = p.travail?.[m];
+  return { ok: a.ok + (b?.ok ?? 0), total: a.total + (b?.total ?? 0) };
 }
 
 export function enregistrerSession(p: Progression, s: Session, bonus = 0): Progression {
@@ -174,5 +188,10 @@ export async function lireProgression(): Promise<Progression> {
 export async function sauverProgression(p: Progression): Promise<void> {
   try { await ecrire(CLE, p); } catch { /* coffre verrouillé : rien n'est écrit */ }
 }
+
+// Questions proposées après un contrôle : choix de l'agent, dans son coffre.
+const CLE_QUESTIONS = 'apprentissage.questions';
+export async function questionsProposees(): Promise<boolean> { try { return (await lire<boolean>(CLE_QUESTIONS)) !== false; } catch { return false; } }
+export async function proposerQuestions(oui: boolean): Promise<void> { await ecrire(CLE_QUESTIONS, oui); }
 
 export const nomMatiere = (m: Matiere) => MATIERES[m];

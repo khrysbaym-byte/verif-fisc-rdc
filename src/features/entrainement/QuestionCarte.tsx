@@ -67,8 +67,8 @@ export function FicheRef({ q }: { q: Question }) {
  * `auto` : après « Vérifier », compte à rebours de 40 s puis question suivante (bouton « Rester »).
  * Temps de réponse : 1 min 30 par question (par étape pour un dossier) ; à zéro, la question compte comme sans réponse.
  */
-export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuivante }: {
-  q: Question; rang: number; total: number; differe?: boolean; auto?: boolean;
+export function QuestionCarte({ q, rang, total, differe, auto, libre, onRepondu, onSuivante }: {
+  q: Question; rang: number; total: number; differe?: boolean; auto?: boolean; /** Depuis un dossier : ni chronomètre, ni son, ni points. */ libre?: boolean;
   onRepondu: (ok: boolean, reponse: string) => void; onSuivante: () => void;
 }) {
   const [choix, setChoix] = useState<number | null>(null);
@@ -96,7 +96,7 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
   const nbSaisies = q.etapes?.length ?? 1;
   const pret = aChoix ? choix !== null : Array.from({ length: nbSaisies }, (_, i) => Number.isFinite(parseReponse(saisie[i] ?? ''))).every(Boolean);
 
-  const tempsRestant = useCompte(finA, !verifie, () => {
+  const tempsRestant = useCompte(libre ? null : finA, !verifie, () => {
     if (verifie) return;
     setExpire(true); setOk(false); setVerifie(true); onRepondu(false, '');
     if (differe) onSuivante();
@@ -109,7 +109,7 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
     else if (q.etapes) { res = q.etapes.every((_, i) => corriger(q, saisie[i] ?? '', i)); rep = saisie.join(' | '); }
     else { res = corriger(q, saisie[0] ?? ''); rep = saisie[0] ?? ''; }
     setOk(res); setVerifie(true); onRepondu(res, rep);
-    if (!differe) jouerResultat(res);
+    if (!differe && !libre) jouerResultat(res);
     if (differe) onSuivante();
   };
 
@@ -118,8 +118,8 @@ export function QuestionCarte({ q, rang, total, differe, auto, onRepondu, onSuiv
     <div className={'card q-carte' + (corrVisible ? (ok ? ' q-juste' : ' q-faux') : '')}>
       <div className="row between gap">
         <span className="tiny muted">{total ? `Question ${rang} sur ${total}` : `Question ${rang} (série continue)`}</span>
-        {!verifie && <Anneau reste={tempsRestant} total={duree} />}
-        {corrVisible && ok && <span className="q-points">+{pointsQuestion(q)}</span>}
+        {!verifie && !libre && <Anneau reste={tempsRestant} total={duree} />}
+        {corrVisible && ok && !libre && <span className="q-points">+{pointsQuestion(q)}</span>}
       </div>
       {total > 0 && <div className="ent-prog clair" style={{ margin: '4px 0 8px' }}><i style={{ width: `${(100 * rang) / total}%`, background: 'var(--pri2)' }} /></div>}
       <BadgesQ q={q} />

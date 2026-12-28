@@ -195,7 +195,7 @@ function DossierVue({ initial, cible, params, agenda, marques, onAgenda, onMarqu
       {ong === 'ident' && <OngletIdentification d={d} maj={maj} params={params} />}
       {ong === 'assistant' && (suivi && agenda ? <OngletAssistant key={vers.n} depart={vers.c?.demande} d={d} suivi={suivi} agenda={agenda} params={params} onAgenda={onAgenda} onAller={aller} onArticle={(b, demande) => void quitter(() => onArticle(b, { onglet: 'assistant', demande }))} /> : <p>Chargement…</p>)}
       {ong === 'pieces' && <OngletPieces d={d} maj={maj} />}
-      {ong === 'controle' && <OngletControle key={vers.n} depart={vers.c} d={d} maj={maj} params={params} />}
+      {ong === 'controle' && <OngletControle key={vers.n} depart={vers.c} d={d} maj={maj} params={params} onArticle={(b, module, periode) => void quitter(() => onArticle(b, { onglet: 'controle', module, periode }))} />}
       {ong === 'rapport' && suivi && agenda && <BilanDuDossier suivi={suivi} params={params} agenda={agenda} maj={maj} />}
       {ong === 'rapport' && <OngletRapport d={d} maj={maj} params={params} />}
       {ong === 'proc' && <OngletProcedure d={d} maj={maj} params={params} />}

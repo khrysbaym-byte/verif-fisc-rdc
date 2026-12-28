@@ -81,6 +81,13 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 
 `src/knowledge/biblio/` : `catalogue.ts` (documents, liens officiels, services en ligne), `procedures.ts`, `lettres.ts`, `declarations.ts`. Un document non publié par son auteur porte `prive: true` et n’a jamais d’adresse : l’utilisateur ajoute son exemplaire. `src/state/biblio.ts` chiffre les fichiers ajoutés et lit les paquets. `src/state/rechercheWeb.ts` interroge le site de la DGI au clic seulement, refuse un Numéro Impôt et n’accepte que des adresses https de `dgi.gouv.cd` (seule adresse ajoutée à `connect-src`). Ne placez jamais de document interne ou de cours dans le dépôt public.
 
+## Apprentissage lié au travail (10.6)
+
+- `src/knowledge/quiz/liens.ts` : manquement d'un contrôle → identifiants de questions existantes, matières d'un contrôle, fiche d'une matière. Un nouveau manquement s'y ajoute ; sans lien, les questions portent sur l'impôt.
+- `src/engine/apprentissage.ts` : choix pur des questions (régime et dates des taux compatibles avec la période, valeurs modifiées exclues) et des sujets à revoir.
+- `src/features/entrainement/QuestionsDuDossier.tsx` et `PointsARevoir.tsx` : écrans. La série en cours est en mémoire seulement.
+- Les réponses données dans un dossier vont dans `progression.travail`, à part : ni points, ni performances, ni historique envoyé au classement. Rien du dossier n'y est écrit.
+
 ## Saisie assistée et assistant du dossier (10.5)
 
 - `src/engine/saisieTVA.ts` : ordre des cases, vérification du calcul imprimé (`calculDeclTVA`), montants qui seraient remplacés. `src/features/dossier/SaisieAssistee.tsx` : le document (photo ou PDF) reste en mémoire, il n'est ni enregistré ni envoyé. Aucune lecture automatique : un essai sur des déclarations manuscrites n'a donné aucun montant juste.

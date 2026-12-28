@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { proposerQuestions, questionsProposees } from './progression';
 import { confirmer, telecharger } from '../ui/dialogue';
 import { TAUX, type Taux } from '../knowledge/rates';
 import { lireParametres, sauverParametres, type Parametres } from '../state/store';
@@ -29,6 +30,8 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
   const [nouv, setNouv] = useState('');
   const [filtre, setFiltre] = useState('');
   const [calmes, setCalmes] = useState(calme());
+  const [questions, setQuestions] = useState(true);
+  useEffect(() => { void questionsProposees().then(setQuestions); }, []);
 
   async function maj(p: Parametres) {
     onChange(p);
@@ -110,6 +113,12 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
         </div>
         <p className="tiny muted">« Calmes » arrête la carte et les mouvements : utile si le téléphone ralentit ou pour ménager la batterie. Ce choix vaut pour tout l’appareil.</p>
         <p className="tiny muted">Carte des provinces : geoBoundaries, © contributeurs OpenStreetMap, licence ODbL. Police : Cooper Hewitt, licence OFL.</p>
+      </Pli>
+      <Pli icone="🎓" titre="Questions après un contrôle" resume={questions ? 'Proposées, facultatives' : 'Non proposées'}>
+        <div className="row gap wrap">
+          {([[true, 'Proposer'], [false, 'Ne pas proposer']] as const).map(([v, l]) => <button key={l} className={'btn' + (questions === v ? ' primary' : '')} aria-pressed={questions === v} onClick={() => void proposerQuestions(v).then(() => setQuestions(v))}>{l}</button>)}
+        </div>
+        <p className="tiny muted">Dans un dossier, trois questions facultatives sont proposées sous le verdict d’un contrôle terminé. Les réponses restent sur cet appareil et ne donnent pas de points.</p>
       </Pli>
       <Pli icone="💾" titre="Sauvegarde chiffrée (.vfisc)" resume="Exporter ou importer vos dossiers">
         <p className="tiny">Le fichier est chiffré (AES-256-GCM, PBKDF2) avec un mot de passe propre à la sauvegarde. Il permet de transférer les dossiers vers un autre appareil.</p>

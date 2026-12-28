@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Dossier, Parametres } from '../../state/store';
 import { Alerte2027 } from '../Reforme2027';
 import { taux } from '../../state/store';
@@ -14,8 +14,9 @@ import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
 import type { SaisieTVA } from '../../engine/saisieTVA';
 import { SaisieAssistee } from './SaisieAssistee';
+import { PropositionQuestions, QuestionsDuDossier, serieOuverte } from '../entrainement/QuestionsDuDossier';
 
-type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean; /** Contrôle à ouvrir d'emblée. */ depart?: { module?: string; periode?: string } };
+type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean; /** Contrôle à ouvrir d'emblée. */ depart?: { module?: string; periode?: string }; /** Lire un article, puis revenir à ce contrôle. */ onArticle?: (base: string, module: string, periode: string) => void };
 
 /** Pastille d'article : affiche le texte officiel (extrait ou résumé) avec sa source. */
 export function Art({ id }: { id: string }) {
@@ -41,7 +42,7 @@ export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, par
 
 const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info', penalites: 'alerte' };
 
-export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
+export function OngletControle({ d, maj, params, horsDossier, depart, onArticle }: P) {
   const annee = (d.periodeFin || d.periodeDebut || aujourdhui()).slice(0, 4);
   const [periode, setPeriode] = useState(depart?.periode ?? annee);
   const [modId, setModId] = useState(depart?.module ?? '');
@@ -89,6 +90,10 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
     informer((faits ? faits + '.' : prets.length ? 'Ces chefs figurent déjà dans le dossier, avec les mêmes montants.' : '') + avecDevise);
   }
 
+  // Questions facultatives après un contrôle terminé.
+  const cleQ = d.id + '|' + cle, [, revoir] = useState(0), carteQ = useRef<HTMLDivElement>(null);
+  const questions = mod && res && !horsDossier ? { cle: cleQ, mod, periode: per, ancien: per.slice(0, 4) < params.dateLoi23053.slice(0, 4), res, modifies: params.overrides } : null;
+  if (questions && serieOuverte(cleQ)) return <QuestionsDuDossier key={cleQ} {...questions} onArticle={onArticle && ((b) => onArticle(b, questions.mod.id, per))} onRetour={() => { revoir((n) => n + 1); window.setTimeout(() => carteQ.current?.scrollIntoView({ block: 'center' }), 60); }} />;
   if (assistee && assistee === cle) return <SaisieAssistee periode={per} avant={valeurs} onFin={garder} onQuitter={() => setAssistee('')} />;
   return (
     <>
@@ -196,6 +201,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
             {res.chefs.length > 0 && !horsDossier && <button className="btn primary" onClick={creerChefs}>Créer {res.chefs.length} chef(s) de redressement → avis</button>}
             <p className="tiny muted">Les pénalités et intérêts sont calculés dans l’onglet Avis à partir des chefs (art. 89). Le verdict reste une proposition : l’agent apprécie les faits et la procédure.</p>
           </Card>
+          {questions && <div ref={carteQ}><PropositionQuestions {...questions} onOuvrir={() => revoir((n) => n + 1)} /></div>}
         </>
       )}
     </>
