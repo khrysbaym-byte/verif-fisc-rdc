@@ -1,11 +1,18 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '10.6.0', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.7.0', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Version 10.7 : quatre nouveaux contrôles dans « Écarts »</h4>
+    <ul className="pts">
+      <li><b>TVA déductible :</b> les déclarations sont comparées au compte 445, sans compter deux fois le crédit reporté.</li>
+      <li><b>Résultat :</b> la balance est comparée au résultat comptable saisi à l’IBP ou à l’IS.</li>
+      <li><b>Stocks et amortissements :</b> le bilan est comparé aux montants passés dans le résultat.</li>
+      <li><b>Sans la donnée, pas de calcul :</b> la comparaison est dite impossible, avec le motif. Vos notes sont gardées.</li>
+    </ul>
     <h4>Version 10.6 : apprendre sur ses dossiers</h4>
     <ul className="pts">
       <li><b>Après un contrôle :</b> trois questions facultatives sur le point relevé, sous le verdict. Le résultat indique l’article à relire.</li>
@@ -93,6 +100,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li>Apprendre sur ses dossiers (version 10.6) : trois questions facultatives après un contrôle, et vos points à revoir dans Quiz.</li><li>Saisie assistée de la TVA : la déclaration reste sous vos yeux et le calcul est vérifié.</li><li>Assistant du dossier : posez une question, la réponse montre sa source.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li>Quatre nouveaux contrôles dans « Écarts » (version 10.7) : TVA déductible, résultat, stocks et amortissements.</li><li>Apprendre sur ses dossiers (version 10.6) : trois questions facultatives après un contrôle, et vos points à revoir dans Quiz.</li><li>Saisie assistée de la TVA : la déclaration reste sous vos yeux et le calcul est vérifié.</li><li>Assistant du dossier : posez une question, la réponse montre sa source.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

@@ -102,7 +102,7 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 
 ## Écarts (10.3)
 
-- `src/engine/ecarts.ts` : règles pures. `detecter` compare les contrôles guidés et la balance d'un dossier ; il rend les écarts, les comparaisons sans écart et celles qui sont impossibles, avec le motif. Aucun chiffre n'est estimé et seul l'arrondi au franc est toléré.
+- `src/engine/ecarts.ts` : règles pures. `detecter` compare les contrôles guidés et la balance d'un dossier ; il rend les écarts, les comparaisons sans écart et celles qui sont impossibles, avec le motif. Aucun chiffre n'est estimé et seul l'arrondi au franc est toléré. Depuis la 10.7 : TVA déductible et compte 445 (hors crédit reporté), résultat avant impôt, stocks (603 et 73), amortissements (28 et 68).
 - `src/features/dossier/Ecarts.tsx` : liste et détail. Le suivi (`dossier.ecarts`) garde la signature des chiffres : une note ou un redressement ne vaut plus si les chiffres changent.
 - La balance porte son exercice (`balance.exercice`) ; à défaut, l'année du dossier quand il n'en couvre qu'une.
 

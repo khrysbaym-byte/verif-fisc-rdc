@@ -1,12 +1,13 @@
 // Détecteur d'écarts : compare les chiffres déjà saisis dans un dossier (contrôle guidé, balance).
 // Un écart est un point à expliquer, jamais une conclusion. Sans donnée complète, la comparaison est dite impossible : rien n'est estimé.
 import type { Dossier } from '../state/store';
-import { controlerBalance, soldePrefixe } from './balance';
+import { controlerBalance, soldePrefixe, type CompteBalance } from './balance';
 import { rapprochementLivraisons } from './ca';
 import { lignes, ln, n, ouiNon, renseigne, type Valeurs } from './controle';
 import { fmt, r2 } from './num';
+import { calculDeclTVA } from './tva';
 
-export type IdEcart = 'ca-tva' | 'ca-balance' | 'salaires' | 'tva-443' | 'caisse' | 'balance';
+export type IdEcart = 'ca-tva' | 'ca-balance' | 'salaires' | 'tva-443' | 'caisse' | 'balance' | 'tva-445' | 'resultat' | 'stocks' | 'amortissements';
 export interface Cote { l: string; v: number }
 export interface LigneCalcul { l: string; v: number }
 export interface Ecart {
@@ -29,6 +30,7 @@ const DOUZE = MOIS.map((_, i) => String(i + 1).padStart(2, '0'));
 export const TITRES: Record<IdEcart, string> = {
   'ca-tva': 'Chiffre d’affaires : {i} et TVA', 'ca-balance': 'Chiffre d’affaires : balance et {i}', salaires: 'Salaires : comptabilité et {i}',
   'tva-443': 'TVA collectée : balance et déclarations', caisse: 'Caisse négative', balance: 'Balance déséquilibrée',
+  'tva-445': 'TVA déductible : déclarations et balance', resultat: 'Résultat : balance et {i}', stocks: 'Stocks : bilan et résultat', amortissements: 'Amortissements : charges et bilan',
 };
 /** Arrondis au franc de chaque déclaration : rien d'autre n'est toléré. */
 const ARRONDI_AN = 1, ARRONDI_12 = 12;
@@ -39,6 +41,34 @@ const etDe = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et $
 export function exerciceBalance(d: Pick<Dossier, 'balance' | 'periodeDebut' | 'periodeFin'>): string {
   const a = d.periodeDebut?.slice(0, 4), b = d.periodeFin?.slice(0, 4), x = d.balance?.exercice ?? (a === b ? a : '');
   return /^20\d\d$/.test(x ?? '') ? x! : '';
+}
+
+const debits = (l: CompteBalance[], p: string[]) => soldePrefixe(l.map((c) => ({ ...c, mvC: 0 })), p, 'mv');
+const ouverture = (l: CompteBalance[], p: string[]) => soldePrefixe(l.map((c) => ({ ...c, sfD: c.siD, sfC: c.siC })), p);
+const aOuverture = (l: CompteBalance[]) => l.some((c) => c.siD || c.siC);
+const declTVA = (v: Valeurs) => calculDeclTVA({ b5: n(v, 'b5'), b9: n(v, 'b9'), d10: n(v, 'd10'), g17: n(v, 'g17'), h18: n(v, 'h18'), h20: n(v, 'h20'), i24: n(v, 'i24') });
+
+/** Crédit de TVA reporté en janvier : déclaration de décembre, sinon compte 4449 à l'ouverture. Absent : inconnu. */
+function creditOuverture(dec: Valeurs | undefined, comptes: CompteBalance[]): number | undefined {
+  if (dec && ouiNon(dec, 'deposee') !== false && renseigne(dec, 'b9') && renseigne(dec, 'g17')) return declTVA(dec).creditReportable;
+  const c = ouverture(comptes, ['4449']);
+  // Un solde d'ouverture au 445 peut être un crédit non viré au 4449 : on ne tranche pas.
+  return c > 0 ? c : aOuverture(comptes) && c === 0 && ouverture(comptes, ['445']) === 0 ? 0 : undefined;
+}
+
+/** TVA déduite des 12 mois sans les crédits reportés. `mois` : mois à compléter, -1 pour décembre précédent. */
+function deductionsNettes(mois: Valeurs[], depart: number | undefined): { net: number; total: number; reports: number } | { motif: string; mois: number } {
+  if (depart === undefined) return { motif: 'le crédit de TVA reporté en janvier n’est pas connu (déclaration de décembre précédent)', mois: -1 };
+  let credit = depart, total = 0, reports = 0;
+  for (const [i, v] of mois.entries()) {
+    if (ouiNon(v, 'deposee') === false) {
+      if (credit > 0) return { motif: `${MOIS[i]} n’est pas déclaré alors qu’un crédit de TVA était à reporter`, mois: i };
+      continue;
+    }
+    if (n(v, 'g17') + ARRONDI_AN < credit) return { motif: `la TVA déductible de ${MOIS[i]} est inférieure au crédit reporté : vérifiez que le total saisi comprend ce crédit`, mois: i };
+    total += n(v, 'g17'); reports += credit; credit = declTVA(v).creditReportable;
+  }
+  return { net: r2(total - reports), total: r2(total), reports: r2(reports) };
 }
 
 export function detecter(d: Dossier, taux: (id: string) => number): Detection {
@@ -158,9 +188,90 @@ export function detecter(d: Dossier, taux: (id: string) => number): Detection {
         pieces: ['Grand livre du compte 443', 'Journal des ventes'],
       }, diff, ARRONDI_12, b9);
     }
+
+    // ---- 5. TVA déduite, sans le crédit reporté, et débits du compte 445 (guide sur pièces : TVA et achats)
+    // Le total déductible de l'imprimé comprend le crédit du mois précédent : on le retire pour ne pas compter deux fois les mêmes achats.
+    const db445 = debits(comptes, ['445']), videsG = DOUZE.filter((_, i) => { const v = tva[i]; return !v || (ouiNon(v, 'deposee') !== false && !(renseigne(v, 'g17') && renseigne(v, 'b9'))); });
+    if (db445 === 0) imp('tva-445', 'aucun montant débité au compte 445 dans la balance', versB);
+    else if (videsG.length) imp('tva-445', `TVA déductible des déclarations : ${manque(videsG)}`, { ...versT, periode: `${an}-${videsG[0]}` });
+    else {
+      const g = deductionsNettes(tva as Valeurs[], creditOuverture(val('TVA', `${Number(an) - 1}-12`), comptes));
+      if ('motif' in g) imp('tva-445', g.motif, { ...versT, periode: g.mois < 0 ? `${Number(an) - 1}-12` : `${an}-${DOUZE[g.mois]}` });
+      else {
+        const diff = r2(g.net - db445), plus = diff > 0;
+        comparer({
+          id: 'tva-445', exercice: an, titre: t('tva-445'), sens: plus ? 'Les déclarations dépassent la balance' : 'La balance dépasse les déclarations', phrase: plus ? 'de plus déduits que dans la balance' : 'de plus dans la balance que déduits',
+          cotes: [{ l: 'TVA déduite sur 12 mois, sans les crédits reportés', v: g.net }, { l: 'Balance, débits de l’année au compte 445', v: db445 }],
+          calcul: [{ l: 'TVA déductible déclarée, 12 mois', v: g.total }, ...(g.reports ? [{ l: 'Moins les crédits reportés d’un mois à l’autre', v: g.reports }] : []), { l: 'Montants débités au compte 445', v: db445 }],
+          pistes: plus ? ['Un crédit reporté différent de celui du mois précédent.', 'Des factures de l’année précédente, déduites cette année.', 'Une TVA déduite sans achat enregistré.']
+            : ['Une TVA non déductible en partie (prorata, dépenses exclues).', 'Des factures reçues en fin d’année, déduites l’année suivante.', 'Des avoirs ou des corrections inscrits au crédit du compte 445.'],
+          bases: [], source: 'Guide du contrôle sur pièces, exploitation des déclarations (TVA et achats)', note: 'Le crédit reporté est calculé à partir de la déclaration du mois précédent.',
+          impot: 'TVA', ...(plus ? { chef: { libelle: 'TVA déduite supérieure à la TVA récupérable comptabilisée', nature: 'impot' as const } } : {}),
+          faits: `Exercice ${an}. TVA déduite sur 12 mois, sans les crédits reportés : ${francs(g.net)} FC. TVA débitée au compte 445 : ${francs(db445)} FC. Écart à expliquer : ${francs(Math.abs(diff))} FC.`,
+          pieces: ['Grand livre du compte 445', 'État détaillé des déductions et factures d’achat'],
+        }, diff, ARRONDI_12, g.net);
+      }
+    }
+
+    // ---- 6. Résultat avant impôt : comptes de gestion et résultat comptable saisi (le compte 89 est l'impôt lui-même)
+    const soldee = soldePrefixe(comptes, ['6']) === 0 && soldePrefixe(comptes, ['7']) === 0;
+    if (soldee) imp('resultat', 'les comptes de charges et de produits sont absents de la balance, ou déjà soldés', versB);
+    else if (!b || !renseigne(b, 'resultatComptable')) imp('resultat', `le résultat comptable avant impôt n’est pas saisi dans le contrôle ${benef}`, ibp);
+    else {
+      const prod = r2(-soldePrefixe(comptes, ['7'])), chg = soldePrefixe(comptes, ['6']), hao = r2(soldePrefixe(comptes, ['89']) - soldePrefixe(comptes, ['8']));
+      const res = r2(prod - chg + hao), rc = n(b, 'resultatComptable'), diff = r2(res - rc), plus = diff > 0;
+      comparer({
+        id: 'resultat', exercice: an, titre: t('resultat'), sens: plus ? 'La balance donne un résultat plus élevé' : 'La balance donne un résultat plus faible', phrase: plus ? `de plus dans la balance que dans le contrôle ${benef}` : `de moins dans la balance que dans le contrôle ${benef}`,
+        cotes: [{ l: 'Résultat avant impôt selon la balance', v: res }, { l: `Résultat comptable saisi, contrôle ${benef}`, v: rc }],
+        calcul: [{ l: 'Produits, classe 7', v: prod }, { l: 'Moins les charges, classe 6', v: chg }, ...(hao ? [{ l: 'Plus ou moins la classe 8, sans l’impôt (compte 89)', v: hao }] : []), { l: 'Résultat avant impôt selon la balance', v: res }, { l: `Résultat comptable saisi, contrôle ${benef}`, v: rc }],
+        pistes: ['Une balance provisoire, avant les dernières écritures.', 'Un résultat saisi après impôt au lieu d’avant impôt.', plus ? 'Des produits omis ou des charges ajoutées dans le compte de résultat.' : 'Des charges de la balance absentes du compte de résultat.'],
+        bases: [], source: 'Guide du contrôle sur pièces, exploitation des déclarations (résultat de l’exercice)', note: 'L’impôt sur le résultat (compte 89) n’est pas compté.',
+        impot: benef, ...(plus ? { chef: { libelle: 'Résultat de la balance supérieur au résultat retenu', nature: 'base' as const } } : {}),
+        faits: `Exercice ${an}. Résultat avant impôt selon la balance : ${francs(res)} FC. Résultat comptable avant impôt présenté : ${francs(rc)} FC. Écart à expliquer : ${francs(Math.abs(diff))} FC.`,
+        pieces: ['Compte de résultat de l’exercice', 'Balance définitive et écritures de clôture'],
+      }, diff, ARRONDI_AN, Math.abs(rc));
+    }
+
+    // ---- 7. Stocks : variation au bilan (31 à 38, valeur brute) et variation en gestion (603 et 73). Sans stock, rien à comparer.
+    const c3 = ['31', '32', '33', '34', '35', '36', '37', '38'], si3 = ouverture(comptes, c3), sf3 = soldePrefixe(comptes, c3), var6 = r2(-soldePrefixe(comptes, ['603'])), var7 = r2(-soldePrefixe(comptes, ['73']));
+    if (si3 || sf3 || var6 || var7) {
+      const bilan = r2(sf3 - si3), gestion = r2(var6 + var7), diff = r2(bilan - gestion), plus = diff > 0;
+      if (soldee) imp('stocks', 'les comptes de charges et de produits sont absents de la balance, ou déjà soldés', versB);
+      else if (Math.abs(diff) > ARRONDI_AN && !aOuverture(comptes)) imp('stocks', 'la balance ne donne pas les soldes d’ouverture', versB);
+      else if (Math.abs(diff) > ARRONDI_AN && !var6 && comptes.some((c) => c.compte === '60') && !comptes.some((c) => /^60./.test(c.compte))) imp('stocks', 'la balance ne détaille pas le compte 603 (variation des stocks)', versB);
+      else comparer({
+        id: 'stocks', exercice: an, titre: t('stocks'), sens: plus ? 'Le bilan varie plus que le résultat' : 'Le résultat varie plus que le bilan', phrase: 'entre la variation des stocks au bilan et celle du résultat',
+        cotes: [{ l: 'Variation des stocks au bilan', v: bilan }, { l: 'Variation des stocks dans le résultat', v: gestion }],
+        calcul: [{ l: 'Stock final, comptes 31 à 38', v: sf3 }, { l: 'Moins le stock initial', v: si3 }, { l: 'Variation au bilan', v: bilan }, ...(var6 ? [{ l: 'Variation des stocks achetés, compte 603', v: var6 }] : []), ...(var7 ? [{ l: 'Variation des stocks produits, compte 73', v: var7 }] : []), { l: 'Variation dans le résultat', v: gestion }],
+        pistes: ['Une balance établie avant l’écriture du stock final.', 'Des stocks entrés par apport, fusion ou reclassement.', plus ? 'Une hausse de stock non passée dans le résultat.' : 'Un stock initial différent du stock final de l’année précédente.'],
+        bases: [], source: 'Guide du contrôle sur place, objectif 03.04 ; SYSCOHADA, comptes 603 et 73', note: 'Ce contrôle ne prouve pas que les quantités sont exactes : rapprochez aussi le stock de l’inventaire physique.',
+        impot: benef, ...(plus ? { chef: { libelle: 'Variation des stocks non comprise dans le résultat', nature: 'base' as const } } : {}),
+        faits: `Exercice ${an}. Variation des stocks au bilan (comptes 31 à 38) : ${francs(bilan)} FC. Variation des stocks dans le résultat (comptes 603 et 73) : ${francs(gestion)} FC. Écart à expliquer : ${francs(Math.abs(diff))} FC.`,
+        pieces: ['Inventaire physique de clôture valorisé', 'Grand livre des comptes de stocks, 603 et 73'],
+      }, diff, ARRONDI_AN, 0);
+    }
+
+    // ---- 8. Dotations (68 et 852) et crédits du compte 28. Les comptes 6811 et 687 de l'ancien plan ne passent pas par le compte 28.
+    const dot = r2(soldePrefixe(comptes, ['68', '852']) - soldePrefixe(comptes, ['6811', '687'])), cr28 = r2(-soldePrefixe(comptes.map((c) => ({ ...c, mvD: 0 })), ['28'], 'mv'));
+    if (dot || cr28 || soldePrefixe(comptes, ['28'])) {
+      const diff = r2(dot - cr28), plus = diff > 0;
+      if (soldee) imp('amortissements', 'les comptes de charges et de produits sont absents de la balance, ou déjà soldés', versB);
+      else if (!comptes.some((c) => c.mvD || c.mvC)) imp('amortissements', 'la balance ne donne pas les mouvements de l’année', versB);
+      else if (!comptes.some((c) => c.compte.startsWith('28')) && comptes.some((c) => c.compte === '2')) imp('amortissements', 'la balance ne détaille pas le compte 28', versB);
+      else if (diff < 0 && comptes.some((c) => c.compte === '85') && !comptes.some((c) => /^85./.test(c.compte))) imp('amortissements', 'la balance ne détaille pas le compte 85 (dotations hors activités ordinaires)', versB);
+      else comparer({
+        id: 'amortissements', exercice: an, titre: t('amortissements'), sens: plus ? 'Les charges dépassent le bilan' : 'Le bilan dépasse les charges', phrase: plus ? 'de plus en charges qu’au bilan' : 'de plus au bilan qu’en charges',
+        cotes: [{ l: 'Dotations de l’année, comptes 68 et 852', v: dot }, { l: 'Montants crédités au compte 28', v: cr28 }], calcul: [{ l: 'Dotations de l’année, comptes 68 et 852', v: dot }, { l: 'Montants crédités au compte 28', v: cr28 }],
+        pistes: ['Des virements entre comptes d’amortissement.', plus ? 'Une dotation annulée ou corrigée au bilan seulement.' : 'Une réévaluation ou un apport d’immobilisations.', plus ? 'Une charge d’amortissement sans contrepartie au bilan.' : 'Une dotation classée dans un autre compte de charges.'],
+        bases: [], source: 'Guide du contrôle sur place, comptes 28 et 681 ; SYSCOHADA, compte 28', note: 'Les crédits de l’année sont comparés, pas le solde : la vente d’un bien diminue le solde du compte 28 sans créer d’écart.',
+        impot: benef, ...(plus ? { chef: { libelle: 'Dotations aux amortissements sans contrepartie au bilan', nature: 'base' as const } } : {}),
+        faits: `Exercice ${an}. Dotations aux amortissements (comptes 68 et 852) : ${francs(dot)} FC. Montants crédités au compte 28 : ${francs(cr28)} FC. Écart à expliquer : ${francs(Math.abs(diff))} FC.`,
+        pieces: ['Tableau des immobilisations et des amortissements', 'Grand livre des comptes 28 et 68'],
+      }, diff, ARRONDI_AN, dot);
+    }
   }
 
-  // ---- 5 et 6. Anomalies de la balance, même sans exercice connu
+  // ---- 9 et 10. Anomalies de la balance, même sans exercice connu
   if (comptes) {
     const an = exB, benef = an >= '2026' ? 'IS' : 'IBP', quand = an ? `Exercice ${an}. ` : '';
     const { totaux: x, anomalies } = controlerBalance(comptes);
