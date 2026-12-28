@@ -88,15 +88,15 @@ export const CALCS: Calc[] = [
     sources: [{ doc: 'CSP', loc: 'diapo 65' }, { doc: 'SERIE_A', loc: 'question 2' }],
     champs: () => [{ k: 'A', l: 'A – TVA nette due de décembre N' }, { k: 'cli', l: 'Solde débiteur clients à la clôture (TTC)' }, { k: 'D', l: 'D – Dette TVA comptabilisée (note 18)' }],
     calcul: (v) => ({ lignes: CA.analyseDetteTVA({ A: n(v, 'A'), soldeClients: n(v, 'cli'), D: n(v, 'D') }) }) },
-  { id: 'tva.decl', groupe: 'TVA', titre: 'Déclaration mensuelle de TVA – calcul des lignes 22 à 28',
+  { id: 'tva.decl', groupe: 'TVA', titre: 'Déclaration mensuelle de TVA – calcul de la TVA à verser',
     sources: [{ doc: 'FORM_TVA' }],
     champs: () => [
       { k: 'b9', l: 'b9 – TVA collectée totale' }, { k: 'd10', l: 'd10 – TVA prestataires non établis' }, { k: 'h18', l: 'h18 – Régularisations à reverser' },
-      { k: 'g17', l: 'g17 – TVA déductible (après prorata)' }, { k: 'h20', l: 'h20 – Régularisations en faveur' }, { k: 'b5', l: 'b5 – TVA retenue / imputée à la source' }, { k: 'i24', l: 'i24 – Crédit imputé / demandé' }],
+      { k: 'g17', l: 'g17 – TVA déductible (après prorata)' }, { k: 'h20', l: 'h20 – Régularisations en faveur' }, { k: 'b5', l: 'b5 – TVA sur marchés publics à financement extérieur' }, { k: 'i24', l: 'i24 – Crédit imputé / demandé' }],
     calcul: (v) => {
       const r = TVA.calculDeclTVA({ b5: n(v, 'b5'), b9: n(v, 'b9'), d10: n(v, 'd10'), g17: n(v, 'g17'), h18: n(v, 'h18'), h20: n(v, 'h20'), i24: n(v, 'i24') });
       return { resultats: [{ l: 'Solde (b9 + d10 + h18 − g17 − h20 − b5)', v: r.solde }, { l: 'TVA à verser', v: r.aVerser, fort: true }, { l: 'Crédit (i23)', v: r.i23 }, { l: 'Crédit reportable (i23 − i24)', v: r.creditReportable }],
-        alertes: [{ niveau: 'info', t: 'Échéance : le 15 du mois suivant (formulaire DGI).' }] };
+        alertes: [{ niveau: 'info', t: 'Échéance : le 15 du mois suivant (formulaire DGI).' }, { niveau: 'info', t: 'Les numéros b9, d10, etc. sont ceux du plus ancien imprimé. ' + (['b9', 'd10', 'h18', 'g17', 'h20', 'b5', 'i24'] as const).map((k) => `${k} : ${TVA.aideLigneTVA(k)}`).join(' ') }] };
     } },
   { id: 'tva.regul', groupe: 'TVA', titre: 'Régularisation de TVA sur immobilisations (art. 50)',
     sources: [{ doc: 'ANX1', loc: 'point X', art: 'art. 50 OL 10/001' }, { doc: 'SP2' }],

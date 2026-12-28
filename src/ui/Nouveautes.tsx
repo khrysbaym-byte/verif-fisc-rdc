@@ -1,11 +1,16 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '10.4', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.4.1', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Correction 10.4.1 : lignes de la TVA</h4>
+    <ul className="pts">
+      <li><b>À vérifier dans vos dossiers :</b> le contrôle guidé de la TVA indiquait les numéros de ligne d’un ancien imprimé (9, 17, 22). Sur celui de 2025, ce sont les lignes 16, 26 et 32.</li>
+      <li>Chaque case montre maintenant le libellé imprimé et sa ligne sur chaque imprimé. Vos montants saisis n’ont pas été changés.</li>
+    </ul>
     <h4>Version 10.4 : le bilan pour le chef</h4>
     <ul className="pts">
       <li><b>Le mois :</b> à l’accueil, « Bilan pour le chef » résume vos dossiers, vos avis notifiés et vos échéances en PDF.</li>

@@ -1,6 +1,6 @@
 // Contrôle guidé des retenues et prélèvements mensuels, et de la TVA.
 import { r2 } from './num';
-import { calculDeclTVA } from './tva';
+import { aideLigneTVA, calculDeclTVA } from './tva';
 import { imputationMereFille } from './plusValues';
 import { echeanceReportee } from './dates';
 import {
@@ -142,14 +142,14 @@ const PIECES_TVA: PieceRequise[] = [
   { id: 'tva.export', libelle: 'Justificatifs des exportations (taux 0 %)', textes: ['LF25060.46'], condition: (v) => n(v, 'ca0') > 0, conditionLibelle: 'exportations déclarées' },
 ];
 const CHAMPS_TVA: Champ[] = [
-  ...DECL('TVA à verser (ligne 22)').map((c) => (c.id === 'declare' ? { ...c, requis: false, aide: 'Laissé vide : calculé à partir des lignes déclarées.' } : c)),
-  { id: 'b9', libelle: 'TVA collectée déclarée (ligne 9)', type: 'montant', groupe: 'declaration', requis: true },
-  { id: 'b5', libelle: 'TVA retenue / imputée à la source (ligne 5)', type: 'montant', groupe: 'declaration' },
-  { id: 'd10', libelle: 'TVA due sur prestataires non établis (ligne 10)', type: 'montant', groupe: 'declaration' },
-  { id: 'g17', libelle: 'TVA déductible déclarée (ligne 17)', type: 'montant', groupe: 'declaration', requis: true },
-  { id: 'h18', libelle: 'Régularisations à reverser (ligne 18)', type: 'montant', groupe: 'declaration' },
-  { id: 'h20', libelle: 'Régularisations en faveur (ligne 20)', type: 'montant', groupe: 'declaration' },
-  { id: 'i24', libelle: 'Crédit demandé en remboursement / imputé (ligne 24)', type: 'montant', groupe: 'declaration' },
+  ...DECL('TVA à verser').map((c) => (c.id === 'declare' ? { ...c, requis: false, aide: aideLigneTVA('declare') + ' Laissé vide : calculé à partir des lignes déclarées.' } : c)),
+  { id: 'b9', libelle: 'TVA collectée déclarée', type: 'montant', groupe: 'declaration', requis: true, aide: aideLigneTVA('b9') },
+  { id: 'b5', libelle: 'TVA sur marchés publics à financement extérieur', type: 'montant', groupe: 'declaration', aide: aideLigneTVA('b5') },
+  { id: 'd10', libelle: 'TVA due sur prestataires non établis', type: 'montant', groupe: 'declaration', aide: aideLigneTVA('d10') },
+  { id: 'g17', libelle: 'TVA déductible déclarée', type: 'montant', groupe: 'declaration', requis: true, aide: aideLigneTVA('g17') },
+  { id: 'h18', libelle: 'Régularisations à reverser', type: 'montant', groupe: 'declaration', aide: aideLigneTVA('h18') },
+  { id: 'h20', libelle: 'Régularisations en faveur', type: 'montant', groupe: 'declaration', aide: aideLigneTVA('h20') },
+  { id: 'i24', libelle: 'Crédit demandé en remboursement / imputé', type: 'montant', groupe: 'declaration', aide: aideLigneTVA('i24') },
   { id: 'caTaxable', libelle: 'Chiffre d’affaires taxable HT du mois au taux normal de 16 % (comptabilité)', type: 'montant', groupe: 'comptabilite', requis: true, aide: 'À partir du 07/08/2026, la base comprend les impôts, droits et taxes, y compris les droits d’accises, hors TVA (art. 28 pt 5, art. 12 LFR n° 26/032).' },
   { id: 'ca8', libelle: 'CA HT au taux réduit de 8 % (produits listés, depuis le 07/08/2026)', type: 'montant', groupe: 'comptabilite', textes: ['LFR26032.13'] },
   { id: 'ca5', libelle: 'CA HT au taux réduit de 5 % (billets d’avion nationaux ; ciment depuis le 07/08/2026)', type: 'montant', groupe: 'comptabilite', textes: ['LF25060.46', 'LFR26032.13'] },
