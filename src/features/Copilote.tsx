@@ -10,10 +10,11 @@ import { aRedresser } from '../state/synthese';
 import { taux, type Dossier, type Parametres } from '../state/store';
 import { executer } from './dossier/Controle';
 
+/** Contrôles commencés d'un dossier, avec leur résultat. */
+export const controlesDe = (d: Dossier, params: Parametres) => Object.values(d.controles).filter((c) => commence(c.valeurs)).flatMap((c) => { const module = moduleParId(c.module); return module ? [{ module, periode: c.periode, res: executer(module, c.periode, c.valeurs, d, params) }] : []; });
+export const constatsDe = (d: Dossier, params: Parametres) => controlerProcedure({ ...d, avisRecuContribuable: undefined }, { avis: taux(params, 'proc.delai.avis'), inopineMois: taux(params, 'proc.inopine.periode'), rappelAns: taux(params, 'proc.rappel'), observations: taux(params, 'proc.delai.observations') });
 export function analyserDossier(d: Dossier, params: Parametres, ajouts: Ajout[] = [], jour = jourLocal()): Analyse {
-  const controles = Object.values(d.controles).filter((c) => commence(c.valeurs)).flatMap((c) => { const module = moduleParId(c.module); return module ? [{ module, periode: c.periode, res: executer(module, c.periode, c.valeurs, d, params) }] : []; });
-  const constats = controlerProcedure({ ...d, avisRecuContribuable: undefined }, { avis: taux(params, 'proc.delai.avis'), inopineMois: taux(params, 'proc.inopine.periode'), rappelAns: taux(params, 'proc.rappel'), observations: taux(params, 'proc.delai.observations') });
-  return analyser(d, controles, constats, jour, aRedresser(d, params), ajouts, aExpliquer(detecter(d, (id) => taux(params, id)).ecarts, d));
+  return analyser(d, controlesDe(d, params), constatsDe(d, params), jour, aRedresser(d, params), ajouts, aExpliquer(detecter(d, (id) => taux(params, id)).ecarts, d));
 }
 export interface Suivi { d: Dossier; a: Analyse; s: ReturnType<typeof situation> }
 export const suivre = (d: Dossier, params: Parametres, ajouts: Ajout[], m: Marques): Suivi => { const a = analyserDossier(d, params, ajouts); return { d, a, s: situation(a, m) }; };

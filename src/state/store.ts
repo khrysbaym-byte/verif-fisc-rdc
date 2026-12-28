@@ -44,6 +44,7 @@ export interface Dossier {
   verificateur: string; grade: string;
   balance?: { nom: string; comptes: CompteBalance[]; importeLe: string; exercice?: string };
   /** Suivi des écarts : notes, redressements créés, ventes exonérées par exercice. */ ecarts?: EtatEcarts;
+  /** Message de l'agent dans le bilan du dossier. */ messageChef?: string;
   cspSaisies: Record<string, Record<string, number>>;
   notes: string;
   contribuable: Contribuable;

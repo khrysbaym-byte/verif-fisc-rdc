@@ -15,6 +15,7 @@ import { lireMarques, marquerConseil, reafficher } from '../state/copilote';
 import { OngletIdentification, OngletProcedure } from './dossier/Identification';
 import { OngletCSP } from './dossier/CSP';
 import { aExpliquer, detecter } from '../engine/ecarts';
+import { BilanDuDossier, BilanVue, RappelBilan } from './Bilan';
 import { OngletEcarts } from './dossier/Ecarts';
 import { OngletBalance } from './dossier/Balance';
 import { OngletSurPlace } from './dossier/SurPlace';
@@ -44,6 +45,7 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
   const [courant, setCourant] = useState<Dossier | null>(null);
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [vueAgenda, setVueAgenda] = useState<VueAgenda | null>(depart && 'vue' in depart ? depart.vue : null);
+  const [bilan, setBilan] = useState(false);
   const [marques, setMarques] = useState<Marques | null>(null);
   const [cible, setCible] = useState<Cible | undefined>();
   const aRouvrir = useRef(depart && 'dossier' in depart ? depart.dossier : '');
@@ -62,13 +64,14 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
   // En-tête : chiffres et carte de la liste, ou nom du dossier ouvert.
   useEffect(() => {
     if (courant || vueAgenda || !liste) return;
+    if (bilan) { poserTete({ titre: 'Bilan pour le chef', sous: 'Résumé du mois' }); return; }
     const s = synthese(liste, params), t = court(s.total);
     poserTete({
       titre: 'Mes dossiers', grand: true, villes: s.villes,
       chiffres: [{ v: s.dossiers, l: s.dossiers > 1 ? 'dossiers' : 'dossier' }, { v: s.anomalies, l: s.anomalies > 1 ? 'anomalies' : 'anomalie', rouge: true }, { v: t.v, d: t.d, s: t.s, l: 'FC à redresser' }],
       note: s.nonSitues ? `${s.nonSitues} dossier${s.nonSitues > 1 ? 's' : ''} sans ville reconnue, non placé${s.nonSitues > 1 ? 's' : ''} sur la carte` : undefined,
     });
-  }, [liste, courant, params, vueAgenda]);
+  }, [liste, courant, params, vueAgenda, bilan]);
   useEffect(() => () => poserTete(null), []);
 
   const suivis = useMemo(() => (liste && marques && agenda && !courant && !vueAgenda ? liste.map((d) => suivre(d, params, agenda.ajouts, marques)) : []), [liste, marques, params, agenda, courant, vueAgenda]);
@@ -77,6 +80,7 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
 
   if (courant) return <DossierVue initial={courant} cible={cible} params={params} agenda={agenda} marques={marques} onMarque={(c, m) => marquer(marquerConseil(c, m))} onReafficher={() => marquer(reafficher(courant.id))} onArticle={(b, c) => onArticle(b, { dossier: courant.id, cible: c })} onLettre={(l, c) => onLettre(l, { dossier: courant.id, cible: c })} onFermer={() => { setCourant(null); charger(); }} />;
   if (vueAgenda) return agenda && liste ? <AgendaVue agenda={agenda} dossiers={liste} vue={vueAgenda} setVue={setVueAgenda} onAgenda={setAgenda} onFermer={() => { setVueAgenda(null); window.scrollTo(0, 0); }} onDossier={(d) => { setVueAgenda(null); ouvrir(d); }} onArticle={(b, vue) => onArticle(b, { vue })} /> : <p>Chargement…</p>;
+  if (bilan) return agenda && marques && liste ? <BilanVue suivis={suivis} params={params} agenda={agenda} onFermer={() => { setBilan(false); window.scrollTo(0, 0); }} /> : <p>Chargement…</p>;
   const quand = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
   const recents = liste && liste.length > 5 ? liste.slice(0, 5) : [];
   const evenements = liste ? activite(liste) : [];
@@ -88,6 +92,7 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
         onAller={(d, v) => ('lettre' in v ? onLettre({ id: v.lettre, pieces: v.pieces, champs: v.champs, dossier: d.id }, { dossier: '' }) : ouvrir(d, v))} />
       <div>
       {agenda && liste && <RappelAgenda agenda={agenda} dossiers={liste} onOuvrir={() => { setVueAgenda({ v: 'liste' }); window.scrollTo(0, 0); }} />}
+      {agenda && suivis.length > 0 && <RappelBilan suivis={suivis} onOuvrir={() => setBilan(true)} />}
       <div className="row between wrap gap">
         <h2 className="h2">Dossiers de contrôle</h2>
         <button className="btn primary" onClick={async () => {
@@ -189,6 +194,7 @@ function DossierVue({ initial, cible, params, agenda, marques, onMarque, onReaff
       {ong === 'ident' && <OngletIdentification d={d} maj={maj} params={params} />}
       {ong === 'pieces' && <OngletPieces d={d} maj={maj} />}
       {ong === 'controle' && <OngletControle key={vers.n} depart={vers.c} d={d} maj={maj} params={params} />}
+      {ong === 'rapport' && suivi && agenda && <BilanDuDossier suivi={suivi} params={params} agenda={agenda} maj={maj} />}
       {ong === 'rapport' && <OngletRapport d={d} maj={maj} params={params} />}
       {ong === 'proc' && <OngletProcedure d={d} maj={maj} params={params} />}
       {ong === 'csp' && <OngletCSP d={d} maj={maj} params={params} />}

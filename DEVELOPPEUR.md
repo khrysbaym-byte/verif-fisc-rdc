@@ -81,6 +81,12 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 
 `src/knowledge/biblio/` : `catalogue.ts` (documents, liens officiels, services en ligne), `procedures.ts`, `lettres.ts`, `declarations.ts`. Un document non publié par son auteur porte `prive: true` et n’a jamais d’adresse : l’utilisateur ajoute son exemplaire. `src/state/biblio.ts` chiffre les fichiers ajoutés et lit les paquets. `src/state/rechercheWeb.ts` interroge le site de la DGI au clic seulement, refuse un Numéro Impôt et n’accepte que des adresses https de `dgi.gouv.cd` (seule adresse ajoutée à `connect-src`). Ne placez jamais de document interne ou de cours dans le dépôt public.
 
+## Bilan pour le chef (10.4)
+
+- `src/state/bilan.ts` : `bilanDossier` et `bilanMois` rassemblent les saisies (étape du copilote, avis, écarts, pièces, agenda). Les étapes et les montants sont ceux du jour : l'état passé d'un dossier n'est pas gardé. Le message et les dossiers retirés de chaque mois sont dans l'entrée chiffrée `bilan`.
+- `src/pdf/bilan.ts` : les deux PDF. Présentation libre, sans logo ni mention de modèle officiel.
+- `src/features/Bilan.tsx` : carte de l'accueil, écran du mois, encart de l'onglet « Rapport ».
+
 ## Écarts (10.3)
 
 - `src/engine/ecarts.ts` : règles pures. `detecter` compare les contrôles guidés et la balance d'un dossier ; il rend les écarts, les comparaisons sans écart et celles qui sont impossibles, avec le motif. Aucun chiffre n'est estimé et seul l'arrondi au franc est toléré.
