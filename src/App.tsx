@@ -4,8 +4,7 @@ import { Connexion } from './features/Connexion';
 import { enregistrerSaisies } from './state/attente';
 import { estOuvert, verrouiller } from './storage/db';
 import { agentCourant, lireParametres, nomAgent, PARAM_DEFAUT, type Parametres } from './state/store';
-import { Dossiers } from './features/Dossiers';
-import type { VueAgenda } from './features/Agenda';
+import { Dossiers, type Depart, type LettreDemandee } from './features/Dossiers';
 import { Calculateurs } from './features/Calculateurs';
 import { Guide } from './features/Guide';
 import { Recherche } from './features/Recherche';
@@ -52,8 +51,8 @@ function Application() {
   const [ongletGuide, setOngletGuide] = useState<'fiches' | 'textes'>('fiches');
   const [sujet, setSujet] = useState<Matiere | undefined>();
   const [versExamens, setVersExamens] = useState(false);
-  // Article ouvert depuis l'agenda, puis retour à la même échéance.
-  const [deAgenda, setDeAgenda] = useState<{ base?: string; vue: VueAgenda } | null>(null);
+  // Article ou lettre ouverts depuis l'agenda ou un dossier, puis retour au même endroit.
+  const [deAgenda, setDeAgenda] = useState<{ base?: string; lettre?: LettreDemandee; de: Depart } | null>(null);
   // Nouvelle version : appliquée seule sur l'écran de connexion (si rien n'est en cours de saisie), proposée ailleurs.
   const maj = useMajPrete(); const { salle } = useSession();
   useEffect(() => {
@@ -132,10 +131,10 @@ function Application() {
       <div className="feuille">
       <Filigrane theme={nav.theme} />
       <main className="main" key={vue}>
-        {vue === 'dossiers' && <Dossiers params={params} agendaInitial={deAgenda?.vue} onArticle={(base, x) => { aller('recherche'); setDeAgenda({ base, vue: x }); }} annonce={<Nouveautes onReglages={() => { aller('parametres'); window.setTimeout(() => { const e = document.getElementById('nouveautes') as HTMLDetailsElement | null; if (e) { e.open = true; e.scrollIntoView({ block: 'start' }); } }, 150); }} />} />}
+        {vue === 'dossiers' && <Dossiers params={params} depart={deAgenda?.de} onArticle={(base, de) => { aller('recherche'); setDeAgenda({ base, de }); }} onLettre={(lettre, de) => { aller('recherche'); setDeAgenda({ lettre, de }); }} annonce={<Nouveautes onReglages={() => { aller('parametres'); window.setTimeout(() => { const e = document.getElementById('nouveautes') as HTMLDetailsElement | null; if (e) { e.open = true; e.scrollIntoView({ block: 'start' }); } }, 150); }} />} />}
         {vue === 'calculs' && <Calculateurs params={params} />}
         {vue === 'guide' && <Guide key={ongletGuide} ongletInitial={ongletGuide} onAccueil={() => aller('entrainement')} onPrecedent={precedent} />}
-        {vue === 'recherche' && <Recherche base={deAgenda?.base} onRetour={deAgenda ? () => { const x = deAgenda.vue; aller('dossiers'); setDeAgenda({ vue: x }); } : undefined} onEntrainer={(m) => { setSujet(m); aller('entrainement'); }} />}
+        {vue === 'recherche' && <Recherche base={deAgenda?.base} lettre={deAgenda?.lettre} retour={!deAgenda ? undefined : 'vue' in deAgenda.de ? 'Revenir à l’agenda' : deAgenda.de.dossier ? 'Revenir au dossier' : 'Revenir aux dossiers'} onRetour={deAgenda ? () => { const { de } = deAgenda; aller('dossiers'); setDeAgenda({ de }); } : undefined} onEntrainer={(m) => { setSujet(m); aller('entrainement'); }} />}
         {vue === 'entrainement' && <Entrainement key={sujet ?? ''} sujet={sujet} examens={versExamens} onGuide={(o) => aller('guide', o)} />}
         {vue === 'parametres' && <ParametresVue params={params} onChange={setParams} onDeconnexion={lock} onExamens={ouvrirExamens} />}
       </main>

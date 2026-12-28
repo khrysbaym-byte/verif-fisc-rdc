@@ -81,6 +81,13 @@ La branche `android` ne contient que `VERIF-FISC.apk` (signé hors de GitHub), `
 
 `src/knowledge/biblio/` : `catalogue.ts` (documents, liens officiels, services en ligne), `procedures.ts`, `lettres.ts`, `declarations.ts`. Un document non publié par son auteur porte `prive: true` et n’a jamais d’adresse : l’utilisateur ajoute son exemplaire. `src/state/biblio.ts` chiffre les fichiers ajoutés et lit les paquets. `src/state/rechercheWeb.ts` interroge le site de la DGI au clic seulement, refuse un Numéro Impôt et n’accepte que des adresses https de `dgi.gouv.cd` (seule adresse ajoutée à `connect-src`). Ne placez jamais de document interne ou de cours dans le dépôt public.
 
+## Copilote (10.2)
+
+- `src/engine/copilote.ts` : règles pures. `analyser` donne les conseils d'un dossier dans l'ordre et les points qui restent avant l'avis ; `situation` retire ceux que l'agent a traités ou masqués ; `trier` prépare « Aujourd'hui ».
+- La clé d'un conseil contient la règle et la situation du dossier : si la situation change, un conseil masqué revient. `bloque` empêche de proposer la suite tant que l'agent n'a pas répondu (par exemple, l'AMR avant d'avoir vérifié l'absence de réponse).
+- `src/state/copilote.ts` : conseils faits ou masqués, dans l'entrée chiffrée `copilote` (comprise dans la sauvegarde).
+- `src/features/Copilote.tsx` : cartes de l'accueil et du dossier. Une lettre ouverte depuis un conseil reprend les informations du dossier, sans remplacer une saisie existante.
+
 ## Agenda des échéances (10.1)
 
 - `src/engine/agenda.ts` : calculs purs. Les délais viennent des champs `calc` de `src/knowledge/biblio/procedures.ts` ; les dates fiscales sont dans `REGLES` et un test les compare aux fiches de `declarations.ts`.

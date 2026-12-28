@@ -8,8 +8,8 @@ import { fmt, pctCourt } from '../../engine/num';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
-export function OngletAvis({ d, maj, params }: P) {
-  const [mode, setMode] = useState<'redressement' | 'rectificatif'>('redressement');
+export function OngletAvis({ d, maj, params, reponse }: P & { reponse?: boolean }) {
+  const [mode, setMode] = useState<'redressement' | 'rectificatif'>(reponse ? 'rectificatif' : 'redressement');
   const rect = mode === 'rectificatif';
   const t = tauxAvis(params);
   const res = useMemo(() => calculerAvis(d.chefs, d.paramsGroupes, d.notification, t, rect), [d.chefs, d.paramsGroupes, d.notification, t, rect]);

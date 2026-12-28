@@ -1,11 +1,17 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '10.1', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.2', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Version 10.2 : le copilote</h4>
+    <ul className="pts">
+      <li><b>À l’accueil :</b> « Aujourd’hui » montre les actions les plus urgentes de vos dossiers, avec la raison et l’article.</li>
+      <li><b>Dans un dossier :</b> l’étape en cours, l’action suivante et ce qui manque avant l’avis.</li>
+      <li><b>Vous décidez :</b> chaque conseil peut être masqué, puis réaffiché. Tout est calculé sur cet appareil, à partir de vos saisies.</li>
+    </ul>
     <h4>Version 10.1 : agenda des échéances</h4>
     <ul className="pts">
       <li><b>À l’accueil :</b> une carte montre ce qui est en retard ou proche. Touchez-la pour ouvrir l’agenda.</li>
@@ -57,6 +63,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

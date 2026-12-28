@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CHAMPS, champsDe, composer, LETTRES } from '../../knowledge/biblio/lettres';
 import { SERVICES } from '../../knowledge/biblio/catalogue';
 import { ajouterJours, jourLocal } from '../../engine/dates';
@@ -18,15 +18,29 @@ export function exemple(cs: string[]): Record<string, string> {
 function duDossier(d: Dossier): Record<string, string> {
   return { nom: d.nom, nif: d.numeroImpot, adresse: [d.adresse, d.ville].filter(Boolean).join(', '), service: d.contribuable.centre ?? '', ordre: d.ordreRef, ordredate: d.ordreDate, periode: d.periodeDebut && d.periodeFin ? `du ${d.periodeDebut.split('-').reverse().join('/')} au ${d.periodeFin.split('-').reverse().join('/')}` : '', impot: d.impotsControles?.join(', ') ?? '' };
 }
-export function LettreVue({ id, nav }: { id: string; nav: Nav }) {
+export function LettreVue({ id, nav, dossier, pieces }: { id: string; nav: Nav; dossier?: string; pieces?: string[] }) {
   const l = LETTRES.find((x) => x.id === id)!, cs = champsDe(l);
   const [mode, setMode] = useState<Mode>('vierge');
-  const [v, setV, vider] = useBrouillon('biblio.lettre:' + id);
+  const [v, setV, vider, pret] = useBrouillon('biblio.lettre:' + id);
+  const [autre, setAutre] = useState<Dossier | null>(null);
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   useEffect(() => { listerDossiers().then(setDossiers).catch(() => undefined); }, []);
   const vals = mode === 'vierge' ? {} : mode === 'exemple' ? exemple(cs) : v;
   const f = composer(l, vals);
   const commencer = () => { setMode('remplir'); if (!Object.keys(v).length) setV({ date: jourLocal(), ...(l.emetteur !== 'contribuable' ? { [cs.includes('agent') ? 'agent' : 'signataire']: agentCourant() ? nomAgent() : '' } : {}) }); };
+  /** Lettre neuve, aux informations du dossier demandé. */
+  const depuis = (d: Dossier) => {
+    const s = { ...duDossier(d), ...(pieces?.length ? { pieces: pieces.map((p) => '- ' + p).join('\n') } : {}), date: jourLocal(), ...(l.emetteur !== 'contribuable' ? { [cs.includes('agent') ? 'agent' : 'signataire']: agentCourant() ? nomAgent() : '' } : {}) } as Record<string, string>;
+    setV(Object.fromEntries(cs.filter((c) => s[c]).map((c) => [c, s[c]]))); setAutre(null); setMode('remplir');
+  };
+  // Une saisie déjà commencée n'est jamais remplacée sans l'accord de l'agent.
+  const demande = useRef(dossier);
+  useEffect(() => {
+    const d = pret && demande.current ? dossiers.find((x) => x.id === demande.current) : undefined;
+    if (!d) return;
+    demande.current = undefined;
+    if (Object.entries(v).some(([c, x]) => !['date', 'agent', 'signataire'].includes(c) && x.trim())) { setAutre(d); setMode('remplir'); } else depuis(d);
+  });
   const nom = 'Lettre-' + nomFichier(l.titre) + (mode === 'vierge' ? '-vierge' : mode === 'exemple' ? '-exemple' : '');
   return (
     <div>
@@ -34,6 +48,7 @@ export function LettreVue({ id, nav }: { id: string; nav: Nav }) {
       <p className="muted">{l.quand}</p>
       <div className="row gap wrap">{l.services.map((s) => <span key={s} className="badge">{SERVICES[s]}</span>)}<span className="badge">{l.emetteur === 'contribuable' ? 'Écrite par le contribuable' : l.emetteur === 'acte' ? 'Acte ou procès-verbal' : 'Écrite par la DGI'}</span></div>
       <Modes mode={mode} choisir={(m) => (m === 'remplir' ? commencer() : setMode(m))} />
+      {autre && <Alerte niveau="alerte">Cette lettre contient déjà une saisie{v.nom ? ` (${v.nom})` : ''}. Vérifiez-la, ou repartez du dossier {autre.nom || 'sans nom'}. <button type="button" className="btn small" onClick={() => depuis(autre)}>Remplacer par ce dossier</button></Alerte>}
       {mode === 'remplir' && (
         <div className="card">
           {dossiers.length > 0 && <label className="field"><span>Reprendre les informations d’un dossier</span><select value="" onChange={(e) => { const d = dossiers.find((x) => x.id === e.target.value); if (!d) return; const s = duDossier(d); setV({ ...v, ...Object.fromEntries(cs.filter((c) => s[c] && !(v[c] ?? '').trim()).map((c) => [c, s[c]])) }); }}><option value="">Choisir un dossier</option>{dossiers.map((d) => <option key={d.id} value={d.id}>{d.nom || 'Dossier sans nom'}</option>)}</select></label>}

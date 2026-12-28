@@ -13,7 +13,7 @@ import { TAUX } from '../../knowledge/rates';
 import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
 
-type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean };
+type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean; /** Contrôle à ouvrir d'emblée. */ depart?: { module?: string; periode?: string } };
 
 /** Pastille d'article : affiche le texte officiel (extrait ou résumé) avec sa source. */
 export function Art({ id }: { id: string }) {
@@ -39,10 +39,10 @@ export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, par
 
 const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info', penalites: 'alerte' };
 
-export function OngletControle({ d, maj, params, horsDossier }: P) {
+export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
   const annee = (d.periodeFin || d.periodeDebut || aujourdhui()).slice(0, 4);
-  const [periode, setPeriode] = useState(annee);
-  const [modId, setModId] = useState('');
+  const [periode, setPeriode] = useState(depart?.periode ?? annee);
+  const [modId, setModId] = useState(depart?.module ?? '');
   const { regime, modules } = modulesPour(periode, params.dateLoi23053);
   const mod = modules.find((x) => x.id === modId) ?? null;
   const per = mod?.periodicite === 'mensuel' ? (periode.length === 7 ? periode : periode + '-01') : periode.slice(0, 4);
