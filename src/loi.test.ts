@@ -99,3 +99,70 @@ it('« confirmé » exige une loi, un décret ou un arrêté parmi les sources',
   const LOIS = ['CI2023', 'LOI23053', 'LOI23052', 'LF25060', 'LFR26032', 'LF24011', 'LF23056', 'CM2018', 'RM2018', 'DEC18041'];
   expect(TAUX.filter((t) => t.statut === 'confirmé' && !t.sources.some((s) => LOIS.includes(s.doc as string))).map((t) => t.id)).toEqual([]);
 });
+
+// 10.7.2 : cas écrits avant le code, d'après les articles 86, 87 et 92 de l'O.-L. n° 69/009 et l'article 2 de la Loi n° 006/03 (trois rédactions).
+describe('IBP, année sans chiffre d’affaires au droit commun (art. 92, par. 2)', () => {
+  const go0 = (v: Valeurs, p = '2024') => go(MODULE_IBP, p, { deposee: true, dateDepot: `${Number(p) + 1}-04-10`, regimeIBP: 'dc', caDeclare: 0, caComptable: 0, resultatComptable: -5_000_000, impotDeclare: 0, soldePaye: 0, ...v });
+  const du = (v: Valeurs, p?: string) => go0(v, p).synthese.find((x) => /dû/.test(x.libelle))!.montant;
+  it('grande entreprise 2 500 000 FC, moyenne 750 000 FC', () => {
+    expect(du({ tailleIBP: 'ge' })).toBe(2_500_000); expect(du({ tailleIBP: 'me' })).toBe(750_000); expect(du({ tailleIBP: 'ge' }, '2021')).toBe(2_500_000);
+    expect(go0({ tailleIBP: 'me' }).chefs.map((c) => c.montant)).toEqual([750_000]);
+  });
+  it('taille non choisie : comme avant, montants cités et rien de réclamé', () => {
+    const r = go0({}); expect(r.chefs).toEqual([]); expect(r.synthese[0].montant).toBe(0);
+    expect(r.etapes.some((e) => /Aucun chiffre d’affaires/.test(e.libelle) && e.alerte && /2 500 000/.test((e.valeurs ?? '').replace(/\s/g, ' ')))).toBe(true);
+  });
+  it('bénéfice sans chiffre d’affaires : le plus élevé des deux', () => { expect(du({ tailleIBP: 'ge', resultatComptable: 20_000_000 })).toBe(6_000_000); expect(du({ tailleIBP: 'ge', resultatComptable: 1_000_000 })).toBe(2_500_000); });
+  // Code 2023 : « l'impôt minimum n'est dû que pour un douzième par mois » suit le forfait, au par. 2. LF n° 23/056, art. 37 : cette phrase passe au par. 1 (minimum de 1 %) et quitte le forfait.
+  it.each([['2022', 625_000], ['2023', 625_000], ['2024', 2_500_000], ['2025', 2_500_000]])('activité commencée en octobre %s', (p, attendu) => {
+    const v = { tailleIBP: 'ge', moisActivite: 3 }; expect(du(v, p)).toBe(attendu); expect(go0(v, p).etapes.some((e) => /douzième/.test(e.libelle) && e.alerte)).toBe(p < '2024');
+  });
+  it('minimum de 1 % : le douzième vaut toutes les années', () => { for (const p of ['2022', '2023', '2024', '2025']) expect(du({ caDeclare: 1_200_000_000, caComptable: 1_200_000_000, moisActivite: 3 }, p)).toBe(3_000_000); });
+  it('entreprise en règle : rien à réclamer', () => { const r = go0({ tailleIBP: 'ge', impotDeclare: 2_500_000, soldePaye: 2_500_000, datePaiement: '2025-04-10' }); expect(r.chefs).toEqual([]); expect(majeurs(r)).toEqual([]); });
+  it('avec un chiffre d’affaires, ou chiffre d’affaires non saisi, la taille ne change rien', () => {
+    expect(du({ tailleIBP: 'ge', caDeclare: 90_000_000, caComptable: 90_000_000 })).toBe(900_000);
+    expect(du({ tailleIBP: 'ge', caDeclare: undefined, caComptable: undefined })).toBe(0);
+  });
+});
+
+describe('IBP, acomptes provisionnels d’avant 2026 (art. 2 Loi n° 006/03)', () => {
+  const g = (p: string, v: Valeurs, ref?: string) => go(MODULE_IBP, p, { deposee: true, dateDepot: `${Number(p) + 1}-04-10`, regimeIBP: 'dc', caDeclare: 1_000_000_000, caComptable: 1_000_000_000, resultatComptable: 400_000_000, beneficeDeclare: 400_000_000, impotDeclare: 120_000_000, soldePaye: 40_000_000, datePaiement: `${Number(p) + 1}-04-10`, impotReference: 100_000_000, acomptesVerses: 80_000_000, ...v }, ref);
+  const att = (p: string) => g(p, {}).etapes.filter((e) => /^\d(er|e) acompte/.test(e.libelle)).map((e) => [e.resultat, /avant le 1er \S+|au plus tard le \d+ \S+/.exec(e.libelle)?.[0]]);
+  it('2022 et 2023 : quatre fois 20 %, avant le 1er juin, août, octobre et décembre', () => {
+    const x = [[20e6, 'avant le 1er juin'], [20e6, 'avant le 1er août'], [20e6, 'avant le 1er octobre'], [20e6, 'avant le 1er décembre']];
+    expect(att('2022')).toEqual(x); expect(att('2023')).toEqual(x);
+  });
+  it('2024 : 30, 30 et 20 %, avant le 1er août, octobre et décembre (LF n° 23/056, art. 39)', () => { expect(att('2024')).toEqual([[30e6, 'avant le 1er août'], [30e6, 'avant le 1er octobre'], [20e6, 'avant le 1er décembre']]); });
+  it('2025 : 30, 30 et 20 %, au 25 juillet, septembre et novembre (LF n° 24/011, art. 60)', () => { expect(att('2025')).toEqual([[30e6, 'au plus tard le 25 juillet'], [30e6, 'au plus tard le 25 septembre'], [20e6, 'au plus tard le 25 novembre']]); });
+  it('2020 et 2021 : quatre fois 20 % aussi (L.F. n° 19/005, art. 21), même insuffisance signalée sans droits', () => {
+    for (const p of ['2020', '2021']) {
+      expect(att(p)).toEqual([[20e6, 'avant le 1er juin'], [20e6, 'avant le 1er août'], [20e6, 'avant le 1er octobre'], [20e6, 'avant le 1er décembre']]);
+      const r = g(p, { acomptesVerses: 0, soldePaye: 120_000_000 }), a = r.manquements.find((m) => m.id === 'acomptes')!;
+      expect(r.chefs).toEqual([]); expect(a.textes).toEqual(['LF19005.21']); expect(a.consequence.replace(/\s/g, ' ')).toMatch(/80 000 000/);
+    }
+  });
+  it('80 % versés : entreprise en règle', () => { for (const p of ['2020', '2021', '2022', '2023', '2024', '2025']) { const r = g(p, {}); expect(r.chefs).toEqual([]); expect(majeurs(r)).toEqual([]); } });
+  it('50 millions versés sur 80 : insuffisance signalée, sans droits réclamés', () => { const r = g('2024', { acomptesVerses: 50_000_000, soldePaye: 70_000_000 }); expect(r.chefs).toEqual([]); expect(r.manquements.find((m) => m.id === 'acomptes')?.consequence.replace(/\s/g, ' ')).toMatch(/30 000 000/); });
+  it('impôt de l’année précédente ou acomptes non saisis : aucun manquement', () => {
+    for (const v of [{ impotReference: undefined }, { acomptesVerses: undefined, soldePaye: 120_000_000 }] as Valeurs[]) expect(g('2024', v).manquements.filter((m) => m.id.startsWith('acompte'))).toEqual([]);
+  });
+  it('dernière date non dépassée : aucun manquement', () => { expect(g('2025', { acomptesVerses: 0, soldePaye: undefined }, '2025-11-20').manquements.filter((m) => m.id.startsWith('acompte'))).toEqual([]); });
+});
+
+describe('IPR, personnel occasionnel (art. 87) et fin de contrat (art. 86)', () => {
+  const r = (p: string, salaries: Record<string, string | number | boolean>[], v: Valeurs = {}) => go(MODULE_IPR, p, { salaries, deposee: true, dateDepot: '', declare: 0, ...v });
+  const du = (...a: Parameters<typeof r>) => r(...a).synthese[0].montant;
+  it('occasionnel 15 %, fin de contrat 10 %, sur les sommes payées', () => {
+    expect(du('2022-05', [{ ref: 'O', brut: 1_000_000, nature: 'occasionnel' }])).toBe(150_000);
+    expect(du('2024-05', [{ ref: 'F', brut: 1_000_000, nature: 'fin' }])).toBe(100_000);
+    expect(du('2024-05', [{ ref: 'O', brut: 5_000, nature: 'occasionnel' }])).toBe(750); // pas de minimum mensuel : il suit le barème de l'art. 84
+  });
+  it('avec des salariés : chacun sa règle', () => { expect(du('2024-03', [{ ref: 'A', brut: 1_000_000, personnes: 5 }, { ref: 'O', brut: 1_000_000, nature: 'occasionnel' }, { ref: 'F', brut: 2_000_000, nature: 'fin' }])).toBeCloseTo(110_754 + 150_000 + 200_000, 1); });
+  it('pas de question sur les personnes à charge', () => { const x = r('2024-03', [{ ref: 'O', brut: 1_000_000, nature: 'occasionnel' }]); expect(x.chefs.map((c) => c.montant)).toEqual([150_000]); expect(x.manquantes.some((m) => /charge/.test(m))).toBe(false); });
+  it('employeur en règle : rien à réclamer', () => { const x = r('2024-03', [{ ref: 'O', brut: 1_000_000, nature: 'occasionnel', retenu: 150_000 }], { dateDepot: '2024-04-12', declare: 150_000, paye: 150_000, datePaiement: '2024-04-12' }); expect(x.chefs).toEqual([]); expect(majeurs(x)).toEqual([]); });
+  it('« salaire » choisi ou rien : même calcul', () => { expect(du('2024-03', [{ ref: 'A', brut: 1_000_000, personnes: 5, nature: 'salaire' }])).toBe(du('2024-03', [{ ref: 'A', brut: 1_000_000, personnes: 5 }])); });
+  it('micro-entreprise : le forfait compte les salariés, pas l’occasionnel', () => {
+    const l: Record<string, string | number | boolean>[] = [{ ref: 'A' }, { ref: 'B' }, { ref: 'C' }, { ref: 'O', brut: 100_000, nature: 'occasionnel' }];
+    expect(du('2024-03', l, { employeur: 'micro', change: 2_800 })).toBe(3 * 9 * 2_800 + 15_000); expect(du('2024-04', l, { employeur: 'micro', change: 2_800 })).toBe(15_000);
+  });
+});

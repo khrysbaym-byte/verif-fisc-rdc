@@ -6,10 +6,11 @@ import { Alerte, Card, ChampNombre, Field, Num, Sources, Txt } from '../../ui/ki
 import { informer } from '../../ui/dialogue';
 import { fmt } from '../../engine/num';
 import { datePeriode, modulesPour, moduleParId } from '../../engine/modules';
-import { aujourdhui, type Champ, type Ligne, type Module, type Resultat, type Valeurs } from '../../engine/controle';
+import { aujourdhui, piecesPour, type Champ, type Ligne, type Module, type Resultat, type Valeurs } from '../../engine/controle';
 import { texte } from '../../knowledge/textes';
-import { piecesEffectives, modifTaux, tauxOrigine } from '../../knowledge/config';
+import { modifTaux, tauxOrigine } from '../../knowledge/config';
 import { TAUX, enVigueur } from '../../knowledge/rates';
+import { changements } from '../../knowledge/datesTaux';
 import { aRefaire, tauxSignales } from '../../state/fiabilite';
 import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
@@ -37,10 +38,11 @@ export function piecesFournies(d: Dossier): Set<string> {
   return s;
 }
 
-export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, params: Parametres): Resultat {
+export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, params: Parametres, utilises?: Set<string>): Resultat {
   // Un taux utilisé hors de ses dates est signalé dans les étapes (les taux réduits de TVA ont déjà leur propre message).
   const hors = new Set<string>(), jour = datePeriode(periode);
   const r = m.calculer(v, { periode, piecesFournies: piecesFournies(d), taux: (id) => {
+    utilises?.add(id);
     const t = TAUX.find((x) => x.id === id);
     if (t && !id.startsWith('tva.r') && !enVigueur(t, jour)) hors.add(t.libelle);
     return taux(params, id);
@@ -74,7 +76,11 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
     maj((cur) => ({ controles: { ...cur.controles, [cle]: { module: id, periode: per, valeurs: { ...(cur.controles[cle]?.valeurs ?? {}), ...s }, maj: new Date().toISOString() } } }));
     setAssistee(''); setGardee(cle);
   };
-  const res = useMemo(() => (mod ? executer(mod, per, valeurs, d, params) : null), [mod, per, valeurs, d, params]);
+  const [res, depuis] = useMemo(() => {
+    if (!mod) return [null, []] as [null, string[]];
+    const ids = new Set<string>(), r = executer(mod, per, valeurs, d, params, ids);
+    return [r, changements(ids, per)] as [Resultat, string[]];
+  }, [mod, per, valeurs, d, params]);
   const refaire = mod && res && !horsDossier ? aRefaire(d, [{ module: mod, periode: per, res }]) : [], signales = horsDossier ? [] : tauxSignales(d, params).filter((x) => x.includes('modifié'));
   const enregistres = Object.values(d.controles).sort((a, b) => (a.periode + a.module).localeCompare(b.periode + b.module));
 
@@ -158,7 +164,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
             })}
             <h4>Pièces exigées</h4>
             <ul className="pts">
-              {piecesEffectives(mod.pieces).filter((p) => !p.condition || p.condition(valeurs)).map((p) => {
+              {piecesPour(mod.pieces, per).filter((p) => !p.condition || p.condition(valeurs)).map((p) => {
                 const fournie = d.pieces.some((x) => x.exigence === p.id);
                 return (
                   <li key={p.id}>
@@ -170,7 +176,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
                   </li>
                 );
               })}
-              {!piecesEffectives(mod.pieces).length && <li className="muted">Aucune liste de pièces tirée d’un texte lu pour cette déclaration.</li>}
+              {!piecesPour(mod.pieces, per).length && <li className="muted">Aucune liste de pièces tirée d’un texte lu pour cette déclaration.</li>}
             </ul>
             {!horsDossier && <p className="tiny muted">Cochez une pièce présentée sur papier, ou chargez le fichier dans l’onglet « Pièces et données ».</p>}
           </Card>
@@ -188,6 +194,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
                       <td><Arts ids={e.textes} />{e.sources && <Sources sources={e.sources} />}</td>
                     </tr>
                   ))}
+                  {depuis.map((x) => <tr key={x} className="info-taux"><td>ℹ️</td><td colSpan={4}>Pour information, taux changé depuis. {x}</td></tr>)}
                 </tbody>
               </table>
             </div>
@@ -255,6 +262,7 @@ function TableVue({ c, lignes, set }: { c: Champ; lignes: Ligne[]; set: (f: (cur
                 {cols.map((x) => (
                   <td key={x.id}>
                     {x.type === 'bool' ? <input type="checkbox" aria-label={x.libelle} checked={l[x.id] === true} onChange={(e) => majL(i, x.id, e.target.checked)} />
+                      : x.type === 'choix' ? <select style={{ minWidth: 220 }} aria-label={x.libelle} value={(l[x.id] as string) ?? ''} onChange={(e) => majL(i, x.id, e.target.value || undefined)}><option value="">—</option>{x.options?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>
                       : x.type === 'texte' ? <input aria-label={x.libelle} value={(l[x.id] as string) ?? ''} onChange={(e) => majL(i, x.id, e.target.value)} />
                       : <ChampNombre value={l[x.id] as number | undefined} onChange={(n) => majL(i, x.id, n)} label={x.libelle} />}
                   </td>

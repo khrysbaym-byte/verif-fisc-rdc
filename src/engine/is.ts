@@ -122,6 +122,9 @@ function champsBenefice(is: boolean): Champ[] {
       options: [{ v: 'dc', l: 'Droit commun (80 millions FC ou plus, ou option écrite)' }, { v: 'pe-vente', l: 'Petite entreprise, vente (1 % du CA)' }, { v: 'pe-service', l: 'Petite entreprise, services (2 % du CA)' }, { v: 'micro', l: 'Micro-entreprise (forfait de 30 000 FC)' }] });
     c.push({ id: 'moisActivite', libelle: 'Activité commencée dans l’année : nombre de mois, tout mois commencé compté', type: 'nombre', groupe: 'controle', textes: ['ICR.92'], aide: 'Vide si l’activité existait déjà en janvier. Exemple : début en octobre = 3.' });
     c.push({ id: 'acomptesVerses', libelle: 'Acomptes IBP versés pendant l’exercice', type: 'montant', groupe: 'declaration' });
+    c.push({ id: 'impotReference', libelle: 'IBP de l’année précédente, avec ses suppléments (base des acomptes)', type: 'montant', groupe: 'controle', textes: ['L00603.2', 'LF23056.39', 'LF24011.60'], aide: 'Droit commun seulement. Vide : les acomptes attendus ne sont pas calculés.' });
+    c.push({ id: 'tailleIBP', libelle: 'Année sans chiffre d’affaires : taille de l’entreprise', type: 'choix', groupe: 'controle', textes: ['ICR.92', 'LF23056.37'], aide: 'Droit commun, entreprise en activité, chiffre d’affaires égal à 0. Vide : le forfait n’est pas ajouté au calcul.',
+      options: [{ v: 'ge', l: 'Grande entreprise (2 500 000 FC)' }, { v: 'me', l: 'Moyenne entreprise (750 000 FC)' }] });
   }
   return c;
 }
@@ -147,7 +150,10 @@ const PIECES_IS: PieceRequise[] = [
 ];
 const PIECES_IBP: PieceRequise[] = [
   { id: 'ibp.ef', libelle: 'États financiers (bilan, compte de résultat, TFT, notes)', textes: ['L004.13'], sanction: 'Absence d’annexes : 100 000 FC par annexe, 200 000 FC en récidive (art. 93).' },
-  { id: 'ibp.certif', libelle: 'Certification des états financiers (expert-comptable ONEC)', textes: ['L004.14', 'LF23056.28'], sanction: 'Sous peine de rejet des états financiers (art. 14). Depuis 2024 : amende de 100 000 000 FC, 200 000 000 FC en récidive (art. 93 ter).' },
+  { id: 'ibp.certif', libelle: 'Certification des états financiers (expert-comptable ONEC)', textes: ['L004.14', 'LF23056.28'], sanction: 'Sous peine de rejet des états financiers (art. 14). Depuis 2024 : amende de 100 000 000 FC, 200 000 000 FC en récidive (art. 93 ter).',
+    // Certification par un expert-comptable : art. 42 LF n° 22/071, en 2023 (exercice 2022, déclaré en avril 2023). Amende : art. 28 LF n° 23/056, en 2024 (exercice 2023).
+    pour: (p) => { const an = Number(p.slice(0, 4)); return an < 2022 ? null : an < 2023 ? { textes: ['L004.14'], sanction: 'Sous peine de rejet des états financiers (art. 14).' } : {}; } },
+  { id: 'ibp.contreseing', libelle: 'Pièces de la déclaration certifiées exactes par le redevable et contresignées par son comptable ou son conseil (exercices 2020 et 2021)', textes: ['L004.14.2003'], pour: (p) => (Number(p.slice(0, 4)) < 2022 ? {} : null) },
 ];
 
 /** IBP des petites et micro-entreprises, avant 2026 (O.-L. n° 13/006) : impôt sur le chiffre d'affaires ou forfait. */
@@ -161,13 +167,13 @@ function petiteTaille(v: Valeurs, ctx: Contexte, reg: string): Resultat {
   etapes.push({ libelle: 'Régime selon le chiffre d’affaires', formule: `micro-entreprise ≤ ${F(sMicro)} < petite entreprise < ${F(sPE)} ≤ droit commun`, resultat: naturel, textes: ['PET.2'] });
   let bloque = '';
   if (!micro && CA > 0 && CA <= sMicro) bloque = `Régime à vérifier : avec ${F(CA)} de chiffre d’affaires, l’entreprise est une micro-entreprise`;
-  if ((micro && CA > sMicro) || (!micro && CA >= sPE)) etapes.push({ libelle: 'Limite du régime dépassée : le changement de régime vient après deux années de suite au-dessus de la limite, ou en cas de minoration avérée. Vérifiez l’année précédente', resultat: 'à vérifier', textes: ['PET.8', ...(micro ? ['PET.13'] : []), 'LF24011.58'], alerte: true });
+  if ((micro && CA > sMicro) || (!micro && CA >= sPE)) etapes.push({ libelle: 'Limite du régime dépassée : le changement de régime vient après deux années de suite au-dessus de la limite, ou en cas de minoration avérée. Vérifiez l’année précédente', resultat: 'à vérifier', textes: ['PET.8', ...(micro ? ['PET.13'] : []), ...(an >= 2025 ? ['LF24011.58'] : [])], alerte: true });
   if (n(v, 'caComptable') > n(v, 'caDeclare') + 0.5 && renseigne(v, 'caDeclare')) m.push({ id: 'ca', gravite: 'majeur', libelle: 'Chiffre d’affaires minoré dans la déclaration', faits: `CA comptable ${F(n(v, 'caComptable'))} ; CA déclaré ${F(n(v, 'caDeclare'))}.`, droit: 'Une minoration avérée qui a faussé la catégorie de l’entreprise entraîne le reclassement au droit commun (art. 8, al. 2 O.-L. n° 13/006).', textes: ['PET.8'], consequence: 'Écart à justifier ; vérifier si la catégorie change.' });
   let du: number;
   if (micro) {
     du = ctx.taux('ibp.micro');
     etapes.push({ libelle: 'Impôt forfaitaire annuel des micro-entreprises', resultat: du, unite: 'FC', textes: ['PET.11'] });
-    etapes.push({ libelle: 'Une micro-entreprise n’est pas soumise à la vérification de comptabilité : le contrôle se limite au recensement, à l’évaluation du chiffre d’affaires et au paiement du forfait', resultat: '—', textes: ['PET.12', 'LF24011.59'] });
+    etapes.push({ libelle: 'Une micro-entreprise n’est pas soumise à la vérification de comptabilité : le contrôle se limite au recensement, à l’évaluation du chiffre d’affaires et au paiement du forfait', resultat: '—', textes: ['PET.12', ...(an >= 2025 ? ['LF24011.59'] : [])] });
   } else {
     const t = ctx.taux(reg === 'pe-service' ? 'ibp.pe.service' : 'ibp.pe.vente');
     du = CA > 0 ? r2(arrondi88(CA) * t) : ctx.taux('ibp.sansca.pe');
@@ -193,6 +199,25 @@ function petiteTaille(v: Valeurs, ctx: Contexte, reg: string): Resultat {
   const champs = MODULE_IBP.champs.filter((c) => !['resultatComptable'].includes(c.id));
   const manq = [...manquantes(champs, v), ...(bloque ? [bloque] : [])];
   return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq, { bloque: !!bloque }), chefs, synthese: [{ libelle: 'IBP dû selon le contrôle', montant: du }, { libelle: 'IBP déclaré', montant: decl }, { libelle: 'Écart', montant: r2(du - decl) }] };
+}
+
+/**
+ * Acomptes d'IBP attendus (art. 2 Loi n° 006/03), selon la rédaction en vigueur pendant l'exercice.
+ * Le texte ne fixe pas de sanction propre : l'insuffisance est signalée, aucun droit n'est réclamé.
+ */
+function acomptesIBP(v: Valeurs, ctx: Contexte, an: number, dateRef: string, etapes: Etape[], m: Manquement[]) {
+  const parts = an >= 2024 ? [0.3, 0.3, 0.2] : [0.2, 0.2, 0.2, 0.2], textes = [an >= 2025 ? 'LF24011.60' : an === 2024 ? 'LF23056.39' : an >= 2022 ? 'L00603.2' : 'LF19005.21'];
+  const termes = an >= 2025 ? ['25 juillet', '25 septembre', '25 novembre'].map((x) => `au plus tard le ${x}`) : [...(an < 2024 ? ['juin'] : []), 'août', 'octobre', 'décembre'].map((x) => `avant le 1er ${x}`);
+  const derniere = echeanceReportee(an >= 2025 ? `${an}-11-25` : `${an}-11-30`), ref = n(v, 'impotReference');
+  if (!(ref > 0)) { etapes.push({ libelle: `Acomptes attendus en ${an} : ${parts.map((p, i) => `${P(p)} ${termes[i]}`).join(' ; ')}. Saisissez l’IBP de l’année précédente pour les calculer`, resultat: '—', textes }); return; }
+  parts.forEach((p, i) => etapes.push({ libelle: `${i ? i + 1 + 'e' : '1er'} acompte : ${P(p)} de l’impôt de l’année précédente, ${termes[i]} ${an}`, formule: `${P(p)} × impôt de référence`, valeurs: `${P(p)} × ${F(ref)}`, resultat: r2(ref * p), unite: 'FC', textes }));
+  const attendu = r2(ref * 0.8), verse = n(v, 'acomptesVerses');
+  if (!renseigne(v, 'acomptesVerses')) etapes.push({ libelle: `Acomptes versés non saisis : ${F(attendu)} attendus en tout`, resultat: 'à compléter', textes, alerte: true });
+  else if (verse + 0.5 < attendu && dateRef > derniere) m.push({
+    id: 'acomptes', gravite: 'majeur', libelle: 'Acomptes d’IBP insuffisants', faits: `Attendu ${F(attendu)} en ${an} ; versé ${F(verse)}.`,
+    droit: `${an >= 2024 ? 'Trois acomptes de 30 %, 30 % et 20 %' : 'Quatre acomptes de 20 %'} de l’impôt de l’année précédente, augmenté des suppléments (art. 2 Loi n° 006/03).`, textes,
+    consequence: `Insuffisance de ${F(r2(attendu - verse))}. Les textes lus ne fixent pas de sanction propre au retard d’acompte : à apprécier. Aucun droit n’est réclamé à ce titre.`,
+  });
 }
 
 function calculer(is: boolean) {
@@ -357,7 +382,20 @@ function calculer(is: boolean) {
       etapes.push({ libelle: `${imp} dû (le plus élevé)`, resultat: du, unite: 'FC' });
     }
 
-    if (!is && caMin === 0 && (renseigne(v, 'caDeclare') || renseigne(v, 'caComptable')) && du === 0)
+    // Année sans chiffre d'affaires (art. 92, par. 2) : forfait selon la taille, seulement si l'agent l'a choisie.
+    const sansCA = !is && caMin === 0 && (renseigne(v, 'caDeclare') || renseigne(v, 'caComptable')), taille = s(v, 'tailleIBP');
+    const forfaitSansCA = sansCA && (taille === 'ge' || taille === 'me');
+    let motifForfait = '';
+    if (forfaitSansCA) {
+      // Douzièmes : écrits après le forfait dans le Code 2023 ; la LF n° 23/056 (art. 37) les place au par. 1, pour le seul minimum de 1 %.
+      const entier = ctx.taux('ibp.sansca.' + taille), mois = an < 2024 ? nbMois : 12, f = r2((entier * mois) / 12);
+      etapes.push({ libelle: `Aucun chiffre d’affaires : impôt forfaitaire d’une ${taille === 'ge' ? 'grande' : 'moyenne'} entreprise en activité`, ...(mois < 12 ? { formule: 'forfait × mois d’activité ÷ 12', valeurs: `${F(entier)} × ${mois} ÷ 12` } : {}), resultat: f, unite: 'FC', textes: an >= 2024 ? ['LF23056.37'] : ['ICR.92'] });
+      if (mois < 12) etapes.push({ libelle: 'Le douzième par mois est écrit pour « l’impôt minimum », dans le même paragraphe que ce forfait. Il est appliqué ici en faveur du contribuable', resultat: 'à vérifier', textes: ['ICR.92'], alerte: true });
+      if (f > du) { du = f; motifForfait = 'Une entreprise en activité sans chiffre d’affaires dans l’année doit un impôt forfaitaire selon sa taille (art. 92, par. 2 O.-L. n° 69/009).'; }
+      etapes.push({ libelle: 'IBP dû (le plus élevé : impôt au taux ou forfait)', resultat: du, unite: 'FC' });
+    }
+
+    if (sansCA && !forfaitSansCA && du === 0)
       etapes.push({ libelle: 'Aucun chiffre d’affaires dans l’année : impôt forfaitaire dû par une entreprise en activité, selon sa taille (non ajouté au calcul)', formule: 'grande ; moyenne ; petite taille', valeurs: ['ge', 'me', 'pe'].map((x) => F(ctx.taux('ibp.sansca.' + x))).join(' ; '), resultat: 'à vérifier', textes: ['LF23056.37'], alerte: true });
 
     const seuilPE = is ? 0 : ctx.taux('ibp.seuil.pe');
@@ -389,7 +427,10 @@ function calculer(is: boolean) {
         else if (ref > 0 && verse + 0.5 < attendu) m.push({ id: 'acompte' + (i + 1), gravite: 'majeur', libelle: `${['1er', '2e', '3e'][i]} acompte insuffisant ou non versé`, faits: `Attendu ${F(attendu)} au ${fr(limites[i])} ; versé ${F(verse)}${renseigne(v, 'acompte' + (i + 1)) ? '' : ' (montant non saisi)'}.`, droit: 'Les acomptes provisionnels représentent 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31'], consequence: `Insuffisance de ${F(attendu - verse)}. La sanction applicable au retard d’acompte n’est pas fixée par les textes lus (l’art. 91 vise les impôts déclarés ou mis en recouvrement) : à apprécier.` });
         if (verse > 0 && date && date > limites[i]) m.push({ id: 'acompte-date' + (i + 1), gravite: 'mineur', libelle: `${['1er', '2e', '3e'][i]} acompte versé tardivement`, faits: `Versé le ${fr(date)} ; date limite : ${fr(limites[i])}.`, droit: 'Acompte à verser au plus tard le ' + noms[i] + ' (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060).', textes: ['LF25060.31', ...(report ? ['L004.110bis'] : [])], consequence: 'Retard à mentionner au rapport.' });
       }
-    } else acomptes = n(v, 'acomptesVerses');
+    } else {
+      acomptes = n(v, 'acomptesVerses');
+      acomptesIBP(v, ctx, an, dateRef, etapes, m);
+    }
     const solde = r2(du - acomptes);
     etapes.push({ libelle: 'Solde à payer au dépôt de la déclaration', formule: 'impôt dû − acomptes versés', valeurs: `${F(du)} − ${F(acomptes)}`, resultat: solde, unite: 'FC', textes: is ? ['LF25060.31'] : [] });
 
@@ -399,6 +440,7 @@ function calculer(is: boolean) {
       apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: du, droitsDeclares: n(v, 'impotDeclare'),
       droitsPayes: acomptes + n(v, 'soldePaye'), datePaiement: s(v, 'datePaiement'), dateRef, etapes, manquements: m, chefs, libelleDroits: imp,
       payesAvant: acomptes, paiementSaisi: renseigne(v, 'soldePaye'), taux: ctx.taux,
+      ...(motifForfait ? { motif: { droit: motifForfait, textes: ['ICR.92', ...(an >= 2024 ? ['LF23056.37'] : [])] } } : {}),
     });
     if (n(v, 'caDeclare') && n(v, 'caComptable') && n(v, 'caComptable') > n(v, 'caDeclare') + 0.5) {
       m.push({ id: 'ca', gravite: 'majeur', libelle: 'Chiffre d’affaires minoré dans la déclaration', faits: `CA comptable ${F(n(v, 'caComptable'))} ; CA déclaré ${F(n(v, 'caDeclare'))}.`, droit: is ? 'Le bénéfice imposable comprend le résultat de l’ensemble des activités (art. 9) ; le minimum se calcule sur le CA (art. 57).' : 'Le minimum se calcule sur le CA (compte 70).', textes: is ? ['L23053.9', 'L23053.57'] : [], consequence: 'Écart à justifier ; il alimente la base reconstituée.' });

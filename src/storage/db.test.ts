@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Itérations réduites pour la vitesse des tests (le code de production utilise 310 000).
+// Itérations réduites pour la vitesse des tests (le code de production utilise 600 000).
 vi.mock('./crypto', async (orig) => {
   const m = await orig<typeof import('./crypto')>();
   return { ...m, PBKDF2_ITERATIONS: 1000, deriveKey: (p: string, s: Uint8Array<ArrayBuffer>, it = 1000) => m.deriveKey(p, s, Math.min(it, 1000)) };
@@ -107,5 +107,13 @@ describe('Code de secours (code d’accès oublié)', () => {
     const b = await db.creerProfil('Agent B', 'CodeAgentB1'); await db.ecrire('k', 2); db.verrouiller();
     await db.supprimerProfil(a);
     expect((await db.listerProfils()).map((p) => p.id)).toEqual([b]); expect(await db.ouvrirProfil(a, 'CodeAgentA1')).toBe(false); expect(await db.ouvrirProfil(b, 'CodeAgentB1')).toBe(true); expect(await db.lire('k')).toBe(2);
+  });
+
+  it('sauvegarde coupée ou abîmée : message en français, rien n’est modifié', async () => {
+    await db.creerProfil('Agent', 'CodeAgent11'); await db.ecrire('k', 7);
+    const t = await (await db.exporterSauvegarde('Sauve2026')).text(), o = JSON.parse(t);
+    for (const x of ['', '{', t.slice(0, t.length / 2), 'null', '[]', JSON.stringify({ ...o, data: undefined }), JSON.stringify({ ...o, salt: 'é!' }), JSON.stringify({ ...o, iterations: 'x' })]) await expect(db.importerSauvegarde(x, 'Sauve2026'), x.slice(0, 30)).rejects.toThrow(/abîmé ou incomplet|non reconnu/);
+    await expect(db.importerSauvegarde(JSON.stringify({ ...o, data: { ...o.data, ct: o.data.ct.slice(0, -8) } }), 'Sauve2026')).rejects.toThrow(/altéré/);
+    expect(await db.lire('k')).toBe(7); expect(await db.importerSauvegarde(t, 'Sauve2026')).toBeGreaterThan(0);
   });
 });

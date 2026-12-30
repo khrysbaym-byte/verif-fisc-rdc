@@ -105,6 +105,9 @@ export function liquiderSalaire(l: LigneSalaire, p: { qpo: number; plafond: numb
   return { brutRetenu: r2(brut), logementImposable, qpo, baseIPR, ipr, iere };
 }
 
+/** Courses exonérées par jour avant 2023 : quatre (art. 48, 3° O.-L. 69/009, Code des impôts 2007, p. 81 du PDF) ; six depuis l'art. 66 LF n° 22/071. */
+export const COURSES_AVANT_2023 = 4;
+
 /** Transport exonéré : tarif d'une course × 26 jours × 6 courses (corrigé série A : 1 000 × 26 × 6 = 156 000). */
 export function transportLegal(tarifCourse: number, jours = 26, courses = 6): number {
   return r2(tarifCourse * jours * courses);

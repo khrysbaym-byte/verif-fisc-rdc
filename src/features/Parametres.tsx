@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { proposerQuestions, questionsProposees } from './progression';
 import { confirmer, telecharger } from '../ui/dialogue';
 import { TAUX, type Taux } from '../knowledge/rates';
+import { ECARTES, validite } from '../knowledge/datesTaux';
 import { lireParametres, sauverParametres, type Parametres } from '../state/store';
 import { TexteNouveautes } from '../ui/Nouveautes';
 import { CarteAndroid } from '../ui/AppAndroid';
@@ -74,6 +75,8 @@ export function ParametresVue({ params, onChange, onDeconnexion, onExamens }: { 
         <div>
           <b>{t.libelle}</b> <span className={'st ' + (t.statut === 'confirmé' ? 'ok' : 'warn')}>{t.statut}</span>
           <div className="tiny muted">Valeur d’origine : {pct ? fmt(t.valeur * 100, 2) + ' %' : fmt(t.valeur, 0) + ' ' + (t.unite ?? '')}{t.note ? ' — ' + t.note : ''}</div>
+          <div className="tiny muted">{validite(t)}</div>
+          {ECARTES[t.id] && <div className="tiny">{ECARTES[t.id]}</div>}
           <Sources sources={t.sources} />
         </div>
         <div className="row gap">

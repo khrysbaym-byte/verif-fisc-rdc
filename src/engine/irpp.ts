@@ -1,9 +1,9 @@
 // Contrôle guidé IRPP (Loi 23/053) et IPR (OL 69/009, exercices antérieurs à 2026).
 import { BAREME_ANNUEL, baremeAu, type Tranche } from '../knowledge/rates';
-import { impotProgressif, iprMois, liquiderSalaire } from './ipr';
+import { arrondi88, impotProgressif, iprMois, liquiderSalaire } from './ipr';
 import { r2 } from './num';
 import {
-  type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise,
+  type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Colonne, type Ligne,
   n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois, echeanceReportee, alerteFerie, fr, depuisAnnee,
 } from './controle';
 
@@ -94,16 +94,20 @@ export const MODULE_IRPP_SAL: Module = {
 
 // ---------------- IPR (OL 69/009, avant 2026) ----------------
 const COLS_IPR = COLS_SAL.map((c) => (c.id === 'cotisations' ? { ...c, libelle: 'Cotisation de pension retenue (vide : 5 % du brut)' }
-  : c.id === 'personnes' ? { ...c, libelle: 'Personnes à charge au 1er janvier (0 si aucune)' } : c.id === 'retenu' ? { ...c, libelle: 'IPR retenu et déclaré' } : c));
-const sansPersonnes = (v: Valeurs) => lignes(v, 'salaries').filter((l) => ln(l, 'brut') > 0 && typeof l.personnes !== 'number').map((l, i) => String(l.ref || `ligne ${i + 1}`));
+  : c.id === 'personnes' ? { ...c, libelle: 'Personnes à charge au 1er janvier (0 si aucune)' } : c.id === 'retenu' ? { ...c, libelle: 'IPR retenu et déclaré' } : c)) as Colonne[];
+COLS_IPR.push({ id: 'nature', libelle: 'Type de paiement (vide : salaire)', type: 'choix', options: [{ v: 'salaire', l: 'Salaire (barème)' }, { v: 'occasionnel', l: 'Travail occasionnel (15 %)' }, { v: 'fin', l: 'Fin de contrat ou de carrière (10 %)' }] });
+/** Sommes imposées à un taux fixe, hors barème : art. 87 (occasionnel) et art. 86 (fin de contrat ou de carrière). */
+const TAUX_FIXE: Record<string, { id: string; texte: string; nom: string }> = { occasionnel: { id: 'ipr.occasionnel', texte: 'ICR.87', nom: 'personnel occasionnel' }, fin: { id: 'ipr.fincontrat', texte: 'ICR.86', nom: 'indemnité de fin de contrat ou de carrière' } };
+const tauxFixe = (l: Ligne) => TAUX_FIXE[String(l.nature ?? '')];
+const sansPersonnes = (v: Valeurs) => lignes(v, 'salaries').filter((l) => !tauxFixe(l) && ln(l, 'brut') > 0 && typeof l.personnes !== 'number').map((l, i) => String(l.ref || `ligne ${i + 1}`));
 function calculerIPR(v: Valeurs, ctx: Contexte) {
   const etapes: Etape[] = [];
   const m: Manquement[] = [];
   const chefs: ChefPropose[] = [];
   const an = ctx.periode.slice(0, 4), mois = Number(ctx.periode.slice(5, 7)), forfait = s(v, 'employeur'); // '' ou 'bareme' : droit commun
   let total = 0, retenu = 0, bloque = '';
-  const ls = lignes(v, 'salaries');
-  for (const l of ls) retenu += ln(l, 'retenu');
+  const tous = lignes(v, 'salaries'), ls = tous.filter((l) => !tauxFixe(l));
+  for (const l of tous) retenu += ln(l, 'retenu');
   const declare = renseigne(v, 'declare') ? n(v, 'declare') : r2(retenu); // un 0 déclaré est un 0, pas un champ vide
   if (forfait === 'micro' || forfait === 'domestique') {
     const usd = ctx.taux(forfait === 'micro' ? 'ipr.micro' : 'ipr.domestique'), nb = ls.length, ch = n(v, 'change');
@@ -129,10 +133,18 @@ function calculerIPR(v: Valeurs, ctx: Contexte) {
     const sans = sansPersonnes(v);
     if (sans.length && r2(total) > declare + 0.5) bloque = `Personnes à charge à saisir (${sans.slice(0, 5).join(', ')}${sans.length > 5 ? '…' : ''})`;
   }
+  for (const l of tous) {
+    const fixe = tauxFixe(l);
+    if (!fixe) continue;
+    // Montant des sommes payées, sans déduction ni réduction familiale ; l'impôt minimum du mois suit le barème de l'art. 84.
+    const t = ctx.taux(fixe.id), base = arrondi88(ln(l, 'brut') + ln(l, 'logement') + ln(l, 'transportExcedent')), x = r2(base * t);
+    total += x;
+    etapes.push({ libelle: `${l.ref || 'Bénéficiaire'} : IPR, ${fixe.nom}`, formule: `sommes payées, arrondies à la dizaine × ${P(t)}`, valeurs: `${F(base)} × ${P(t)} ; retenu ${F(ln(l, 'retenu'))}`, resultat: x, unite: 'FC', textes: [fixe.texte, 'ICR.88'], alerte: x > ln(l, 'retenu') + 5 });
+  }
   total = r2(total);
   controleDelais({
     impot: 'IPR', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L004.17'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
-    apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: total, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'), bloque, tolerance: Math.max(0.5, 5 * ls.length),
+    apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: total, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'), bloque, tolerance: Math.max(0.5, 5 * tous.length),
     dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IPR', taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
   });
   controlePieces(PIECES_IPR(ctx.periode), v, ctx, m, etapes);

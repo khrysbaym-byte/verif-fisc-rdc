@@ -19,7 +19,7 @@ Ce dossier contient deux éléments :
 4. Ouvrez dans le navigateur :
    - l’application : **http://localhost/verif-fisc/app/**
    - l’administration : **http://localhost/verif-fisc/admin/**
-5. À la première ouverture de l’administration, créez le compte administrateur (nom et mot de passe).
+5. À la première ouverture de l’administration, créez le compte administrateur (nom et mot de passe). La page demande aussi un **code d’installation** : ouvrez le fichier `admin/data/code-installation.php` avec un éditeur de texte et recopiez les 16 signes. Ce fichier apparaît dès que la page a été ouverte une fois.
 
 Avec WAMP, la démarche est la même, dans le dossier `C:\wamp64\www\`.
 
@@ -39,6 +39,8 @@ Avec WAMP, la démarche est la même, dans le dossier `C:\wamp64\www\`.
    - `https://…/verif-fisc/admin/inc/boot.php`
 
    Le fichier `.htaccess` fourni s’en charge sur Apache. Sur Nginx, ajoutez une règle qui refuse l’accès à `admin/data/` et `admin/inc/`.
+
+5. Créez **tout de suite** le compte administrateur. Le **code d’installation** se lit dans `admin/data/code-installation.php`, avec le gestionnaire de fichiers de l’hébergeur ou par FTP. Sans ce code, un visiteur ne peut pas créer le compte à votre place. Le fichier disparaît une fois le compte créé.
 
 ## 3. Essai rapide sans Apache (PHP en ligne de commande)
 
@@ -71,7 +73,7 @@ Règles de fonctionnement :
 ## 5. Sécurité
 
 - **Mot de passe d’un utilisateur de la plateforme.** En cas d’oubli : `plateforme/admin.php`, onglet des utilisateurs, « Nouveau mot de passe ». Il s’affiche une seule fois ; transmettez-le à la personne.
-- **Mot de passe administrateur.** Il est enregistré sous forme chiffrée irréversible (`password_hash`). En cas d’oubli, supprimez `admin/data/compte.json` sur le serveur, puis créez un nouveau compte.
+- **Mot de passe administrateur.** Il est enregistré sous forme chiffrée irréversible (`password_hash`). En cas d’oubli, supprimez `admin/data/compte.json` sur le serveur, ouvrez la page d’administration, puis créez un nouveau compte avec le nouveau code écrit dans `admin/data/code-installation.php`.
 - **Blocage des essais.** Après 5 mots de passe erronés depuis la même adresse, la connexion est bloquée 10 minutes.
 - **Session.** Elle se ferme après 30 minutes d’inactivité.
 - **Protection des formulaires.** Tous les formulaires sont protégés contre les requêtes forgées (jeton CSRF).
@@ -91,7 +93,7 @@ Les **examens en direct** de l’application ne passent pas par elle : ils utili
 
 1. Copiez le dossier `plateforme/` avec le reste. Le serveur doit avoir PHP 8.1 ou plus avec l’extension `pdo_sqlite` (présente par défaut sur XAMPP, WAMP et la plupart des hébergeurs).
 2. Le dossier `plateforme/data/` doit être modifiable par PHP. La base `plateforme.sqlite` s’y crée toute seule, et elle est interdite d’accès depuis le navigateur (`.htaccess` et `router.php`).
-3. Ouvrez `https://votre-serveur/plateforme/` et créez le **premier compte administrateur**.
+3. Ouvrez `https://votre-serveur/plateforme/` et créez le **premier compte administrateur**, avec le code d’installation écrit dans `plateforme/data/code-installation.php`.
 4. Dans l’application, allez dans **Entraînement → Profil professionnel**. Saisissez l’adresse `https://votre-serveur/plateforme`, puis créez un compte ou connectez-vous.
 
 **Espace d’administration :**

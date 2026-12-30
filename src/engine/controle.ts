@@ -9,7 +9,7 @@ import { moisRetardAssiette, moisRetardMoratoire, interetRetard } from './penali
 
 export type TypeChamp = 'montant' | 'nombre' | 'taux' | 'date' | 'texte' | 'bool' | 'choix' | 'table';
 export type GroupeChamp = 'declaration' | 'comptabilite' | 'controle';
-export interface Colonne { id: string; libelle: string; type: 'montant' | 'nombre' | 'texte' | 'bool' }
+export interface Colonne { id: string; libelle: string; type: 'montant' | 'nombre' | 'texte' | 'bool' | 'choix'; options?: { v: string; l: string }[] }
 export interface Champ {
   id: string; libelle: string; type: TypeChamp; groupe: GroupeChamp;
   requis?: boolean; aide?: string; options?: { v: string; l: string }[]; colonnes?: Colonne[];
@@ -23,6 +23,8 @@ export interface PieceRequise {
   condition?: (v: Valeurs) => boolean; // pièce exigée seulement si la condition est vraie
   conditionLibelle?: string;
   sanction?: string; // texte de la sanction quand elle est prévue par un article lu
+  /** Pièce dont l'article dépend de la période : ce qui change, ou null si la pièce n'est pas exigée cette année-là. */
+  pour?: (periode: string) => { textes?: string[]; sanction?: string } | null;
 }
 
 export interface Etape {
@@ -182,13 +184,14 @@ export function controleDelais(o: {
     const payes = Math.min(o.droitsDeclares, Math.max(0, o.droitsPayes));
     const reste = r2(o.droitsDeclares - payes);
     const paiementTardif = !!o.datePaiement && o.datePaiement > lim;
+    const artPaiement = lim < '2026-01-01' ? 'L004.57' : 'L23052.57'; // art. 57 dans sa rédaction en vigueur à l'échéance
     let tard = paiementTardif ? r2(Math.max(0, payes - Math.max(0, o.payesAvant ?? 0))) : 0;
     if (reste > 0.5 && o.paiementSaisi === false) {
-      etapes.push({ libelle: 'Montant payé non saisi : retard de paiement non vérifiable', resultat: 'à compléter', textes: ['L23052.57'], alerte: true });
+      etapes.push({ libelle: 'Montant payé non saisi : retard de paiement non vérifiable', resultat: 'à compléter', textes: [artPaiement], alerte: true });
     } else {
       const impaye = reste > 0.5 && o.dateRef > lim ? reste : 0;
       // L'échéance n'est pas encore atteinte à la date de référence : simple information.
-      if (reste > 0.5 && !impaye) etapes.push({ libelle: `Reste à payer avant l’échéance du ${fr(lim)}`, resultat: reste, unite: 'FC', textes: ['L23052.57'] });
+      if (reste > 0.5 && !impaye) etapes.push({ libelle: `Reste à payer avant l’échéance du ${fr(lim)}`, resultat: reste, unite: 'FC', textes: [artPaiement] });
       if (tard > 0.5 && depotTardif && !o.apresMiseEnDemeure && o.datePaiement <= o.dateDepot) {
         etapes.push({ libelle: 'Paiement au dépôt d’une déclaration régularisée avant mise en demeure : « uniquement » la majoration de 25 % (art. 89, al. 1), sans majoration de recouvrement en plus', resultat: tard, unite: 'FC', textes: ['L004.89', 'L004.91'] });
         tard = 0;
@@ -208,7 +211,7 @@ export function controleDelais(o: {
         id: 'paiement', gravite: 'majeur', libelle: impaye ? (tard > 0.5 ? 'Droits déclarés payés en retard et en partie impayés' : 'Droits déclarés non payés') : 'Paiement tardif',
         faits: faits.join(' ; ') + '.',
         droit: 'Les droits déclarés sont payés au dépôt (art. 57). Le retard de paiement entraîne une majoration de 2 % par mois, tout mois commencé compté (art. 91).',
-        textes: ['L23052.57', 'L004.91'],
+        textes: [artPaiement, 'L004.91'],
         consequence: parts.join(' ; ') + (parts.length > 1 ? ` ; total ${F(r2(total))}` : '') + '.',
       });
     }
@@ -222,9 +225,14 @@ export function interetIndicatif(principal: number, echeance: string, dateRef: s
   return interetRetard(Math.max(0, principal), mois);
 }
 
+/** Pièces exigées pour la période contrôlée, avec l'article en vigueur, puis la configuration du service. */
+export function piecesPour(pieces: PieceRequise[], periode: string): PieceRequise[] {
+  return piecesEffectives(pieces.flatMap((p) => { const x = p.pour ? p.pour(periode) : {}; return x ? [{ ...p, ...x }] : []; }));
+}
+
 /** Vérifie les pièces exigées et ajoute les manquements correspondants. */
 export function controlePieces(pieces: PieceRequise[], v: Valeurs, ctx: Contexte, manquements: Manquement[], etapes: Etape[]) {
-  const exigees = piecesEffectives(pieces).filter((p) => !p.condition || p.condition(v));
+  const exigees = piecesPour(pieces, ctx.periode).filter((p) => !p.condition || p.condition(v));
   const manquantes = exigees.filter((p) => !ctx.piecesFournies.has(p.id));
   etapes.push({ libelle: 'Pièces exigées fournies', resultat: `${exigees.length - manquantes.length} / ${exigees.length}`, alerte: manquantes.length > 0 });
   for (const p of manquantes) {

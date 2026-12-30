@@ -7,6 +7,7 @@ import { Alerte, Card, Num, Sources, Txt, money, Tabs } from '../../ui/kit';
 import { fmt, pctCourt } from '../../engine/num';
 import { aRefaire, tauxSignales } from '../../state/fiabilite';
 import { controlesDe } from '../Copilote';
+import { ART89, ART91_AVIS } from '../../knowledge/datesTaux';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
@@ -82,6 +83,8 @@ export function OngletAvis({ d, maj, params, reponse }: P & { reponse?: boolean 
               </tbody>
             </table></div>
             {g.avertissements.map((a, i) => <Alerte key={i} niveau="alerte">{a}</Alerte>)}
+            {(pg.echeance || g.exercice).slice(0, 4) < '2019' && <Alerte niveau="alerte">{ART89}</Alerte>}
+            {(pg.echeance || g.exercice).slice(0, 4) < '2021' && <Alerte niveau="alerte">{ART91_AVIS}</Alerte>}
           </Card>
         );
       })}

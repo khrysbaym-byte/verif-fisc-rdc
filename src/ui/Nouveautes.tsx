@@ -1,11 +1,22 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '10.7.1', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.7.2', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Version 10.7.2 : précisions sur les impôts d’avant 2026</h4>
+    <ul className="pts">
+      <li><b>IBP, année sans chiffre d’affaires :</b> choisissez la taille de l’entreprise ; le forfait est alors calculé. Sans choix, il est seulement rappelé.</li>
+      <li><b>IBP, acomptes :</b> saisissez l’impôt de l’année précédente pour voir les acomptes attendus et leurs dates, de 2020 à 2025.</li>
+      <li><b>IPR :</b> une colonne « Type de paiement » : salaire, travail occasionnel (15 %) ou fin de contrat (10 %).</li>
+      <li><b>Loi de l’année :</b> un contrôle d’avant 2026 cite les articles de l’époque. Pour l’IBP de 2020 et 2021, les pièces sont contresignées par le comptable ou le conseil ; l’expert-comptable est exigé depuis l’exercice 2022.</li>
+      <li><b>TVA à 8 % :</b> ce taux n’existait pas en 2020 et 2021. En 2022, il vise 17 produits, sans les billets d’avion.</li>
+      <li><b>Calculateurs :</b> liquidation d’une rémunération avec 4 courses de transport par jour avant 2023, 6 ensuite ; les impôts supprimés le 1er janvier 2026 sont signalés.</li>
+      <li><b>Taux :</b> dans Paramètres, chaque taux indique sa période et, s’il y a lieu, la valeur écartée et le motif. Un contrôle signale un taux qui a changé depuis.</li>
+      <li><b>Sécurité :</b> les nouveaux codes d’accès sont mieux protégés. Vos anciens codes et vos dossiers ne changent pas.</li>
+    </ul>
     <h4>Correction 10.7.1 : impôts d’avant 2026</h4>
     <ul className="pts">
       <li><b>IPR :</b> part CNSS du salarié de 5 % depuis 2019 (et non 3,5 %), personnes à charge, minimum du mois et arrondi de la loi. Les anciens résultats étaient trop élevés dans beaucoup de cas.</li>
@@ -108,6 +119,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li><b>Correction importante (version 10.7.1) :</b> l’IPR et l’IBP d’avant 2026 étaient calculés trop haut dans beaucoup de cas. Rouvrez les contrôles concernés ; vos dossiers n’ont pas été changés.</li><li>Quatre nouveaux contrôles dans « Écarts » (version 10.7) : TVA déductible, résultat, stocks et amortissements.</li><li>Apprendre sur ses dossiers (version 10.6) : trois questions facultatives après un contrôle, et vos points à revoir dans Quiz.</li><li>Saisie assistée de la TVA : la déclaration reste sous vos yeux et le calcul est vérifié.</li><li>Assistant du dossier : posez une question, la réponse montre sa source.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li>Impôts d’avant 2026 (version 10.7.2) : forfait sans chiffre d’affaires, acomptes d’IBP, travail occasionnel et fin de contrat ; articles de loi et taux de TVA de l’année contrôlée ; dates des taux dans Paramètres.</li><li><b>Correction importante (version 10.7.1) :</b> l’IPR et l’IBP d’avant 2026 étaient calculés trop haut dans beaucoup de cas. Rouvrez les contrôles concernés ; vos dossiers n’ont pas été changés.</li><li>Quatre nouveaux contrôles dans « Écarts » (version 10.7) : TVA déductible, résultat, stocks et amortissements.</li><li>Apprendre sur ses dossiers (version 10.6) : trois questions facultatives après un contrôle, et vos points à revoir dans Quiz.</li><li>Saisie assistée de la TVA : la déclaration reste sous vos yeux et le calcul est vérifié.</li><li>Assistant du dossier : posez une question, la réponse montre sa source.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

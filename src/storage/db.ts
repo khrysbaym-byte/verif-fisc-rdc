@@ -94,7 +94,7 @@ export async function coffreExiste(): Promise<boolean> {
 
 async function creerMeta(id: string, code: string): Promise<CryptoKey> {
   const salt = randomBytes(16);
-  const key = await deriveKey(code, salt);
+  const key = await deriveKey(code, salt, PBKDF2_ITERATIONS);
   const check = await chiffrer(key, VERIFICATEUR);
   await rawPut(metaCle(id), { salt: b64(salt), iterations: PBKDF2_ITERATIONS, check } satisfies Meta);
   return key;
@@ -353,9 +353,15 @@ export async function exporterSauvegarde(motDePasse: string): Promise<Blob> {
 }
 
 export async function importerSauvegarde(texte: string, motDePasse: string): Promise<number> {
-  const f = JSON.parse(texte);
-  if (f.format !== 'vfisc') throw new Error('Fichier non reconnu.');
-  const key = await deriveKey(motDePasse, unb64(f.salt), f.iterations);
+  // Fichier coupé pendant un envoi, ou modifié : même message partout, en français.
+  const abime = () => new Error('Ce fichier est abîmé ou incomplet. Rien n’a été modifié sur cet appareil. Reprenez la sauvegarde d’origine.');
+  let f;
+  try { f = JSON.parse(texte); } catch { throw abime(); }
+  if (f?.format !== 'vfisc') throw new Error('Fichier non reconnu.');
+  if (typeof f.salt !== 'string' || !Number.isInteger(f.iterations) || f.iterations < 1 || f.iterations > 10_000_000 || typeof f.data?.iv !== 'string' || typeof f.data?.ct !== 'string') throw abime();
+  let sel;
+  try { sel = unb64(f.salt); } catch { throw abime(); }
+  const key = await deriveKey(motDePasse, sel, f.iterations);
   let contenu: Record<string, unknown>;
   try {
     contenu = await dechiffrer(key, f.data);

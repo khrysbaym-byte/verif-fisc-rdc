@@ -15,16 +15,22 @@ if ($action === 'deconnexion') {
 
 // Première visite : création du compte administrateur
 if (compte() === null) {
+    require __DIR__ . '/inc/installation.php';
+    try { code_installation(VF_DATA); } catch (RuntimeException $e) { http_response_code(500); exit(h($e->getMessage())); } // écrit le fichier s'il n'existe pas encore
     if ($action === 'creer') {
         $nom = trim((string)($_POST['nom'] ?? ''));
         $mdp = (string)($_POST['mdp'] ?? '');
         $err = '';
-        if (mb_strlen($nom) < 2 || mb_strlen($nom) > 100) $err = 'Indiquez votre nom (2 à 100 caractères).';
+        if ($reste = bloque()) $err = 'Trop d’essais. Réessayez dans ' . ceil($reste / 60) . ' minute(s).';
+        elseif (!code_installation_valide(VF_DATA, $_POST['code'] ?? '')) { noter_echec(); $err = 'Code d’installation incorrect. Il se trouve sur le serveur, dans le fichier admin/data/' . VF_FICHIER_CODE . '.'; }
+        elseif (mb_strlen($nom) < 2 || mb_strlen($nom) > 100) $err = 'Indiquez votre nom (2 à 100 caractères).';
         elseif (strlen($mdp) < 10 || !preg_match('/[A-Za-z]/', $mdp) || !preg_match('/\d/', $mdp)) $err = 'Mot de passe : 10 caractères minimum, avec des lettres et des chiffres.';
         elseif ($mdp !== (string)($_POST['mdp2'] ?? '')) $err = 'Les deux mots de passe sont différents.';
         if ($err) flash('erreur', $err);
         else {
             ecrire_json(VF_COMPTE, ['nom' => $nom, 'hash' => password_hash($mdp, PASSWORD_DEFAULT), 'creeLe' => gmdate('c')]);
+            code_installation_utilise(VF_DATA);
+            effacer_echecs();
             session_regenerate_id(true);
             $_SESSION['admin'] = $nom;
             journal('compte', 'administrateur', null, $nom, 'Création du compte administrateur');
@@ -37,6 +43,7 @@ if (compte() === null) {
     <div class="carte connexion">
       <p>Ce compte protège la modification des taux, des textes et des pièces exigées. Choisissez un mot de passe solide : il ne peut pas être récupéré (en cas d’oubli, supprimez le fichier <code>admin/data/compte.json</code> sur le serveur).</p>
       <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="creer">
+        <label><span>Code d’installation : 16 signes, à lire sur le serveur dans le fichier <code>admin/data/<?= h(VF_FICHIER_CODE) ?></code></span><input type="text" name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <label><span>Nom et fonction</span><input type="text" name="nom" required maxlength="100" autocomplete="name"></label>
         <label><span>Mot de passe (10 caractères minimum, lettres et chiffres)</span><input type="password" name="mdp" required autocomplete="new-password"></label>
         <label><span>Confirmer le mot de passe</span><input type="password" name="mdp2" required autocomplete="new-password"></label>

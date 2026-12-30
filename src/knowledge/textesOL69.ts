@@ -317,5 +317,16 @@ export const TEXTES_OL69: Texte[] = [
   "page": 73,
   "nature": "résumé",
   "texte": "L’impôt mobilier ne s’applique pas aux intérêts de créances payés à des sociétés de droit national ou étrangères établies en République Démocratique du Congo : ces revenus sont soumis chez elles à l’impôt professionnel. Les revenus des bons et obligations du Trésor sont exonérés."
+ },
+ {
+  "id": "L00603.2",
+  "loi": "Loi n° 006/03",
+  "art": "2",
+  "theme": "IBP : acomptes provisionnels (2022 et 2023)",
+  "doc": "CI2023",
+  "page": 167,
+  "nature": "extrait",
+  "texte": "Les acomptes provisionnels sont dus par les moyennes et les grandes entreprises. Ils représentent, chacun, 20% : - de l’impôt déclaré au titre de l’exercice précédent, augmenté des suppléments éventuels établis par l’Administration des Impôts ; - en cas d’absence de déclaration, de l’impôt reconstitué d’office. Dans les deux cas, peu importe que ces sommes fassent ou non l’objet de contestation. Ils sont versés à l’aide d’un bordereau de versement d’acomptes provisionnels, suivant le modèle fixé par l’Administration des Impôts, avant le 1er juin, avant le 1er août, avant le 1er octobre et avant le 1er décembre de l’année de réalisation des revenus imposables. Ces quatre versements sont à déduire de l’impôt dû par le contribuable pour l’exercice fiscal considéré, le solde de cet impôt devant être versé au moment du dépôt de la déclaration y afférente.",
+  "modifie": "modifié par la L. n° 06/005 du 27 février 2006, par la L.F. n° 19/005 du 31 décembre 2019 et par la L.F. n° 21/029 du 31 décembre 2021"
  }
 ];
