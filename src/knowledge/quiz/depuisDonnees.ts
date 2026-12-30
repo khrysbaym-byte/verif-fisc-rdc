@@ -4,7 +4,6 @@
 // Les choix sont tirés de façon déterministe (graine = identifiant) : la banque est stable.
 import { TAUX, type Taux } from '../rates';
 import { TEXTES, type Texte } from '../textes';
-import { TEXTES_ANCIENS } from '../textesAnciens';
 import { DOCS } from '../sources';
 import { alea, graineDe, melanger } from './alea';
 import { VALIDEE, type Matiere, type Niveau, type Question, type Regime } from './types';
@@ -70,7 +69,7 @@ const ENONCES: Record<string, string> = {
 };
 
 export function questionsDepuisTaux(): Question[] {
-  const ok = TAUX.filter((t) => (t.statut === 'confirmé' || t.id === 'irpp.micro') /* chiffre d’un document officiel de la DGI, dit dans la note */ && t.sources.length);
+  const ok = TAUX.filter((t) => t.statut === 'confirmé' && t.sources.length);
   const out: Question[] = [];
   for (const t of ok) {
     const bonne = afficherTaux(t);
@@ -134,14 +133,11 @@ function extrait(x: Texte): string {
   return t;
 }
 
-/** Textes ajoutés en 10.7.2 (acomptes d'IBP, rédactions anciennes) : hors du quiz, pour que les 601 questions fixes et leurs choix restent les mêmes. */
-const HORS_QUIZ = new Set(['LF23056.39', 'L00603.2', ...TEXTES_ANCIENS.map((t) => t.id)]);
 export function questionsDepuisTextes(): Question[] {
-  const textes = TEXTES.filter((x) => !HORS_QUIZ.has(x.id));
   const out: Question[] = [];
   const parLoi = new Map<string, Texte[]>();
-  for (const x of textes) parLoi.set(x.loi, [...(parLoi.get(x.loi) ?? []), x]);
-  for (const x of textes) {
+  for (const x of TEXTES) parLoi.set(x.loi, [...(parLoi.get(x.loi) ?? []), x]);
+  for (const x of TEXTES) {
     const memes = (parLoi.get(x.loi) ?? []).filter((y) => y.art !== x.art).map((y) => y.art);
     const pool = [...new Set(memes)];
     if (pool.length < 3) continue;

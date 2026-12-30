@@ -49,7 +49,7 @@ Les règles, les taux, les formules et les démarches proviennent des **document
 ## Sécurité et confidentialité
 
 - **Aucune donnée de dossier ne quitte l’appareil.** Il n’y a pas de traqueur, et aucun script n’est chargé depuis Internet. Les examens en direct utilisent Internet : noms, réponses et notes passent chiffrés par deux relais publics (voir « Examens en direct »). La plateforme d’entraînement PHP est facultative.
-- Les dossiers et les pièces sont chiffrés en **AES-256-GCM** dans IndexedDB. Chaque agent a sa propre clé, dérivée de son code par **PBKDF2-SHA256** (600 000 itérations ; 310 000 pour les codes créés avant la version 10.7.2), et le code n’est jamais enregistré.
+- Les dossiers et les pièces sont chiffrés en **AES-256-GCM** dans IndexedDB. Chaque agent a sa propre clé, dérivée de son code par **PBKDF2-SHA256** (310 000 itérations), et le code n’est jamais enregistré.
 - L’application se verrouille automatiquement après une période d’inactivité (réglable) ou après un passage prolongé en arrière-plan. Un délai croissant s’applique après chaque code erroné.
 - **Sauvegarde `.vfisc`** : fichier chiffré par un mot de passe distinct, qui sert à changer d’appareil. **Sans sauvegarde, un code oublié rend les données irrécupérables.**
 - Une politique de sécurité du contenu (CSP) stricte est intégrée à la version installable.
@@ -71,7 +71,7 @@ Les règles, les taux, les formules et les démarches proviennent des **document
 Restent ouverts :
 
 1. **Majoration de recouvrement.** L’art. 91 de la Loi 004/2003 fixe **2 %** par mois, alors que les modèles d’avis fournis indiquent 4 %. L’application retient 2 %.
-2. **Cotisation ouvrière CNSS (QPO)** : les cours disent 3,5 %, le décret n° 18/041 dit 5 % depuis le 01/01/2019. L’application applique 5 %.
+2. **Cotisation ouvrière CNSS (QPO)** : 3,5 % ou 5 % selon les documents. Valeur par défaut : 3,5 %.
 3. **Seuil de la pression de 30 % sur l’IPR** : le cours imprime 6.945.000 FC, le calcul donne 6 494 400 FC. L’application utilise le calcul.
 4. **Accises sur véhicules** : l’art. 8 de la LFR n° 26/032 fixe 15 %, 20 % et 15 %, mais l’annexe XVIII imprime 10 %. L’application ne calcule pas les accises.
 5. **TVA à 8 % sur les eaux de table** : le tableau de la LFR imprime la position 25.01.00.10, alors que la LF et l’annexe XVIII donnent 2201.90.10. Il s’agit probablement d’une erreur d’impression.

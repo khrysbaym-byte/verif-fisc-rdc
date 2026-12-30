@@ -21,22 +21,6 @@ export const FICHES: Fiche[] = [
       'Acomptes : 30 %, 30 % et 20 % de l’impôt de l’exercice précédent augmenté des suppléments, au plus tard le 25 juillet, le 25 septembre et le 25 novembre ; solde au dépôt (art. 57 bis Loi 004/2003, modifié par l’art. 31 LF n° 25/060). Jour non ouvrable : report au premier jour ouvrable suivant (art. 110 bis).',
       'Déclaration au plus tard le 30 avril N+1 (art. 12), avec bilan, compte de résultat, TFT, variation des capitaux propres, notes annexes, contreseing du conseil ou comptable, relevé des ventes aux commerçants et fabricants (art. 13) ; états financiers certifiés par un expert-comptable ONEC (art. 14).',
     ], sources: [{ doc: 'LOI23053', loc: 'p. 14 à 26' }, { doc: 'LOI23052', loc: 'p. 4 à 7' }, { doc: 'CI2023', loc: 'p. 427', art: 'art. 14' }, { doc: 'LF25060', loc: 'p. 18', art: 'art. 31' }, { doc: 'DEPLIANT_IS' }] },
-  { id: 'av26.ibp', theme: 'Avant 2026 : IBP et IPR', titre: 'IBP : choisir d’abord le régime',
-    points: [
-      'Micro-entreprise : chiffre d’affaires annuel jusqu’à 10 000 000 FC. Forfait de 30 000 FC au plus tard le 30 avril (art. 11), sans vérification de comptabilité (art. 12).',
-      'Petite entreprise : moins de 80 000 000 FC. Impôt de 1 % du chiffre d’affaires pour la vente, 2 % pour les services (art. 6). Déclaration au 31 janvier ; paiement de 60 % au 31 janvier et 40 % au 30 avril (art. 7).',
-      'Droit commun : après deux années de suite à la limite ou au-delà, en cas de minoration avérée, ou sur option écrite avant le 1er février (art. 8 et 9). Taux de 30 % (art. 83), minimum de 1 % du chiffre d’affaires déclaré (art. 92).',
-      'Activité commencée dans l’année : le minimum se compte par douzième, tout mois commencé compté (art. 92).',
-      'Pertes : elles s’imputent dans la limite de 60 % du bénéfice, avec l’impôt minimum payé les années de perte. Une déclaration absente ou tardive fait perdre ce droit (art. 42).',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 171 à 174', art: 'O.-L. n° 13/006, art. 2 à 13' }, { doc: 'CI2023', loc: 'p. 122 à 125', art: 'O.-L. n° 69/009, art. 42, 83 et 92' }] },
-  { id: 'av26.ipr', theme: 'Avant 2026 : IBP et IPR', titre: 'IPR : le calcul complet d’un salaire',
-    points: [
-      '1. Retirer la part CNSS du salarié : 5 % depuis le 1er janvier 2019 (décret n° 18/041). Le cours dit 3,5 % ; la loi l’emporte sur le cours.',
-      '2. Arrondir le revenu à la dizaine de francs (art. 88), puis appliquer le barème sans dépasser 30 % (art. 84).',
-      '3. Retirer 2 % de l’impôt par personne à charge, 9 au plus (art. 89 et 90), selon la situation au 1er janvier (art. 91).',
-      '4. L’impôt du mois ne descend pas sous 2 000 FC, ou 2 500 FC en 2024 et 2025.',
-      'Personnel domestique : forfait de 24 USD par an ; salariés de micro-entreprises : 36 USD par an (A.M. n° 020 du 12/08/2017).',
-    ], sources: [{ doc: 'CI2023', loc: 'p. 122 à 125', art: 'O.-L. n° 69/009, art. 84 à 91' }, { doc: 'DEC18041', loc: 'p. 1', art: 'art. 3 et 10' }] },
   { id: 'r26.irpp', theme: 'Réforme 2026 : IS et IRPP', titre: 'IRPP : barème, retenues, régimes',
     points: [
       'Barème sur le revenu net global arrondi au millier inférieur : 3 % jusqu’à 1 944 000 FC, 15 % jusqu’à 21 600 000, 30 % jusqu’à 43 200 000, 40 % au-delà ; impôt plafonné à 30 % du revenu imposable (art. 118).',

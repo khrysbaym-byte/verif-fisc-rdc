@@ -16,7 +16,6 @@ VERIF-FISC-PHP.zip
 *.tsbuildinfo
 
 php/plateforme/data/*.sqlite*
-php/*/data/code-installation.php
 
 # Logos officiels : jamais publiés sans autorisation écrite
 prive/

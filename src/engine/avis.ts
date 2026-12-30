@@ -137,7 +137,6 @@ export function calculerAvis(chefs: Chef[], params: Record<string, ParamGroupe>,
       if (p.baseDeclaree === undefined && (reint || ded)) avert.push('Base imposable déclarée non saisie (0 retenu).');
       if (p.impotPaye === undefined) avert.push('Impôt payé au 1er degré non saisi (0 retenu) : le supplément comprend alors tout l’impôt dû.');
       if (!p.chiffreAffaires) avert.push('Chiffre d’affaires non saisi : le minimum d’impôt n’est pas contrôlé.');
-      if (impot === 'IBP' && (reint || ded) && (p.chiffreAffaires ?? 0) < 80_000_000) avert.push('Avant 2026, une entreprise de moins de 80 millions FC de chiffre d’affaires est une petite ou une micro-entreprise, sauf option écrite : l’impôt est alors de 1 % ou 2 % du chiffre d’affaires (ou 30 000 FC), et non de 30 % du bénéfice. Vérifiez le régime avant de signer.');
       if (direct && (reint || ded)) avert.push('Des suppléments calculés par le contrôle guidé s’ajoutent à des bases saisies : vérifier que la même base n’est pas comptée deux fois.');
       const totalPoids = reint + direct || 1;
       for (const c of cs) if (c.nature !== 'deduction') poids.push({ chef: c, part: montantChef(c, rectificatif) / totalPoids });

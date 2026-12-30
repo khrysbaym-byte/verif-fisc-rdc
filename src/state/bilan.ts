@@ -1,6 +1,5 @@
 // Bilan pour le chef : un résumé du mois et une page par dossier, tirés des saisies de l'agent.
 // Les étapes et les montants sont ceux du jour où le bilan est établi : l'application ne garde pas l'état passé d'un dossier.
-import { aRefaire, tauxSignales } from './fiabilite';
 import { calculerAvis } from '../engine/avis';
 import { echeanceAjout, echeancesDossier } from '../engine/agenda';
 import { ETAPES } from '../engine/copilote';
@@ -49,7 +48,7 @@ export function bilanDossier({ d, s }: Suivi, params: Parametres, agenda: Agenda
     totalNotifie: d.chefs.length ? (rect ? calculerAvis(d.chefs, d.paramsGroupes, d.notification, t, false) : avis).recap.total.total : 0,
     ecarts: ouverts.map((e) => ({ titre: e.titre + (e.exercice ? `, ${e.exercice}` : ''), sens: e.sens, montant: e.montant })), expliques: ecarts.length - ouverts.length,
     pieces, incomplets: d.chefs.filter((c) => !c.libelle.trim() || !c.faits.trim() || !c.droit.trim() || !c.conclusion.trim() || !(c.montant > 0)).length,
-    erreurs: [...constatsDe(d, params).filter((c) => c.niveau === 'erreur').map((c) => c.texte), ...aRefaire(d, controlesDe(d, params)), ...tauxSignales(d, params).filter((x) => x.includes('modifié'))],
+    erreurs: constatsDe(d, params).filter((c) => c.niveau === 'erreur').map((c) => c.texte),
     procedure: [
       estDate(d.avisRecu) && `Avis de vérification reçu le ${jj(d.avisRecu)}.`, estDate(d.premiereIntervention) && `Première intervention le ${jj(d.premiereIntervention)}.`,
       estDate(d.notification) && `Avis de redressement notifié le ${jj(d.notification)}.`,

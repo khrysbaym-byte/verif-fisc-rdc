@@ -40,7 +40,7 @@ export function feuilles(d: Dossier, modules: { module: Module; periode: string;
         const sheet = nomFeuille(m.id, c.id);
         let t = tables.find((x) => x.sheet === sheet);
         if (!t) {
-          t = { sheet, data: [['Période', ...cols.map((x) => x.id)], ['# ' + m.libelle + ' — ' + c.libelle, ...cols.map((x) => x.libelle + (x.type === 'bool' ? ' (oui/non)' : x.type === 'choix' ? ` (${(x.options ?? []).map((o) => o.v).join(' / ')})` : ''))]] };
+          t = { sheet, data: [['Période', ...cols.map((x) => x.id)], ['# ' + m.libelle + ' — ' + c.libelle, ...cols.map((x) => x.libelle + (x.type === 'bool' ? ' (oui/non)' : ''))]] };
           tables.push(t);
         }
         for (const l of (valeurs[c.id] as Ligne[] | undefined) ?? []) t.data.push([periode, ...cols.map((x) => valeurCellule(x.type, l[x.id]))]);
@@ -147,7 +147,6 @@ export function lireFeuilles(sheets: { sheet: string; data: unknown[][] }[], exi
         if (!col) return;
         const v = versValeur(col.type, r[i + 1]);
         if (Number.isNaN(v)) res.erreurs.push(`${col.libelle} (${p}) : ${ILLISIBLE[col.type] ?? 'nombre illisible'} « ${String(r[i + 1])} »`);
-        else if (v !== undefined && col.type === 'choix' && !col.options?.some((o) => o.v === v)) res.erreurs.push(`${col.libelle} (${p}) : choix inconnu « ${String(v)} »`);
         else if (v !== undefined) l[id] = v;
       });
       const t = ctl(m.module.id, p);

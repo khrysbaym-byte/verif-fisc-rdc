@@ -1,40 +1,11 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '10.7.3', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.4', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
-    <h4>Version 10.7.3 : retour à la présentation de la 10.4</h4>
-    <ul className="pts">
-      <li><b>Retirés :</b> la saisie assistée de la TVA, l’assistant du dossier, les questions après un contrôle, « Vos points à revoir » et quatre comparaisons d’« Écarts » (TVA déductible, résultat, stocks, amortissements).</li>
-      <li><b>Gardés :</b> les calculs corrigés des impôts d’avant 2026 et les numéros de ligne de la déclaration de TVA.</li>
-      <li><b>Vos dossiers :</b> rien n’est changé ni effacé.</li>
-    </ul>
-    <h4>Version 10.7.2 : précisions sur les impôts d’avant 2026</h4>
-    <ul className="pts">
-      <li><b>IBP, année sans chiffre d’affaires :</b> choisissez la taille de l’entreprise ; le forfait est alors calculé. Sans choix, il est seulement rappelé.</li>
-      <li><b>IBP, acomptes :</b> saisissez l’impôt de l’année précédente pour voir les acomptes attendus et leurs dates, de 2020 à 2025.</li>
-      <li><b>IPR :</b> une colonne « Type de paiement » : salaire, travail occasionnel (15 %) ou fin de contrat (10 %).</li>
-      <li><b>Loi de l’année :</b> un contrôle d’avant 2026 cite les articles de l’époque. Pour l’IBP de 2020 et 2021, les pièces sont contresignées par le comptable ou le conseil ; l’expert-comptable est exigé depuis l’exercice 2022.</li>
-      <li><b>TVA à 8 % :</b> ce taux n’existait pas en 2020 et 2021. En 2022, il vise 17 produits, sans les billets d’avion.</li>
-      <li><b>Calculateurs :</b> liquidation d’une rémunération avec 4 courses de transport par jour avant 2023, 6 ensuite ; les impôts supprimés le 1er janvier 2026 sont signalés.</li>
-      <li><b>Sécurité :</b> les nouveaux codes d’accès sont mieux protégés. Vos anciens codes et vos dossiers ne changent pas.</li>
-    </ul>
-    <h4>Correction 10.7.1 : impôts d’avant 2026</h4>
-    <ul className="pts">
-      <li><b>IPR :</b> part CNSS du salarié de 5 % depuis 2019 (et non 3,5 %), personnes à charge, minimum du mois et arrondi de la loi. Les anciens résultats étaient trop élevés dans beaucoup de cas.</li>
-      <li><b>IBP :</b> choisissez d’abord le régime. Une petite entreprise paie 1 % ou 2 % du chiffre d’affaires, une micro-entreprise 30 000 FC. Pour une activité commencée dans l’année, le minimum se compte par douzième.</li>
-      <li><b>IM et TVA :</b> redevances imposées après 30 % de charges, impôt pris en charge ajouté ; TVA à 8 % et exportations à 0 % admises avant 2026.</li>
-      <li><b>Prudence :</b> s’il manque une donnée qui change l’impôt, ou si la période n’est pas couverte par un texte lu, aucun redressement n’est proposé.</li>
-      <li><b>Vos anciens dossiers :</b> rien n’est changé. Un redressement qui ne correspond plus au calcul affiche « Calcul à refaire ».</li>
-    </ul>
-    <h4>Correction 10.4.1 : lignes de la TVA</h4>
-    <ul className="pts">
-      <li><b>À vérifier dans vos dossiers :</b> le contrôle guidé de la TVA indiquait les numéros de ligne d’un ancien imprimé (9, 17, 22). Sur celui de 2025, ce sont les lignes 16, 26 et 32.</li>
-      <li>Chaque case montre maintenant le libellé imprimé et sa ligne sur chaque imprimé. Vos montants saisis n’ont pas été changés.</li>
-    </ul>
     <h4>Version 10.4 : le bilan pour le chef</h4>
     <ul className="pts">
       <li><b>Le mois :</b> à l’accueil, « Bilan pour le chef » résume vos dossiers, vos avis notifiés et vos échéances en PDF.</li>
@@ -104,6 +75,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li>Retour à la présentation de la version 10.4 (version 10.7.3). Les calculs corrigés sont gardés ; vos dossiers n’ont pas été changés.</li><li>Impôts d’avant 2026 (version 10.7.2) : forfait sans chiffre d’affaires, acomptes d’IBP, travail occasionnel et fin de contrat ; articles de loi et taux de TVA de l’année contrôlée.</li><li><b>Correction importante (version 10.7.1) :</b> l’IPR et l’IBP d’avant 2026 étaient calculés trop haut dans beaucoup de cas. Rouvrez les contrôles concernés ; vos dossiers n’ont pas été changés.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

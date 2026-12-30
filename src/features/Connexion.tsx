@@ -18,13 +18,7 @@ const CHAMPS: { k: keyof Agent; l: string; req?: boolean }[] = [
 ];
 
 /** Écran de connexion des agents DGI (identification locale, coffre chiffré par agent). */
-/** Demande au navigateur de ne pas effacer les dossiers s'il manque de place. Il peut refuser : l'application marche quand même. */
-export async function garderLesDonnees(): Promise<boolean> {
-  try { return !!navigator.storage?.persist && ((await navigator.storage.persisted()) || (await navigator.storage.persist())); } catch { return false; }
-}
-
-export function Connexion({ onOuvert: ouvert }: { onOuvert: () => void }) {
-  const onOuvert = () => { void garderLesDonnees(); ouvert(); };
+export function Connexion({ onOuvert }: { onOuvert: () => void }) {
   const [profils, setProfils] = useState<ProfilIndex[] | null>(null);
   const [mode, setMode] = useState<'connexion' | 'nouveau' | 'oubli' | 'secours'>('connexion');
   const [choix, setChoix] = useState('');

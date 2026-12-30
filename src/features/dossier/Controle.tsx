@@ -5,12 +5,11 @@ import { taux } from '../../state/store';
 import { Alerte, Card, ChampNombre, Field, Num, Sources, Txt } from '../../ui/kit';
 import { informer } from '../../ui/dialogue';
 import { fmt } from '../../engine/num';
-import { datePeriode, modulesPour, moduleParId } from '../../engine/modules';
-import { aujourdhui, piecesPour, type Champ, type Ligne, type Module, type Resultat, type Valeurs } from '../../engine/controle';
+import { modulesPour, moduleParId } from '../../engine/modules';
+import { aujourdhui, type Champ, type Ligne, type Module, type Resultat, type Valeurs } from '../../engine/controle';
 import { texte } from '../../knowledge/textes';
-import { modifTaux, tauxOrigine } from '../../knowledge/config';
-import { TAUX, enVigueur } from '../../knowledge/rates';
-import { aRefaire, tauxSignales } from '../../state/fiabilite';
+import { piecesEffectives, modifTaux, tauxOrigine } from '../../knowledge/config';
+import { TAUX } from '../../knowledge/rates';
 import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
 
@@ -35,15 +34,7 @@ export function piecesFournies(d: Dossier): Set<string> {
 }
 
 export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, params: Parametres): Resultat {
-  // Un taux utilisé hors de ses dates est signalé dans les étapes (les taux réduits de TVA ont déjà leur propre message).
-  const hors = new Set<string>(), jour = datePeriode(periode);
-  const r = m.calculer(v, { periode, piecesFournies: piecesFournies(d), taux: (id) => {
-    const t = TAUX.find((x) => x.id === id);
-    if (t && !id.startsWith('tva.r') && !enVigueur(t, jour)) hors.add(t.libelle);
-    return taux(params, id);
-  } });
-  if (hors.size) r.etapes.push({ libelle: `Taux hors de sa période d’application, à vérifier avant de conclure : ${[...hors].join(' ; ')}`, resultat: 'à vérifier', alerte: true });
-  return r;
+  return m.calculer(v, { periode, taux: (id) => taux(params, id), piecesFournies: piecesFournies(d) });
 }
 
 const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info', penalites: 'alerte' };
@@ -64,7 +55,6 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
     maj((cur) => ({ controles: { ...cur.controles, [cle]: { module: id, periode: per, valeurs: { ...(cur.controles[cle]?.valeurs ?? {}), [k]: typeof x === 'function' ? x(cur.controles[cle]?.valeurs?.[k]) : x }, maj: new Date().toISOString() } } }));
   };
   const res = useMemo(() => (mod ? executer(mod, per, valeurs, d, params) : null), [mod, per, valeurs, d, params]);
-  const refaire = mod && res && !horsDossier ? aRefaire(d, [{ module: mod, periode: per, res }]) : [], signales = horsDossier ? [] : tauxSignales(d, params).filter((x) => x.includes('modifié'));
   const enregistres = Object.values(d.controles).sort((a, b) => (a.periode + a.module).localeCompare(b.periode + b.module));
 
   function creerChefs() {
@@ -141,7 +131,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
             })}
             <h4>Pièces exigées</h4>
             <ul className="pts">
-              {piecesPour(mod.pieces, per).filter((p) => !p.condition || p.condition(valeurs)).map((p) => {
+              {piecesEffectives(mod.pieces).filter((p) => !p.condition || p.condition(valeurs)).map((p) => {
                 const fournie = d.pieces.some((x) => x.exigence === p.id);
                 return (
                   <li key={p.id}>
@@ -153,7 +143,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
                   </li>
                 );
               })}
-              {!piecesPour(mod.pieces, per).length && <li className="muted">Aucune liste de pièces tirée d’un texte lu pour cette déclaration.</li>}
+              {!piecesEffectives(mod.pieces).length && <li className="muted">Aucune liste de pièces tirée d’un texte lu pour cette déclaration.</li>}
             </ul>
             {!horsDossier && <p className="tiny muted">Cochez une pièce présentée sur papier, ou chargez le fichier dans l’onglet « Pièces et données ».</p>}
           </Card>
@@ -177,7 +167,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
           </Card>
 
           <Card title={`4. Manquements constatés (${res.manquements.length})`}>
-            {!res.manquements.length && (res.verdict.libelle === 'Période non couverte' ? <Alerte niveau="alerte">Période non contrôlée : aucun constat ne peut être fait.</Alerte> : <Alerte niveau="ok">Aucun manquement relevé sur les données saisies.</Alerte>)}
+            {!res.manquements.length && <Alerte niveau="ok">Aucun manquement relevé sur les données saisies.</Alerte>}
             {res.manquements.map((m, i) => (
               <div key={i} className={'manq ' + m.gravite}>
                 <b>{m.gravite === 'majeur' ? '⛔' : m.gravite === 'mineur' ? '⚠️' : 'ℹ️'} {m.libelle}</b>
@@ -189,8 +179,6 @@ export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
           </Card>
 
           <Card title="5. Verdict motivé">
-            {refaire.map((x) => <Alerte key={x} niveau="alerte">{x}</Alerte>)}
-            {signales.length > 0 && <Alerte niveau="alerte">Taux modifié, écrit aussi sur l’avis, le rapport et le bilan : {signales.join(' ')}</Alerte>}
             <Alerte niveau={VERDICT_CLASSE[res.verdict.code]}><b>{res.verdict.libelle}.</b> {res.verdict.motivation} <Arts ids={res.verdict.textes} /></Alerte>
             <div className="tbl-wrap"><table className="tbl"><tbody>{res.synthese.map((x) => <tr key={x.libelle}><td>{x.libelle}</td><td className="num">{fmt(x.montant)}{x.unite && x.unite !== 'FC' ? ' ' + x.unite : ''}</td></tr>)}</tbody></table></div>
             {res.chefs.length > 0 && !horsDossier && <button className="btn primary" onClick={creerChefs}>Créer {res.chefs.length} chef(s) de redressement → avis</button>}
@@ -237,7 +225,6 @@ function TableVue({ c, lignes, set }: { c: Champ; lignes: Ligne[]; set: (f: (cur
                 {cols.map((x) => (
                   <td key={x.id}>
                     {x.type === 'bool' ? <input type="checkbox" aria-label={x.libelle} checked={l[x.id] === true} onChange={(e) => majL(i, x.id, e.target.checked)} />
-                      : x.type === 'choix' ? <select style={{ minWidth: 220 }} aria-label={x.libelle} value={(l[x.id] as string) ?? ''} onChange={(e) => majL(i, x.id, e.target.value || undefined)}><option value="">—</option>{x.options?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>
                       : x.type === 'texte' ? <input aria-label={x.libelle} value={(l[x.id] as string) ?? ''} onChange={(e) => majL(i, x.id, e.target.value)} />
                       : <ChampNombre value={l[x.id] as number | undefined} onChange={(n) => majL(i, x.id, n)} label={x.libelle} />}
                   </td>

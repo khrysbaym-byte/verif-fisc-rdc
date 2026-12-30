@@ -16,25 +16,7 @@ export function regularisationTVA(tvaDeduite: number, nature: 'meuble' | 'immeub
   return { delai, ecoulees, restantes, montant: r2((tvaDeduite * restantes) / delai) };
 }
 
-/**
- * Trois imprimés de TVA portent trois numérotations : [deux imprimés d'avant 2025, imprimé de la note de service n° 01/215/2025].
- * Les cases gardent les noms du premier imprimé (b9, g17…) ; l'écran indique le libellé imprimé et la ligne sur chacun.
- */
-export const LIGNES_TVA = {
-  declare: ['22 ou 23', '32'], b9: ['9 ou 10', '16'], b5: ['5', '5 et 11'], d10: ['10 ou 11', '17'], g17: ['17 ou 18', '26'],
-  h18: ['18 ou 19', '27'], h20: ['19 et 20, ou 20 et 21', '28 et 29'], i24: ['24 ou 25', '34'],
-} as const;
-const IMPRIME: Record<keyof typeof LIGNES_TVA, string> = {
-  declare: 'TVA nette à verser', b9: 'Total des opérations réalisées, colonne TVA collectée', b5: 'Opérations de ces marchés, colonne TVA collectée', d10: 'Prestations reçues de non-établis, colonne TVA',
-  g17: 'Montant total de la TVA déductible, report de crédit compris', h18: 'Reversement de TVA', h20: 'Complément de déductions, plus TVA retenue par les entreprises minières', i24: 'Remboursement de crédit demandé',
-};
-/** « Total…. Imprimé de 2025 : ligne 16. Avant : ligne 9 ou 10. » */
-export const aideLigneTVA = (k: keyof typeof LIGNES_TVA) => {
-  const [avant, neuf] = LIGNES_TVA[k], l = (x: string) => (/ et /.test(x) ? 'lignes ' : 'ligne ') + x;
-  return `${IMPRIME[k]}. Imprimé de 2025 : ${l(neuf)}. Avant : ${l(avant)}.`;
-};
-
-/** Lignes du formulaire de déclaration mensuelle TVA (premier imprimé DGI). */
+/** Lignes du formulaire de déclaration mensuelle TVA (modèle DGI). */
 export interface DeclTVA {
   b5: number; // TVA déjà retenue / imputée à la source (ligne 5)
   b9: number; // TVA collectée totale (ligne 9)

@@ -17,7 +17,8 @@ android {
     defaultConfig {
         applicationId "cd.veriffisc.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode morceaux[0] * 10000 + morceaux[1] * 100 + morceaux[2]
+        // Android refuse un numéro interne plus petit que celui déjà installé (100703 au plus) : la 10.4.0 remise en service prend 100704.
+        versionCode Math.max(morceaux[0] * 10000 + morceaux[1] * 100 + morceaux[2], 100704)
         versionName versionApp
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

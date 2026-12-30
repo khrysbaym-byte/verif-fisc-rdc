@@ -1,10 +1,7 @@
 // Chiffrement local : AES-GCM 256 bits, clé dérivée du code d'accès par PBKDF2-SHA256.
 // Aucune donnée ne quitte l'appareil.
 
-/** Nouveaux codes d'accès, de secours et mots de passe de sauvegarde. Le nombre utilisé est enregistré à côté du sel : les anciens dossiers s'ouvrent avec le leur. */
-export const PBKDF2_ITERATIONS = 600_000;
-/** Valeur par défaut, à ne pas changer : les examens (codes de salle, coffre de l'examinateur) ne l'enregistrent pas et ne s'ouvriraient plus. */
-const ITERATIONS_PAR_DEFAUT = 310_000;
+export const PBKDF2_ITERATIONS = 310_000;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -28,7 +25,7 @@ export function unb64(s: string): Uint8Array<ArrayBuffer> {
   return u;
 }
 
-export async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations = ITERATIONS_PAR_DEFAUT): Promise<CryptoKey> {
+export async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations = PBKDF2_ITERATIONS): Promise<CryptoKey> {
   const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
@@ -40,7 +37,7 @@ export async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer
 }
 
 /** Mêmes 256 bits que `deriveKey`, sous une forme qui peut être mise sous clé (code de secours). */
-export async function deriveBrute(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations = ITERATIONS_PAR_DEFAUT): Promise<Uint8Array<ArrayBuffer>> {
+export async function deriveBrute(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations = PBKDF2_ITERATIONS): Promise<Uint8Array<ArrayBuffer>> {
   const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveBits']);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, 256));
 }

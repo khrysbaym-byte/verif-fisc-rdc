@@ -49,7 +49,6 @@ export interface Entree {
 export const cleArt = (a: string) => norm(a).replace(/\b1er\b/, '1').replace(/[^a-z0-9]/g, '');
 
 const LOIS: { re: RegExp; m: RegExp }[] = [
-  { re: /\bdecret (?:n ?° ?|n ?o? ?)?23\/10\b/, m: /D[ée]cret n° 23\/10\b/ },
   { re: /23[\s/-]*053|\bis\b.*irpp/, m: /23\/053/ }, { re: /23[\s/-]*052/, m: /23\/052/ }, { re: /0*0?4[\s/-]*(20)?03|procedures? fiscales?/, m: /004\/2003/ },
   { re: /plf ?2027|(projet de )?(loi de finances|lf) 2027|reforme 2027/, m: /Projet LF 2027/ },
   { re: /23[\s/-]*056|loi de finances 2024|lf 2024/, m: /23\/056/ }, { re: /24[\s/-]*011|loi de finances 2025|lf 2025/, m: /24\/011/ }, { re: /25[\s/-]*044/, m: /25\/044/ },

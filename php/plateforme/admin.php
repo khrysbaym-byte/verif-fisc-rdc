@@ -38,23 +38,18 @@ if (!empty($_SESSION['uid'])) {
 }
 $aucunAdmin = !(int)$db->query("SELECT COUNT(*) FROM utilisateurs WHERE role = 'admin'")->fetchColumn();
 $msg = []; $err = [];
-if ($aucunAdmin) { require dirname(__DIR__) . '/admin/inc/installation.php'; try { code_installation(PF_DATA); } catch (RuntimeException $e) { http_response_code(500); exit(h($e->getMessage())); } }
 $peut = fn(string ...$roles) => $moi && in_array($moi['role'], $roles, true);
 
 // ---------- connexion / création du premier administrateur ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'premier' && $aucunAdmin) {
     $p = trim((string)$_POST['pseudo']); $m = (string)$_POST['motdepasse'];
-    $cle = 'inst:' . pf_ip();
-    if ($r = pf_bloque($cle)) $err[] = "Trop de tentatives : réessayez dans $r s.";
-    elseif (!code_installation_valide(PF_DATA, $_POST['code'] ?? '')) { pf_echec($cle); $err[] = 'Code d’installation incorrect. Il se trouve sur le serveur, dans le fichier plateforme/data/' . VF_FICHIER_CODE . '.'; }
-    elseif (!pf_pseudo_valide($p)) $err[] = 'Pseudonyme invalide.';
+    if (!pf_pseudo_valide($p)) $err[] = 'Pseudonyme invalide.';
     elseif (mb_strlen($m) < 12) $err[] = 'Mot de passe : 12 caractères au moins.';
     elseif ($m !== (string)$_POST['confirmation']) $err[] = 'Les deux mots de passe diffèrent.';
     else {
         $st = $db->prepare('SELECT id FROM utilisateurs WHERE pseudo = ?'); $st->execute([$p]);
         if ($id = $st->fetchColumn()) $db->prepare("UPDATE utilisateurs SET role = 'admin', hash = ? WHERE id = ?")->execute([password_hash($m, PASSWORD_DEFAULT), $id]);
         else { $db->prepare("INSERT INTO utilisateurs(pseudo, hash, role, cree_le) VALUES (?,?, 'admin', ?)")->execute([$p, password_hash($m, PASSWORD_DEFAULT), pf_maintenant()]); $id = $db->lastInsertId(); }
-        code_installation_utilise(PF_DATA); pf_effacer_echecs($cle);
         pf_journal($p, 'création du premier administrateur');
         session_regenerate_id(true); $_SESSION['uid'] = (int)$id;
         header('Location: admin.php'); exit;
@@ -177,7 +172,6 @@ $page = $moi ? (string)($_GET['p'] ?? 'questions') : 'connexion';
   <section><h2>Créer le premier compte administrateur</h2>
   <p>Aucun administrateur n’existe encore. Ce compte gère les questions, les rôles et les abonnements.</p>
   <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="premier">
-  <label>Code d’installation : 16 signes, à lire sur le serveur dans le fichier <code>plateforme/data/<?= h(VF_FICHIER_CODE) ?></code><input name="code" required maxlength="40" autocomplete="off" spellcheck="false"></label>
   <label>Pseudonyme<input name="pseudo" required></label>
   <label>Mot de passe (12 caractères au moins)<input type="password" name="motdepasse" required minlength="12"></label>
   <label>Confirmer<input type="password" name="confirmation" required></label>

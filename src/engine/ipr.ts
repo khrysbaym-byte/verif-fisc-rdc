@@ -58,25 +58,6 @@ export interface LigneSalaire {
   soinsExcedent?: number; // soins médicaux exagérés
   expatrie?: boolean;
   smigPaysOrigine?: number; // base minimale des expatriés
-  cotisations?: number; // retenues de pension réellement versées (art. 50) ; vide : taux CNSS × brut
-}
-
-/** Art. 88 O.-L. 69/009 : revenu arrondi à la dizaine (5 FC et moins : inférieure ; plus de 5 FC : supérieure). */
-export function arrondi88(x: number): number {
-  return Math.max(0, Math.ceil((r2(x) - 5) / 10) * 10);
-}
-
-export interface ResultatIPRMois { base: number; impot84: number; plafonne: boolean; personnes: number; reduction: number; impot: number; auMinimum: boolean }
-/**
- * IPR du mois d'un rémunéré, avant 2026 (O.-L. 69/009) : base arrondie (art. 88), barème et plafond de 30 % (art. 84),
- * réduction de 2 % par personne à charge, 9 au plus (art. 89), puis impôt minimum du mois (art. 84, par. 4).
- */
-export function iprMois(base: number, personnes: number, t: { plafond: number; famille: number; max: number; minimum: number }): ResultatIPRMois {
-  const b = arrondi88(base), i = calculIPR(b, 'mensuel', t.plafond);
-  const nb = Math.min(Math.max(0, Math.floor(personnes)), t.max);
-  const reduction = r2(i.impot * t.famille * nb), apres = r2(i.impot - reduction);
-  const auMinimum = b > 0 && apres < t.minimum;
-  return { base: b, impot84: i.impot, plafonne: i.plafonne, personnes: nb, reduction, impot: auMinimum ? t.minimum : apres, auMinimum };
 }
 
 export interface ResultatSalaire {
@@ -97,16 +78,13 @@ export function liquiderSalaire(l: LigneSalaire, p: { qpo: number; plafond: numb
   const logementImposable = l.logement ? logementExcedent(l.logement, l.brutImposable) : 0;
   let brut = l.brutImposable + logementImposable + (l.transportExcedent ?? 0) + (l.soinsExcedent ?? 0);
   if (l.expatrie && l.smigPaysOrigine && brut < l.smigPaysOrigine) brut = l.smigPaysOrigine;
-  // QPO calculée sur la rémunération brute imposable retenue (méthode du corrigé série A ; taux : décret n° 18/041).
-  const qpo = l.cotisations !== undefined ? r2(l.cotisations) : r2(brut * p.qpo);
+  // QPO calculée sur la rémunération brute imposable retenue (corrigé série A : K = J × 3,5 %).
+  const qpo = r2(brut * p.qpo);
   const baseIPR = r2(brut - qpo);
   const ipr = calculIPR(baseIPR, 'mensuel', p.plafond);
   const iere = l.expatrie ? r2(brut * p.iere) : 0;
   return { brutRetenu: r2(brut), logementImposable, qpo, baseIPR, ipr, iere };
 }
-
-/** Courses exonérées par jour avant 2023 : quatre (art. 48, 3° O.-L. 69/009, Code des impôts 2007, p. 81 du PDF) ; six depuis l'art. 66 LF n° 22/071. */
-export const COURSES_AVANT_2023 = 4;
 
 /** Transport exonéré : tarif d'une course × 26 jours × 6 courses (corrigé série A : 1 000 × 26 × 6 = 156 000). */
 export function transportLegal(tarifCourse: number, jours = 26, courses = 6): number {
