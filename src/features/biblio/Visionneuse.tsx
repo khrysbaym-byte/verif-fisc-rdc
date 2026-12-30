@@ -4,8 +4,8 @@ import { norm } from '../../knowledge/recherche';
 import { Alerte } from '../../ui/kit';
 import { PDF_POSSIBLE } from '../../state/lireDocument';
 
-export type Pdf = { numPages: number; getPage: (n: number) => Promise<any>; loadingTask: { destroy: () => Promise<void> } };
-export async function ouvrirPdf(u: Uint8Array): Promise<Pdf> {
+type Pdf = { numPages: number; getPage: (n: number) => Promise<any>; loadingTask: { destroy: () => Promise<void> } };
+async function ouvrirPdf(u: Uint8Array): Promise<Pdf> {
   (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs');
   const pdf = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
   // Aucun script du document n'est exécuté ; les images de scanner (JBIG2, JPEG 2000) se lisent avec les décodeurs livrés avec l'application.

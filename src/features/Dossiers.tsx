@@ -16,7 +16,6 @@ import { OngletIdentification, OngletProcedure } from './dossier/Identification'
 import { OngletCSP } from './dossier/CSP';
 import { aExpliquer, detecter } from '../engine/ecarts';
 import { BilanDuDossier, BilanVue, RappelBilan } from './Bilan';
-import { OngletAssistant } from './dossier/Assistant';
 import { OngletEcarts } from './dossier/Ecarts';
 import { OngletBalance } from './dossier/Balance';
 import { OngletSurPlace } from './dossier/SurPlace';
@@ -26,7 +25,7 @@ import { OngletControle } from './dossier/Controle';
 import { OngletPieces } from './dossier/Pieces';
 import { OngletRapport } from './dossier/Rapport';
 
-type Ong = 'ident' | 'assistant' | 'pieces' | 'controle' | 'proc' | 'csp' | 'balance' | 'ecarts' | 'place' | 'chefs' | 'avis' | 'rapport';
+type Ong = 'ident' | 'pieces' | 'controle' | 'proc' | 'csp' | 'balance' | 'ecarts' | 'place' | 'chefs' | 'avis' | 'rapport';
 
 const ACTES = { cree: { l: 'Dossier créé', i: 'dossiers' }, modifie: { l: 'Dossier modifié', i: 'dossiers' }, piece: { l: 'Pièce ajoutée', i: 'guide' }, controle: { l: 'Contrôle enregistré', i: 'calculs' } } as const;
 const montant = (v: number) => { const c = court(v); return fmt(c.v, c.d) + c.s; };
@@ -79,7 +78,7 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
   const marquer = (p: Promise<Marques>) => p.then(setMarques).catch(() => informer('L’enregistrement a échoué. Rien n’a été changé : réessayez.'));
   const suiviDe = new Map(suivis.map((x) => [x.d.id, x]));
 
-  if (courant) return <DossierVue initial={courant} cible={cible} params={params} agenda={agenda} marques={marques} onAgenda={setAgenda} onMarque={(c, m) => marquer(marquerConseil(c, m))} onReafficher={() => marquer(reafficher(courant.id))} onArticle={(b, c) => onArticle(b, { dossier: courant.id, cible: c })} onLettre={(l, c) => onLettre(l, { dossier: courant.id, cible: c })} onFermer={() => { setCourant(null); charger(); }} />;
+  if (courant) return <DossierVue initial={courant} cible={cible} params={params} agenda={agenda} marques={marques} onMarque={(c, m) => marquer(marquerConseil(c, m))} onReafficher={() => marquer(reafficher(courant.id))} onArticle={(b, c) => onArticle(b, { dossier: courant.id, cible: c })} onLettre={(l, c) => onLettre(l, { dossier: courant.id, cible: c })} onFermer={() => { setCourant(null); charger(); }} />;
   if (vueAgenda) return agenda && liste ? <AgendaVue agenda={agenda} dossiers={liste} vue={vueAgenda} setVue={setVueAgenda} onAgenda={setAgenda} onFermer={() => { setVueAgenda(null); window.scrollTo(0, 0); }} onDossier={(d) => { setVueAgenda(null); ouvrir(d); }} onArticle={(b, vue) => onArticle(b, { vue })} /> : <p>Chargement…</p>;
   if (bilan) return agenda && marques && liste ? <BilanVue suivis={suivis} params={params} agenda={agenda} onFermer={() => { setBilan(false); window.scrollTo(0, 0); }} /> : <p>Chargement…</p>;
   const quand = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
@@ -132,8 +131,8 @@ export function Dossiers({ params, annonce, depart, onArticle, onLettre }: { par
 export const libType = (t: Dossier['typeControle']) =>
   ({ csp: 'Contrôle sur pièces', general: 'Vérification générale', ponctuel: 'Vérification ponctuelle', inopine: 'Vérification inopinée', contre: 'Contre-vérification (art. 45)' })[t];
 
-function DossierVue({ initial, cible, params, agenda, marques, onAgenda, onMarque, onReafficher, onArticle, onLettre, onFermer }: {
-  initial: Dossier; cible?: Cible; params: Parametres; agenda: Agenda | null; marques: Marques | null; onAgenda: (a: Agenda) => void; onMarque: (cle: string, m: 'fait' | 'masque') => void; onReafficher: () => void;
+function DossierVue({ initial, cible, params, agenda, marques, onMarque, onReafficher, onArticle, onLettre, onFermer }: {
+  initial: Dossier; cible?: Cible; params: Parametres; agenda: Agenda | null; marques: Marques | null; onMarque: (cle: string, m: 'fait' | 'masque') => void; onReafficher: () => void;
   onArticle: (base: string, retour?: Cible) => void; onLettre: (l: LettreDemandee, retour?: Cible) => void; onFermer: () => void;
 }) {
   const [d, setD] = useState<Dossier>(initial);
@@ -189,13 +188,12 @@ function DossierVue({ initial, cible, params, agenda, marques, onAgenda, onMarqu
       {suivi && <OuEnEst suivi={suivi} total={aRedresser(d, params)} ouvert={carte} setOuvert={setCarte} onReafficher={onReafficher} onMarque={onMarque} onAller={(_, v) => aller(v)} onArticle={(b) => void quitter(() => onArticle(b))} />}
       <div ref={onglets} />
       <Tabs value={ong} onChange={(o) => { setVers((x) => ({ c: undefined, n: x.n })); setOng(o); setCarte(false); }} tabs={[
-        { v: 'ident', l: 'Contribuable' }, { v: 'assistant', l: 'Assistant' }, { v: 'pieces', l: `Pièces et données (${d.pieces.length})` }, { v: 'controle', l: 'Contrôle guidé' },
+        { v: 'ident', l: 'Contribuable' }, { v: 'pieces', l: `Pièces et données (${d.pieces.length})` }, { v: 'controle', l: 'Contrôle guidé' },
         { v: 'proc', l: 'Procédure' }, { v: 'csp', l: 'Contrôle sur pièces' }, { v: 'balance', l: 'Balance' }, { v: 'ecarts', l: nbEcarts ? `Écarts (${nbEcarts})` : 'Écarts' },
         { v: 'place', l: 'Sur place' }, { v: 'chefs', l: `Redressements (${d.chefs.length})` }, { v: 'avis', l: 'Avis' }, { v: 'rapport', l: 'Rapport' }]} />
       {ong === 'ident' && <OngletIdentification d={d} maj={maj} params={params} />}
-      {ong === 'assistant' && (suivi && agenda ? <OngletAssistant key={vers.n} depart={vers.c?.demande} d={d} suivi={suivi} agenda={agenda} params={params} onAgenda={onAgenda} onAller={aller} onArticle={(b, demande) => void quitter(() => onArticle(b, { onglet: 'assistant', demande }))} /> : <p>Chargement…</p>)}
       {ong === 'pieces' && <OngletPieces d={d} maj={maj} />}
-      {ong === 'controle' && <OngletControle key={vers.n} depart={vers.c} d={d} maj={maj} params={params} onArticle={(b, module, periode) => void quitter(() => onArticle(b, { onglet: 'controle', module, periode }))} />}
+      {ong === 'controle' && <OngletControle key={vers.n} depart={vers.c} d={d} maj={maj} params={params} />}
       {ong === 'rapport' && suivi && agenda && <BilanDuDossier suivi={suivi} params={params} agenda={agenda} maj={maj} />}
       {ong === 'rapport' && <OngletRapport d={d} maj={maj} params={params} />}
       {ong === 'proc' && <OngletProcedure d={d} maj={maj} params={params} />}

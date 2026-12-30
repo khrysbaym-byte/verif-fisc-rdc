@@ -1,11 +1,17 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '10.7.2', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.7.3', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Version 10.7.3 : retour à la présentation de la 10.4</h4>
+    <ul className="pts">
+      <li><b>Retirés :</b> la saisie assistée de la TVA, l’assistant du dossier, les questions après un contrôle, « Vos points à revoir » et quatre comparaisons d’« Écarts » (TVA déductible, résultat, stocks, amortissements).</li>
+      <li><b>Gardés :</b> les calculs corrigés des impôts d’avant 2026 et les numéros de ligne de la déclaration de TVA.</li>
+      <li><b>Vos dossiers :</b> rien n’est changé ni effacé.</li>
+    </ul>
     <h4>Version 10.7.2 : précisions sur les impôts d’avant 2026</h4>
     <ul className="pts">
       <li><b>IBP, année sans chiffre d’affaires :</b> choisissez la taille de l’entreprise ; le forfait est alors calculé. Sans choix, il est seulement rappelé.</li>
@@ -14,7 +20,6 @@ export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
       <li><b>Loi de l’année :</b> un contrôle d’avant 2026 cite les articles de l’époque. Pour l’IBP de 2020 et 2021, les pièces sont contresignées par le comptable ou le conseil ; l’expert-comptable est exigé depuis l’exercice 2022.</li>
       <li><b>TVA à 8 % :</b> ce taux n’existait pas en 2020 et 2021. En 2022, il vise 17 produits, sans les billets d’avion.</li>
       <li><b>Calculateurs :</b> liquidation d’une rémunération avec 4 courses de transport par jour avant 2023, 6 ensuite ; les impôts supprimés le 1er janvier 2026 sont signalés.</li>
-      <li><b>Taux :</b> dans Paramètres, chaque taux indique sa période et, s’il y a lieu, la valeur écartée et le motif. Un contrôle signale un taux qui a changé depuis.</li>
       <li><b>Sécurité :</b> les nouveaux codes d’accès sont mieux protégés. Vos anciens codes et vos dossiers ne changent pas.</li>
     </ul>
     <h4>Correction 10.7.1 : impôts d’avant 2026</h4>
@@ -24,26 +29,6 @@ export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
       <li><b>IM et TVA :</b> redevances imposées après 30 % de charges, impôt pris en charge ajouté ; TVA à 8 % et exportations à 0 % admises avant 2026.</li>
       <li><b>Prudence :</b> s’il manque une donnée qui change l’impôt, ou si la période n’est pas couverte par un texte lu, aucun redressement n’est proposé.</li>
       <li><b>Vos anciens dossiers :</b> rien n’est changé. Un redressement qui ne correspond plus au calcul affiche « Calcul à refaire ».</li>
-    </ul>
-    <h4>Version 10.7 : quatre nouveaux contrôles dans « Écarts »</h4>
-    <ul className="pts">
-      <li><b>TVA déductible :</b> les déclarations sont comparées au compte 445, sans compter deux fois le crédit reporté.</li>
-      <li><b>Résultat :</b> la balance est comparée au résultat comptable saisi à l’IBP ou à l’IS.</li>
-      <li><b>Stocks et amortissements :</b> le bilan est comparé aux montants passés dans le résultat.</li>
-      <li><b>Sans la donnée, pas de calcul :</b> la comparaison est dite impossible, avec le motif. Vos notes sont gardées.</li>
-    </ul>
-    <h4>Version 10.6 : apprendre sur ses dossiers</h4>
-    <ul className="pts">
-      <li><b>Après un contrôle :</b> trois questions facultatives sur le point relevé, sous le verdict. Le résultat indique l’article à relire.</li>
-      <li><b>Dans Quiz :</b> « Vos points à revoir » part de vos réponses et des impôts de vos dossiers.</li>
-      <li><b>Le chef ne voit rien :</b> les réponses données dans un dossier restent sur cet appareil et ne comptent pas dans le classement.</li>
-      <li><b>Couleurs corrigées :</b> une réussite s’affiche en vert et une information en bleu. L’orange est gardé pour les avertissements.</li>
-    </ul>
-    <h4>Version 10.5 : saisie assistée et assistant du dossier</h4>
-    <ul className="pts">
-      <li><b>Saisie assistée de la TVA :</b> dans « Contrôle guidé », gardez la photo ou le PDF de la déclaration sous les yeux. L’application indique la ligne à lire et vérifie le calcul. C’est vous qui tapez les montants.</li>
-      <li><b>Assistant :</b> dans un dossier, demandez ce qui manque, quoi faire ou quel délai s’applique. La réponse montre sa source.</li>
-      <li><b>Rien n’est envoyé :</b> le document et vos questions ne sont pas gardés.</li>
     </ul>
     <h4>Correction 10.4.1 : lignes de la TVA</h4>
     <ul className="pts">
@@ -119,6 +104,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li>Impôts d’avant 2026 (version 10.7.2) : forfait sans chiffre d’affaires, acomptes d’IBP, travail occasionnel et fin de contrat ; articles de loi et taux de TVA de l’année contrôlée ; dates des taux dans Paramètres.</li><li><b>Correction importante (version 10.7.1) :</b> l’IPR et l’IBP d’avant 2026 étaient calculés trop haut dans beaucoup de cas. Rouvrez les contrôles concernés ; vos dossiers n’ont pas été changés.</li><li>Quatre nouveaux contrôles dans « Écarts » (version 10.7) : TVA déductible, résultat, stocks et amortissements.</li><li>Apprendre sur ses dossiers (version 10.6) : trois questions facultatives après un contrôle, et vos points à revoir dans Quiz.</li><li>Saisie assistée de la TVA : la déclaration reste sous vos yeux et le calcul est vérifié.</li><li>Assistant du dossier : posez une question, la réponse montre sa source.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li>Retour à la présentation de la version 10.4 (version 10.7.3). Les calculs corrigés sont gardés ; vos dossiers n’ont pas été changés.</li><li>Impôts d’avant 2026 (version 10.7.2) : forfait sans chiffre d’affaires, acomptes d’IBP, travail occasionnel et fin de contrat ; articles de loi et taux de TVA de l’année contrôlée.</li><li><b>Correction importante (version 10.7.1) :</b> l’IPR et l’IBP d’avant 2026 étaient calculés trop haut dans beaucoup de cas. Rouvrez les contrôles concernés ; vos dossiers n’ont pas été changés.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

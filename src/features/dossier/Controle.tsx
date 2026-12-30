@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Dossier, Parametres } from '../../state/store';
 import { Alerte2027 } from '../Reforme2027';
 import { taux } from '../../state/store';
@@ -10,15 +10,11 @@ import { aujourdhui, piecesPour, type Champ, type Ligne, type Module, type Resul
 import { texte } from '../../knowledge/textes';
 import { modifTaux, tauxOrigine } from '../../knowledge/config';
 import { TAUX, enVigueur } from '../../knowledge/rates';
-import { changements } from '../../knowledge/datesTaux';
 import { aRefaire, tauxSignales } from '../../state/fiabilite';
 import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
-import type { SaisieTVA } from '../../engine/saisieTVA';
-import { SaisieAssistee } from './SaisieAssistee';
-import { PropositionQuestions, QuestionsDuDossier, serieOuverte } from '../entrainement/QuestionsDuDossier';
 
-type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean; /** Contrôle à ouvrir d'emblée. */ depart?: { module?: string; periode?: string }; /** Lire un article, puis revenir à ce contrôle. */ onArticle?: (base: string, module: string, periode: string) => void };
+type P = { d: Dossier; maj: (p: Partial<Dossier> | ((x: Dossier) => Partial<Dossier>)) => void; params: Parametres; horsDossier?: boolean; /** Contrôle à ouvrir d'emblée. */ depart?: { module?: string; periode?: string } };
 
 /** Pastille d'article : affiche le texte officiel (extrait ou résumé) avec sa source. */
 export function Art({ id }: { id: string }) {
@@ -38,11 +34,10 @@ export function piecesFournies(d: Dossier): Set<string> {
   return s;
 }
 
-export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, params: Parametres, utilises?: Set<string>): Resultat {
+export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, params: Parametres): Resultat {
   // Un taux utilisé hors de ses dates est signalé dans les étapes (les taux réduits de TVA ont déjà leur propre message).
   const hors = new Set<string>(), jour = datePeriode(periode);
   const r = m.calculer(v, { periode, piecesFournies: piecesFournies(d), taux: (id) => {
-    utilises?.add(id);
     const t = TAUX.find((x) => x.id === id);
     if (t && !id.startsWith('tva.r') && !enVigueur(t, jour)) hors.add(t.libelle);
     return taux(params, id);
@@ -53,7 +48,7 @@ export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, par
 
 const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info', penalites: 'alerte' };
 
-export function OngletControle({ d, maj, params, horsDossier, depart, onArticle }: P) {
+export function OngletControle({ d, maj, params, horsDossier, depart }: P) {
   const annee = (d.periodeFin || d.periodeDebut || aujourdhui()).slice(0, 4);
   const [periode, setPeriode] = useState(depart?.periode ?? annee);
   const [modId, setModId] = useState(depart?.module ?? '');
@@ -68,19 +63,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
     // mise à jour fonctionnelle : évite qu'une saisie validée au blur soit écrasée par la saisie suivante
     maj((cur) => ({ controles: { ...cur.controles, [cle]: { module: id, periode: per, valeurs: { ...(cur.controles[cle]?.valeurs ?? {}), [k]: typeof x === 'function' ? x(cur.controles[cle]?.valeurs?.[k]) : x }, maj: new Date().toISOString() } } }));
   };
-  // Saisie assistée : toutes les cases d'un coup, sans toucher aux autres données du contrôle.
-  const [assistee, setAssistee] = useState(''), [gardee, setGardee] = useState('');
-  const garder = (s: SaisieTVA) => {
-    if (!mod) return;
-    const id = mod.id;
-    maj((cur) => ({ controles: { ...cur.controles, [cle]: { module: id, periode: per, valeurs: { ...(cur.controles[cle]?.valeurs ?? {}), ...s }, maj: new Date().toISOString() } } }));
-    setAssistee(''); setGardee(cle);
-  };
-  const [res, depuis] = useMemo(() => {
-    if (!mod) return [null, []] as [null, string[]];
-    const ids = new Set<string>(), r = executer(mod, per, valeurs, d, params, ids);
-    return [r, changements(ids, per)] as [Resultat, string[]];
-  }, [mod, per, valeurs, d, params]);
+  const res = useMemo(() => (mod ? executer(mod, per, valeurs, d, params) : null), [mod, per, valeurs, d, params]);
   const refaire = mod && res && !horsDossier ? aRefaire(d, [{ module: mod, periode: per, res }]) : [], signales = horsDossier ? [] : tauxSignales(d, params).filter((x) => x.includes('modifié'));
   const enregistres = Object.values(d.controles).sort((a, b) => (a.periode + a.module).localeCompare(b.periode + b.module));
 
@@ -106,11 +89,6 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
     informer((faits ? faits + '.' : prets.length ? 'Ces chefs figurent déjà dans le dossier, avec les mêmes montants.' : '') + avecDevise);
   }
 
-  // Questions facultatives après un contrôle terminé.
-  const cleQ = d.id + '|' + cle, [, revoir] = useState(0), carteQ = useRef<HTMLDivElement>(null);
-  const questions = mod && res && !horsDossier ? { cle: cleQ, mod, periode: per, ancien: per.slice(0, 4) < params.dateLoi23053.slice(0, 4), res, modifies: params.overrides } : null;
-  if (questions && serieOuverte(cleQ)) return <QuestionsDuDossier key={cleQ} {...questions} onArticle={onArticle && ((b) => onArticle(b, questions.mod.id, per))} onRetour={() => { revoir((n) => n + 1); window.setTimeout(() => carteQ.current?.scrollIntoView({ block: 'center' }), 60); }} />;
-  if (assistee && assistee === cle) return <SaisieAssistee periode={per} avant={valeurs} onFin={garder} onQuitter={() => setAssistee('')} />;
   return (
     <>
       <Card title="1. Impôt et période">
@@ -149,7 +127,6 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
       {mod && res && (
         <>
           <Card title="2. Données requises (déclaration, comptabilité, contrôle)">
-            {mod.id === 'TVA' && <><button type="button" className="btn primary sa-o" onClick={() => { setGardee(''); setAssistee(cle); }}>📄 Saisir avec la déclaration sous les yeux</button>{gardee === cle && <Alerte niveau="ok">Montants de la déclaration enregistrés.</Alerte>}</>}
             {res.manquantes.length > 0 && <Alerte niveau="alerte">À compléter : {res.manquantes.join(' ; ')}.</Alerte>}
             {(['declaration', 'comptabilite', 'controle'] as const).map((g) => {
               const cs = mod.champs.filter((c) => c.groupe === g);
@@ -194,7 +171,6 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
                       <td><Arts ids={e.textes} />{e.sources && <Sources sources={e.sources} />}</td>
                     </tr>
                   ))}
-                  {depuis.map((x) => <tr key={x} className="info-taux"><td>ℹ️</td><td colSpan={4}>Pour information, taux changé depuis. {x}</td></tr>)}
                 </tbody>
               </table>
             </div>
@@ -220,7 +196,6 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
             {res.chefs.length > 0 && !horsDossier && <button className="btn primary" onClick={creerChefs}>Créer {res.chefs.length} chef(s) de redressement → avis</button>}
             <p className="tiny muted">Les pénalités et intérêts sont calculés dans l’onglet Avis à partir des chefs (art. 89). Le verdict reste une proposition : l’agent apprécie les faits et la procédure.</p>
           </Card>
-          {questions && <div ref={carteQ}><PropositionQuestions {...questions} onOuvrir={() => revoir((n) => n + 1)} /></div>}
         </>
       )}
     </>

@@ -14,14 +14,13 @@ import { Session, Bilan, questionsParId, type ConfigSession, type EnCours, type 
 import { preparerSon } from '../ui/son';
 import { ecrire, lire, supprimer } from '../storage/db';
 import { Performances } from './entrainement/Performances';
-import { PointsARevoir, RevoirSujet } from './entrainement/PointsARevoir';
 import { CorrigesListe } from './entrainement/Corriges';
 import * as PF from './plateforme';
 import { Alerte } from '../ui/kit';
 import { Examens } from './examen/Examens';
 import { salleCourante } from './examen/session';
 
-type Ecran = 'accueil' | 'filtres' | 'session' | 'bilan' | 'perf' | 'defis' | 'profil' | 'corriges' | 'cas' | 'examens' | 'sujet';
+type Ecran = 'accueil' | 'filtres' | 'session' | 'bilan' | 'perf' | 'defis' | 'profil' | 'corriges' | 'cas' | 'examens';
 
 const CLE_ENCOURS = 'entrainement.enCours';
 const TITRE_JOUR = 'Question du jour';
@@ -51,7 +50,6 @@ export function Entrainement({ onGuide, sujet, examens }: { onGuide?: (o: 'fiche
   const [compte, setCompte] = useState<PF.CompteEnLigne | null>(null);
   const [filtre, setFiltre] = useState<Filtre>(sujet ? { matieres: [sujet] } : {});
   const [modeFiltre, setModeFiltre] = useState<'apprentissage' | 'classique' | 'examen' | 'chrono'>('apprentissage');
-  const [aRelire, setARelire] = useState<Matiere>('tva');
   const [duel, setDuel] = useState<{ code: string; joueurs: string[]; scores: ResultatSession[] } | null>(null);
 
   useEffect(() => preparerSon(), []);
@@ -147,7 +145,6 @@ export function Entrainement({ onGuide, sujet, examens }: { onGuide?: (o: 'fiche
   const retour = <button className="btn small" onClick={() => setEcran('accueil')}>← Accueil</button>;
 
   if (ecran === 'perf') return (<div>{retour}<h2 className="h2">Mes performances</h2><Performances p={p} onTravailler={(m, n) => { setFiltre({ matieres: [m], niveaux: [n] }); setModeFiltre('apprentissage'); setEcran('filtres'); }} /></div>);
-  if (ecran === 'sujet') return (<div>{retour}<RevoirSujet m={aRelire} p={p} onQuestions={() => lancer({ mode: 'classique', titre: `À revoir : ${MATIERES[aRelire]}`, filtre: { matieres: [aRelire] }, nombre: 5 })} /></div>);
   if (ecran === 'corriges') return (<div>{retour}<button className="btn small" onClick={() => setEcran('cas')}>← Cas pratiques</button><CorrigesListe /></div>);
   if (ecran === 'profil') return (<div>{retour}<Profil p={p} compte={compte} setCompte={(c) => { setCompte(c); void PF.sauverCompte(c); }} /></div>);
   if (ecran === 'defis') return (
@@ -192,7 +189,6 @@ export function Entrainement({ onGuide, sujet, examens }: { onGuide?: (o: 'fiche
         <div className="ent-kpi"><b>{serie(p)} j</b><small>série</small></div>
         <div className="ent-kpi"><b>{distinctions(p).filter((d) => d.obtenue).length}</b><small>distinctions</small></div>
       </div>
-      <PointsARevoir p={p} onOuvrir={(m) => { setARelire(m); setEcran('sujet'); }} />
       <div className="ent-grille">
         <Tuile c="var(--nuit)" ic="📘" t="Cours et notions" s="Réviser les fiches du Guide" onClick={() => onGuide?.('fiches')} />
         <Tuile c="var(--canard)" ic="❓" t="Quiz fiscaux" s="Tester ses connaissances, de Débutant à Expert" onClick={() => { setFiltre({}); setModeFiltre('apprentissage'); setEcran('filtres'); }} />
