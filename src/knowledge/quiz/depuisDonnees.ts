@@ -69,7 +69,7 @@ const ENONCES: Record<string, string> = {
 };
 
 export function questionsDepuisTaux(): Question[] {
-  const ok = TAUX.filter((t) => t.statut === 'confirmé' && t.sources.length);
+  const ok = TAUX.filter((t) => (t.statut === 'confirmé' || t.id === 'irpp.micro') /* chiffre d’un document officiel de la DGI, dit dans la note */ && t.sources.length);
   const out: Question[] = [];
   for (const t of ok) {
     const bonne = afficherTaux(t);

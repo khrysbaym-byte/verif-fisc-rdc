@@ -66,7 +66,7 @@ const FORMULES_CAS: Record<string, Formule> = {
     { lettre: 'Lg', designation: 'Logement extra-légal', valeur: 2_388_000, base: 'Plafond de 30 % (Annexe 1 point V ; Contrôle sur place 1)', calcul: '9 552 000 − 30 % × C' },
     { lettre: 'Tr', designation: 'Transport extra-légal', valeur: 1_834_000, base: 'Transport légal = 1 000 × 26 × 6 = 156 000 (corrigé série A)', calcul: '1 990 000 − 156 000' },
     { lettre: 'J', designation: 'Brut imposable', valeur: 28_102_000, base: 'Corrigé série A', calcul: 'C + Lg + Tr' },
-    { lettre: 'K', designation: 'CNSS (QPO 3,5 %)', valeur: 983_570, base: 'Énoncé', calcul: 'J × 3,5 %' },
+    { lettre: 'K', designation: 'CNSS (QPO 3,5 %)', valeur: 983_570, base: 'Énoncé (le cours dit 3,5 % ; le décret n° 18/041 dit 5 % depuis 2019)', calcul: 'J × 3,5 %' },
     { lettre: 'L', designation: 'Net imposable', valeur: 27_118_430, base: 'Corrigé', calcul: 'J − K' },
     { lettre: 'IPR', designation: 'IPR plafonné à 30 %', valeur: 8_135_529, base: 'Plafond de 30 % (corrigé série A)', calcul: 'L × 30 %' },
   ] },

@@ -1,10 +1,10 @@
 // Contrôle guidé IRPP (Loi 23/053) et IPR (OL 69/009, exercices antérieurs à 2026).
 import { BAREME_ANNUEL, baremeAu, type Tranche } from '../knowledge/rates';
-import { impotProgressif, liquiderSalaire } from './ipr';
+import { impotProgressif, iprMois, liquiderSalaire } from './ipr';
 import { r2 } from './num';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise,
-  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois, echeanceReportee, alerteFerie, fr,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois, echeanceReportee, alerteFerie, fr, depuisAnnee,
 } from './controle';
 
 const DECL = (impot: string) => [
@@ -43,7 +43,7 @@ const COLS_SAL = [
   { id: 'logement', libelle: 'Avantage / indemnité logement', type: 'montant' as const },
   { id: 'transportExcedent', libelle: 'Transport au-delà du tarif exonéré', type: 'montant' as const },
   { id: 'cotisations', libelle: 'Retenues déductibles (cotisations sociales, art. 71)', type: 'montant' as const },
-  { id: 'personnes', libelle: 'Personnes à charge', type: 'nombre' as const },
+  { id: 'personnes', libelle: 'Personnes à charge (0 si aucune)', type: 'nombre' as const },
   { id: 'retenu', libelle: 'IRPP retenu et déclaré', type: 'montant' as const },
 ];
 
@@ -70,14 +70,15 @@ function calculerSalaires(v: Valeurs, ctx: Contexte) {
   total = r2(total);
   etapes.push({ libelle: 'IRPP dû sur les salaires du mois', resultat: total, unite: 'FC' });
   const declare = renseigne(v, 'declare') ? n(v, 'declare') : r2(retenu); // un 0 déclaré est un 0, pas un champ vide
+  const sans = sansPersonnes(v), bloque = sans.length && total > declare + 0.5 ? `Personnes à charge à saisir (${sans.slice(0, 5).join(', ')}${sans.length > 5 ? '…' : ''})` : '';
   controleDelais({
-    impot: 'IRPP', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L23052.18'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+    bloque, impot: 'IRPP', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L23052.18'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
     apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: total, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
     dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IRPP retenu', taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
   });
   controlePieces(PIECES_SAL, v, ctx, m, etapes);
-  const manq = manquantes(MODULE_IRPP_SAL.champs, v);
-  return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [{ libelle: 'IRPP dû', montant: total }, { libelle: 'IRPP déclaré', montant: declare }, { libelle: 'Écart', montant: r2(total - declare) }] };
+  const manq = [...manquantes(MODULE_IRPP_SAL.champs, v), ...(bloque ? [bloque] : [])];
+  return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq, { bloque: !!bloque }), chefs, synthese: [{ libelle: 'IRPP dû', montant: total }, { libelle: 'IRPP déclaré', montant: declare }, { libelle: 'Écart', montant: r2(total - declare) }] };
 }
 const PIECES_SAL: PieceRequise[] = [
   { id: 'sal.livre', libelle: 'Livre de paie / journal des salaires du mois', textes: ['L004.52'] },
@@ -92,32 +93,51 @@ export const MODULE_IRPP_SAL: Module = {
 };
 
 // ---------------- IPR (OL 69/009, avant 2026) ----------------
-const COLS_IPR = COLS_SAL.filter((c) => c.id !== 'cotisations' && c.id !== 'personnes');
+const COLS_IPR = COLS_SAL.map((c) => (c.id === 'cotisations' ? { ...c, libelle: 'Cotisation de pension retenue (vide : 5 % du brut)' }
+  : c.id === 'personnes' ? { ...c, libelle: 'Personnes à charge au 1er janvier (0 si aucune)' } : c.id === 'retenu' ? { ...c, libelle: 'IPR retenu et déclaré' } : c));
+const sansPersonnes = (v: Valeurs) => lignes(v, 'salaries').filter((l) => ln(l, 'brut') > 0 && typeof l.personnes !== 'number').map((l, i) => String(l.ref || `ligne ${i + 1}`));
 function calculerIPR(v: Valeurs, ctx: Contexte) {
   const etapes: Etape[] = [];
   const m: Manquement[] = [];
   const chefs: ChefPropose[] = [];
-  const p = { qpo: ctx.taux('ipr.qpo'), plafond: ctx.taux('ipr.plafond'), iere: ctx.taux('iere.taux') };
-  const an = ctx.periode.slice(0, 4), avecMinimum = an === '2024' || an === '2025', minimumIPR = ctx.taux('ipr.minimum');
-  let total = 0, retenu = 0;
-  for (const l of lignes(v, 'salaries')) {
-    const r = liquiderSalaire({ brutImposable: ln(l, 'brut'), logement: ln(l, 'logement'), transportExcedent: ln(l, 'transportExcedent') }, p);
-    // Art. 84, par. 4 O.-L. 69/009 (art. 35 LF n° 23/056) : au moins 2 500 FC par mois et par rémunéré, en 2024 et 2025.
-    const mini = avecMinimum && r.baseIPR > 0 && r.ipr.impot < minimumIPR;
-    const impot = mini ? minimumIPR : r.ipr.impot;
-    total += impot; retenu += ln(l, 'retenu');
-    etapes.push({ libelle: `${l.ref || 'Salarié'} : IPR du mois`, formule: 'base = brut + excédent logement (30 %) + excédent transport − QPO ; IPR = barème mensuel plafonné à 30 %', valeurs: `brut retenu ${F(r.brutRetenu)} ; QPO ${F(r.qpo)} ; base ${F(r.baseIPR)} ; retenu ${F(ln(l, 'retenu'))}${mini ? ` ; barème ${F(r.ipr.impot)}, porté au minimum de ${F(minimumIPR)}` : ''}`, resultat: impot, unite: 'FC', ...(mini ? { textes: ['LF23056.35'] } : {}), sources: [{ doc: 'SP1', loc: 'chap. 3' }, { doc: 'SERIE_C', loc: 'onglet BAREME IPR' }], alerte: impot > ln(l, 'retenu') + 0.5 });
+  const an = ctx.periode.slice(0, 4), mois = Number(ctx.periode.slice(5, 7)), forfait = s(v, 'employeur'); // '' ou 'bareme' : droit commun
+  let total = 0, retenu = 0, bloque = '';
+  const ls = lignes(v, 'salaries');
+  for (const l of ls) retenu += ln(l, 'retenu');
+  const declare = renseigne(v, 'declare') ? n(v, 'declare') : r2(retenu); // un 0 déclaré est un 0, pas un champ vide
+  if (forfait === 'micro' || forfait === 'domestique') {
+    const usd = ctx.taux(forfait === 'micro' ? 'ipr.micro' : 'ipr.domestique'), nb = ls.length, ch = n(v, 'change');
+    const qui = forfait === 'micro' ? 'salarié de micro-entreprise' : 'salarié domestique', textes = ['ICR.84', 'AM020.1'];
+    if (mois % 3 !== 0) etapes.push({ libelle: `Forfait par ${qui} payé par trimestre : rien n’est dû pour ce mois. Faites le contrôle sur mars, juin, septembre ou décembre`, resultat: 0, unite: 'FC', textes });
+    else {
+      total = r2((nb * usd) / 4 * ch);
+      if (!(ch > 0)) bloque = 'Taux de change à saisir';
+      etapes.push({ libelle: `Forfait du trimestre : ${usd} USD par an et par ${qui}`, formule: 'salariés × forfait annuel ÷ 4 × taux de change', valeurs: `${nb} × ${usd} ÷ 4 × ${ch}`, resultat: total, unite: 'FC', textes });
+    }
+  } else {
+    const p = { qpo: ctx.taux('ipr.qpo'), plafond: ctx.taux('ipr.plafond'), iere: 0 };
+    const t = { plafond: p.plafond, famille: ctx.taux('ipr.famille'), max: ctx.taux('ipr.famille.max'), minimum: ctx.taux(an >= '2024' ? 'ipr.minimum' : 'ipr.minimum.ancien') };
+    etapes.push({ libelle: 'Barème de droit commun appliqué. Pour des salariés de micro-entreprise ou du personnel domestique, choisissez le type d’employeur', resultat: '—', textes: ['ICR.84'] });
+    for (const l of ls) {
+      const r = liquiderSalaire({ brutImposable: ln(l, 'brut'), logement: ln(l, 'logement'), transportExcedent: ln(l, 'transportExcedent'), ...(typeof l.cotisations === 'number' ? { cotisations: l.cotisations } : {}) }, p);
+      const i = iprMois(r.baseIPR, ln(l, 'personnes'), t);
+      total += i.impot;
+      etapes.push({ libelle: `${l.ref || 'Salarié'} : IPR du mois`, formule: 'base = brut + excédent logement (30 %) + excédent transport − cotisation, arrondie à la dizaine ; IPR = barème du mois plafonné à 30 % − 2 % par personne à charge',
+        valeurs: `brut retenu ${F(r.brutRetenu)} ; cotisation ${F(r.qpo)} ; base ${F(i.base)} ; barème ${F(i.impot84)}${i.plafonne ? ' (plafond 30 %)' : ''} ; ${typeof l.personnes === 'number' ? `${i.personnes} à charge, réduction ${F(i.reduction)}` : 'personnes à charge non saisies'}${i.auMinimum ? ` ; porté au minimum de ${F(t.minimum)}` : ''} ; retenu ${F(ln(l, 'retenu'))}`,
+        resultat: i.impot, unite: 'FC', textes: ['ICR.84', 'ICR.88', 'ICR.89', 'ICR.50', 'CNSS.3', ...(i.auMinimum && an >= '2024' ? ['LF23056.35'] : [])], alerte: i.impot > ln(l, 'retenu') + 5 });
+    }
+    const sans = sansPersonnes(v);
+    if (sans.length && r2(total) > declare + 0.5) bloque = `Personnes à charge à saisir (${sans.slice(0, 5).join(', ')}${sans.length > 5 ? '…' : ''})`;
   }
   total = r2(total);
-  const declare = renseigne(v, 'declare') ? n(v, 'declare') : r2(retenu); // un 0 déclaré est un 0, pas un champ vide
   controleDelais({
     impot: 'IPR', exercice: ctx.periode, echeance: echeanceMois(ctx.periode, 15), textesEcheance: ['L004.17'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
-    apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: total, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'),
+    apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: total, droitsDeclares: declare, droitsPayes: n(v, 'paye'), datePaiement: s(v, 'datePaiement'), bloque, tolerance: Math.max(0.5, 5 * ls.length),
     dateRef: ctx.dateControle || aujourdhui(), etapes, manquements: m, chefs, libelleDroits: 'IPR', taux: ctx.taux, paiementSaisi: renseigne(v, 'paye'),
   });
   controlePieces(PIECES_IPR(ctx.periode), v, ctx, m, etapes);
-  const manq = manquantes(MODULE_IPR.champs, v);
-  return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [{ libelle: 'IPR dû', montant: total }, { libelle: 'IPR déclaré', montant: declare }, { libelle: 'Écart', montant: r2(total - declare) }] };
+  const manq = [...manquantes(MODULE_IPR.champs, v), ...(bloque ? [bloque] : [])];
+  return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq, { bloque: !!bloque }), chefs, synthese: [{ libelle: 'IPR dû', montant: total }, { libelle: 'IPR déclaré', montant: declare }, { libelle: 'Écart', montant: r2(total - declare) }] };
 }
 const PIECES_IPR = (periode: string): PieceRequise[] => [
   { id: 'ipr.livre', libelle: 'Livre de paie du mois', textes: ['L004.52'] },
@@ -127,13 +147,15 @@ const PIECES_IPR = (periode: string): PieceRequise[] => [
     { id: 'ipr.fiches', libelle: 'Fiches individuelles des rémunérés', textes: ['L004.18'], sanction: 'Amende de 25 000 FC par fiche (art. 93).' },
   ] : []),
 ];
-export const MODULE_IPR: Module = {
+export const MODULE_IPR: Module = depuisAnnee({
   id: 'IPR', impot: 'IPR', libelle: 'IPR – impôt professionnel sur les rémunérations (avant 2026)', regime: 'OL69', periodicite: 'mensuel',
-  resume: 'Base = brut + avantages imposables − QPO CNSS ; barème mensuel, plafond 30 % ; déclaration dans les 15 jours du mois suivant (art. 17 Loi 004/2003, texte antérieur).',
-  textes: ['L004.17', 'L004.18', 'L004.93', 'LF23056.24', 'LF23056.35', 'LF23056.36', 'LF23056.34'],
-  champs: [...DECL('IPR'), { id: 'salaries', libelle: 'Salariés du mois', type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS_IPR }],
+  resume: 'Base = brut + avantages imposables − cotisation de pension (CNSS 5 %) ; barème mensuel, plafond 30 %, réduction de 2 % par personne à charge, minimum de 2 000 FC par mois (2 500 FC depuis 2024) ; déclaration dans les 15 jours du mois suivant (art. 17 Loi 004/2003, texte antérieur).',
+  textes: ['ICR.84', 'ICR.88', 'ICR.89', 'ICR.90', 'ICR.91', 'ICR.48', 'ICR.50', 'CNSS.3', 'AM020.1', 'L004.17', 'L004.18', 'L004.93', 'LF23056.24', 'LF23056.35', 'LF23056.36', 'LF23056.34'],
+  champs: [...DECL('IPR'), { id: 'salaries', libelle: 'Salariés du mois', type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS_IPR },
+    { id: 'employeur', libelle: 'Type d’employeur', type: 'choix', groupe: 'controle', textes: ['ICR.84', 'AM020.1'], options: [{ v: 'bareme', l: 'Entreprise ou organisme (barème)' }, { v: 'micro', l: 'Micro-entreprise (forfait de 36 USD par an)' }, { v: 'domestique', l: 'Particulier avec personnel domestique (forfait de 24 USD par an)' }] },
+    { id: 'change', libelle: 'Taux de change USD → FC (forfaits seulement)', type: 'nombre', groupe: 'controle' }],
   pieces: PIECES_IPR(''), calculer: calculerIPR,
-};
+}, '2020', 'le barème et la réduction familiale ont été modifiés par la LF n° 19/005 du 31/12/2019 et je n’ai pas lu la version précédente.');
 
 // ---------------- IRPP : petites entreprises (forfait) et micro-entreprises ----------------
 function calculerPE(v: Valeurs, ctx: Contexte) {

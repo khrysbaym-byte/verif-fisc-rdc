@@ -19,6 +19,7 @@ export interface Calc { id: string; groupe: string; titre: string; sources: Sour
 
 const n = (v: Record<string, any>, k: string) => (typeof v[k] === 'number' ? v[k] : 0);
 
+const MINI_IPR = [{ v: '2024', l: '2 500 FC (2024 et 2025)' }, { v: '2023', l: '2 000 FC (2020 à 2023)' }];
 export const CALCS: Calc[] = [
   // ---------------------------------------------------------------- CHIFFRE D'AFFAIRES
   { id: 'ca.client', groupe: 'Chiffre d’affaires', titre: 'Reconstitution du CA par le compte client', csp: true,
@@ -120,7 +121,7 @@ export const CALCS: Calc[] = [
   { id: 'ipr.bareme', groupe: 'IPR / IRPP / IERE', titre: 'IPR / IRPP au barème progressif (plafond 30 %)',
     sources: [{ doc: 'SERIE_C', loc: 'onglet BAREME IPR' }, { doc: 'ISIRPP' }, { doc: 'SP1', loc: 'chap. 3' }],
     champs: () => [{ k: 'base', l: 'Base imposable' }, { k: 'per', l: 'Période', choix: [{ v: 'mensuel', l: 'Mensuelle' }, { v: 'annuel', l: 'Annuelle' }], def: 'mensuel' },
-      { k: 'reg', l: 'Régime', choix: [{ v: 'ipr', l: 'IPR (revenus jusqu’à 2025)' }, { v: 'irpp', l: 'IRPP (revenus depuis 2026)' }], def: 'ipr' }, { k: 'pers', l: 'Personnes à charge (IRPP, 9 au plus)' }],
+      { k: 'reg', l: 'Régime', choix: [{ v: 'ipr', l: 'IPR (revenus jusqu’à 2025)' }, { v: 'irpp', l: 'IRPP (revenus depuis 2026)' }], def: 'ipr' }, { k: 'pers', l: 'Personnes à charge (9 au plus)' }, { k: 'an', l: 'Minimum mensuel de l’IPR', choix: MINI_IPR, def: '2024' }],
     calcul: (v, p) => {
       if (v.reg === 'irpp') {
         const k = (v.per ?? 'mensuel') === 'mensuel' ? 12 : 1;
@@ -128,8 +129,10 @@ export const CALCS: Calc[] = [
         return { resultats: [{ l: 'Revenu annuel imposable (arrondi au millier inférieur, art. 118)', v: a.R }, { l: 'Impôt annuel au barème' + (a.plafonne ? ' (plafonné à 30 %)' : ''), v: a.impot118 }, { l: 'Réduction pour personnes à charge (annuelle)', v: a.reduction }, { l: k === 12 ? 'Impôt dû pour le mois (annuel ÷ 12, arrondi art. 150)' : 'Impôt dû pour l’année (arrondi art. 150)', v: arrondi150(a.impot / k), fort: true }],
           alertes: [{ niveau: 'info', t: 'Réduction de 2 % par personne à charge sur l’impôt des trois premières tranches seulement (Loi n° 23/053).' }] };
       }
-      const r = IPR.calculIPR(n(v, 'base'), v.per ?? 'mensuel', taux(p, 'ipr.plafond'));
-      return { resultats: [{ l: 'Impôt au barème', v: r.impotBareme }, { l: 'Plafond 30 % de la base', v: r.plafond }, { l: 'Impôt dû', v: r.impot, fort: true }, { l: 'Taux effectif', v: r.tauxEffectif, pct: true }],
+      const k = v.per === 'annuel' ? 12 : 1, r = IPR.calculIPR(IPR.arrondi88(n(v, 'base')), v.per ?? 'mensuel', taux(p, 'ipr.plafond'));
+      const nb = Math.min(Math.max(0, Math.floor(n(v, 'pers'))), taux(p, 'ipr.famille.max')), red = r2(r.impot * taux(p, 'ipr.famille') * nb);
+      const mini = r.base > 0 ? taux(p, v.an === '2023' ? 'ipr.minimum.ancien' : 'ipr.minimum') * k : 0, du = Math.max(r2(r.impot - red), mini);
+      return { resultats: [{ l: 'Impôt au barème', v: r.impotBareme }, { l: 'Plafond 30 % de la base', v: r.plafond }, { l: `Réduction pour ${nb} personne(s) à charge (2 % chacune, art. 89)`, v: red }, { l: 'Impôt dû' + (du === mini && mini > 0 ? ' (minimum, art. 84, par. 4)' : ''), v: du, fort: true }, { l: 'Taux effectif', v: r.base > 0 ? du / r.base : 0, pct: true }],
         alertes: [{ niveau: 'info', t: `Seuil mensuel du plafond (calcul exact) : ${fmt(IPR.seuilPlafond(taux(p, 'ipr.plafond')))} FC. Le cours imprime 6.945.000 FC (écart signalé).` }] };
     } },
   { id: 'ipr.salarie', groupe: 'IPR / IRPP / IERE', titre: 'Liquidation d’une rémunération (logement, transport, QPO, IERE)',
@@ -137,24 +140,25 @@ export const CALCS: Calc[] = [
     champs: () => [
       { k: 'brut', l: 'Salaires, primes et avantages imposables (hors logement/transport)' }, { k: 'log', l: 'Indemnité de logement versée' },
       { k: 'trans', l: 'Indemnité de transport versée' }, { k: 'tarif', l: 'Tarif d’une course (taxi cadres / bus autres)' }, { k: 'soins', l: 'Soins médicaux exagérés (part imposable)' },
-      { k: 'exp', l: 'Statut', choix: [{ v: 'nat', l: 'National' }, { v: 'exp', l: 'Expatrié' }, { v: 'expmin', l: 'Expatrié – code minier, 10 premières années du projet' }, { v: 'expmin11', l: 'Expatrié – code minier, après 10 ans' }, { v: 'expmincours', l: 'Expatrié – code minier, valeur du cours (10 %)' }], def: 'nat' }, { k: 'smig', l: 'SMIG du pays d’origine (expatrié, base minimale)' }],
+      { k: 'exp', l: 'Statut', choix: [{ v: 'nat', l: 'National' }, { v: 'exp', l: 'Expatrié' }, { v: 'expmin', l: 'Expatrié – code minier, 10 premières années du projet' }, { v: 'expmin11', l: 'Expatrié – code minier, après 10 ans' }, { v: 'expmincours', l: 'Expatrié – code minier, valeur du cours (10 %)' }], def: 'nat' }, { k: 'smig', l: 'SMIG du pays d’origine (expatrié, base minimale)' }, { k: 'pers', l: 'Personnes à charge au 1er janvier (9 au plus)' }, { k: 'an', l: 'Minimum mensuel de l’IPR', choix: MINI_IPR, def: '2024' }],
     calcul: (v, p) => {
       const trLegal = IPR.transportLegal(n(v, 'tarif'), taux(p, 'ipr.jours.transport'), taux(p, 'ipr.transport.courses'));
       const trExc = Math.max(0, n(v, 'trans') - trLegal);
       const exp = String(v.exp ?? '').startsWith('exp');
       const r = IPR.liquiderSalaire({ brutImposable: n(v, 'brut'), logement: n(v, 'log'), transportExcedent: trExc, soinsExcedent: n(v, 'soins'), expatrie: exp, smigPaysOrigine: n(v, 'smig') || undefined },
         { qpo: taux(p, 'ipr.qpo'), plafond: taux(p, 'ipr.plafond'), iere: v.exp === 'expmin' ? taux(p, 'iere.taux') / 2 : v.exp === 'expmincours' ? taux(p, 'iere.minier') : taux(p, 'iere.taux') });
+      const m = IPR.iprMois(r.baseIPR, n(v, 'pers'), { plafond: taux(p, 'ipr.plafond'), famille: taux(p, 'ipr.famille'), max: taux(p, 'ipr.famille.max'), minimum: taux(p, v.an === '2023' ? 'ipr.minimum.ancien' : 'ipr.minimum') });
       return { resultats: [
         { l: 'Logement extra-légal (au-delà de 30 % du brut)', v: r.logementImposable }, { l: 'Transport légal (tarif × jours × courses)', v: trLegal }, { l: 'Transport extra-légal', v: r2(trExc) },
-        { l: 'Rémunération brute imposable', v: r.brutRetenu }, { l: 'Cotisation CNSS (QPO)', v: r.qpo }, { l: 'Base IPR', v: r.baseIPR },
-        { l: 'IPR dû' + (r.ipr.plafonne ? ' (plafonné à 30 %)' : ''), v: r.ipr.impot, fort: true }, ...(exp ? [{ l: 'IERE (sur le brut)', v: r.iere, fort: true }] : [])] };
+        { l: 'Rémunération brute imposable', v: r.brutRetenu }, { l: `Cotisation CNSS (QPO, ${pctCourt(taux(p, 'ipr.qpo'))})`, v: r.qpo }, { l: 'Base IPR (arrondie à la dizaine)', v: m.base },
+        { l: 'IPR au barème' + (r.ipr.plafonne ? ' (plafonné à 30 %)' : ''), v: m.impot84 }, { l: `Réduction pour ${m.personnes} personne(s) à charge (art. 89)`, v: m.reduction }, { l: 'IPR dû' + (m.auMinimum ? ' (minimum)' : ''), v: m.impot, fort: true }, ...(exp ? [{ l: 'IERE (sur le brut)', v: r.iere, fort: true }] : [])] };
     } },
   { id: 'ipr.dmu', groupe: 'IPR / IRPP / IERE', titre: 'Charges assises sur la masse salariale (DMU)',
     sources: [{ doc: 'FORM_DMU' }],
     champs: (p) => [{ k: 'masse', l: 'Masse salariale' }, { k: 'inpp', l: 'Taux INPP applicable (selon formulaire)', pct: true, def: taux(p, 'inpp.1') }],
     calcul: (v, p) => {
       const c = IPR.chargesDMU(n(v, 'masse'), { onem: taux(p, 'onem'), inpp: v.inpp ?? taux(p, 'inpp.1'), cnssPension: taux(p, 'cnss.pension'), cnssPF: taux(p, 'cnss.pf'), cnssRP: taux(p, 'cnss.rp') });
-      return { resultats: [{ l: 'ONEM', v: c.onem }, { l: 'INPP', v: c.inpp }, { l: 'CNSS pensions', v: c.cnssPension }, { l: 'CNSS prestations familiales', v: c.cnssPF }, { l: 'CNSS risques professionnels', v: c.cnssRP }] };
+      return { resultats: [{ l: 'ONEM', v: c.onem }, { l: 'INPP', v: c.inpp }, { l: 'CNSS pensions', v: c.cnssPension }, { l: 'CNSS prestations familiales', v: c.cnssPF }, { l: 'CNSS risques professionnels', v: c.cnssRP }], alertes: [{ niveau: 'alerte', t: 'ONEM et INPP : taux du formulaire de 2015. La presse annonce 0,5 % pour l’ONEM depuis août 2025, et une hausse de l’INPP est annoncée pour 2026. Je n’ai pas lu ces arrêtés : vérifiez le taux du mois.' }] };
     } },
   // ---------------------------------------------------------------- IM / IBPPE
   { id: 'im.reint', groupe: 'IM / IBPPE', titre: 'Impôt mobilier sur réintégrations (art. 15 bis)',
@@ -205,7 +209,7 @@ export const CALCS: Calc[] = [
   // ---------------------------------------------------------------- IBP / IS
   { id: 'ibp.base', groupe: 'IBP / IS', titre: 'Base reconstituée et impôt (minimum 1 % du CA, pertes 60 %)',
     sources: [{ doc: 'FORM_IBP' }, { doc: 'ISIRPP' }, { doc: 'ANX1', loc: 'B.I' }, { doc: 'SP2', art: 'art. 42 ICR' }],
-    champs: () => [{ k: 'A', l: 'Base déclarée (A)' }, { k: 'B', l: 'Réintégrations (B)' }, { k: 'C', l: 'Déductions (C)' }, { k: 'pertes', l: 'Pertes reportables' }, { k: 'ca', l: 'Chiffre d’affaires (compte 70)' }, { k: 'paye', l: 'Impôt payé au 1er degré' },
+    champs: () => [{ k: 'A', l: 'Base déclarée (A)' }, { k: 'B', l: 'Réintégrations (B)' }, { k: 'C', l: 'Déductions (C)' }, { k: 'pertes', l: 'Pertes reportables' }, { k: 'ca', l: 'Chiffre d’affaires (compte 70)' }, { k: 'paye', l: 'Impôt payé au 1er degré' }, { k: 'mois', l: 'Mois d’activité, si commencée dans l’année (IBP)' },
       { k: 'reg', l: 'Régime', choix: [{ v: 'ibp', l: 'IBP (exercices jusqu’à 2025)' }, { v: 'is', l: 'IS (exercices depuis 2026)' }], def: 'ibp' }],
     calcul: (v, p) => {
       if (v.reg === 'is') {
@@ -214,13 +218,25 @@ export const CALCS: Calc[] = [
         return { resultats: [{ l: 'Pertes imputées (sans plafond en %)', v: q.imputationPertes }, { l: 'Bénéfice net imposable (D)', v: q.D }, { l: `IS au taux de ${pctCourt(taux(p, 'is.taux'))}`, v: q.impotTaux }, { l: `Minimum (${pctCourt(taux(p, 'is.minimum'))} du CA)`, v: q.minimum }, { l: 'IS dû, arrondi art. 150' + (q.minimumApplique ? ' (minimum)' : ''), v: du, fort: true }, { l: 'Supplément', v: r2(du - n(v, 'paye')), fort: true }],
           alertes: [{ niveau: 'info', t: 'Loi n° 23/053 : ne saisir que les pertes des trois exercices précédents (art. 51) ; aucun plafond en pourcentage, contrairement aux 60 % de l’IBP.' }] };
       }
-      const r = IMP.consequencesBenefice({ baseDeclaree: n(v, 'A'), reintegrations: [{ libelle: '', montant: n(v, 'B') }], deductions: [{ libelle: '', montant: n(v, 'C') }], taux: taux(p, 'ibp.taux'), chiffreAffaires: n(v, 'ca'), tauxMinimum: taux(p, 'ibp.minimum'), impotPaye: n(v, 'paye'), pertesReportables: n(v, 'pertes'), plafondPertes: taux(p, 'ibp.pertes') });
-      return { resultats: [{ l: 'Pertes imputées (≤ 60 %)', v: r.imputationPertes }, { l: 'Base reconstituée (D)', v: r.D }, { l: 'Impôt au taux', v: r.impotTaux }, { l: 'Minimum (1 % CA)', v: r.minimum }, { l: 'Impôt dû' + (r.minimumApplique ? ' (minimum)' : ''), v: r.impotDu, fort: true }, { l: 'Supplément', v: r.supplement, fort: true }] };
+      const nm = n(v, 'mois') > 0 && n(v, 'mois') < 12 ? Math.ceil(n(v, 'mois')) : 12, ca = n(v, 'ca'), petite = ca > 0 && ca < taux(p, 'ibp.seuil.pe');
+      const r = IMP.consequencesBenefice({ baseDeclaree: n(v, 'A'), reintegrations: [{ libelle: '', montant: n(v, 'B') }], deductions: [{ libelle: '', montant: n(v, 'C') }], taux: taux(p, 'ibp.taux'), chiffreAffaires: ca, tauxMinimum: (taux(p, 'ibp.minimum') * nm) / 12, impotPaye: n(v, 'paye'), pertesReportables: n(v, 'pertes'), plafondPertes: taux(p, 'ibp.pertes') });
+      return { resultats: [{ l: 'Pertes imputées (≤ 60 %)', v: r.imputationPertes }, { l: 'Base reconstituée (D)', v: r.D }, { l: 'Impôt au taux', v: r.impotTaux }, { l: `Minimum (1 % CA${nm < 12 ? `, ${nm}/12` : ''})`, v: r.minimum }, { l: 'Impôt dû' + (r.minimumApplique ? ' (minimum)' : ''), v: r.impotDu, fort: true }, { l: 'Supplément', v: r.supplement, fort: true }],
+        alertes: petite ? [{ niveau: 'alerte', t: `Chiffre d’affaires inférieur à ${fmt(taux(p, 'ibp.seuil.pe'))} FC : sauf option écrite, c’est une petite ou une micro-entreprise. Utilisez le calcul « IBP des petites entreprises (avant 2026) ».` }] : [{ niveau: 'info', t: 'Ajoutez aux pertes l’impôt minimum payé les années de perte (art. 42, par. 1).' }] };
     } },
   { id: 'is.acomptes', groupe: 'IBP / IS', titre: 'Acomptes IS / IRPP (Loi 23/053)',
     sources: [{ doc: 'ISIRPP' }],
     champs: () => [{ k: 'ref', l: 'Impôt de référence' }],
     calcul: (v, p) => ({ table: { cols: ['Échéance', 'Montant'], rows: IMP.acomptesIS(n(v, 'ref'), [taux(p, 'is.acompte1'), taux(p, 'is.acompte2'), taux(p, 'is.acompte3')]).map((a) => [a.echeance, a.montant]) }, alertes: [{ niveau: 'info', t: 'Solde et déclaration au 30 avril N+1.' }] }) },
+  { id: 'ibp.pe', groupe: 'IBP / IS', titre: 'IBP des petites entreprises (avant 2026)',
+    sources: [{ doc: 'CI2023', loc: 'p. 171 à 174', art: 'art. 2 à 12 O.-L. 13/006' }],
+    champs: () => [{ k: 'ca', l: 'Chiffre d’affaires annuel' }, { k: 'act', l: 'Activité principale', choix: [{ v: 'vente', l: 'Vente (1 %)' }, { v: 'service', l: 'Prestations de services (2 %)' }], def: 'vente' }],
+    calcul: (v, p) => {
+      const ca = n(v, 'ca'), micro = ca <= taux(p, 'ibp.seuil.micro');
+      if (ca >= taux(p, 'ibp.seuil.pe')) return { resultats: [], alertes: [{ niveau: 'alerte', t: `À partir de ${fmt(taux(p, 'ibp.seuil.pe'))} FC pendant deux années de suite, le droit commun s’applique : utilisez « Base reconstituée et impôt ».` }] };
+      if (micro) return { resultats: [{ l: 'Forfait annuel de la micro-entreprise (au plus tard le 30 avril)', v: taux(p, 'ibp.micro'), fort: true }], alertes: [{ niveau: 'info', t: 'Pas de vérification de comptabilité pour une micro-entreprise (art. 12).' }] };
+      const du = r2(IPR.arrondi88(ca) * taux(p, v.act === 'service' ? 'ibp.pe.service' : 'ibp.pe.vente')), q1 = r2(du * taux(p, 'ibp.pe.quotite1'));
+      return { resultats: [{ l: 'Impôt', v: du, fort: true }, { l: '1re quotité, 60 % (au plus tard le 31 janvier)', v: q1 }, { l: '2e quotité, 40 % (au plus tard le 30 avril)', v: r2(du - q1) }] };
+    } },
   { id: 'irpp.pe', groupe: 'IBP / IS', titre: 'IRPP des petites entreprises (régime forfaitaire)',
     sources: [{ doc: 'ISIRPP' }],
     champs: () => [{ k: 'ca', l: 'Chiffre d’affaires annuel' }, { k: 'act', l: 'Activité', choix: [{ v: 'vente', l: 'Vente (1 %)' }, { v: 'service', l: 'Prestations de services (2 %)' }], def: 'vente' }],
@@ -320,7 +336,7 @@ export const CALCS: Calc[] = [
         fraisJustifies: !vide('fa'), fraisAcquisition: n(v, 'fa'), immobilier: v.nat === 'immeuble' || v.nat === 'immgratuit', travauxJustifies: !vide('tr'), travaux: n(v, 'tr') }, t);
       const retenue = arrondi150(r.plusValue * taux(p, 'irpp.pv'));
       return { resultats: [{ l: 'Prix de cession net', v: r.cessionNette }, { l: 'Frais d’acquisition retenus', v: r.frais }, { l: 'Travaux retenus', v: r.travaux }, { l: 'Prix d’acquisition majoré', v: r.acquisition }, { l: 'Plus-value imposable', v: r.plusValue, fort: true }, { l: 'Retenue de 20 % (arrondie, art. 150)', v: retenue, fort: true }],
-        alertes: [{ niveau: 'info', t: r.forfaitTotal ? 'Prix d’acquisition indéterminable : 75 % de la valeur de cession (art. 84, 5°).' : 'Exonérations à vérifier avant tout calcul : résidence principale, meubles, voiture, terrain agricole, indemnité d’assurance (art. 83).' }] };
+        alertes: [{ niveau: 'info', t: r.forfaitTotal ? 'Prix d’acquisition indéterminable : 75 % de la valeur de cession (art. 84, 5°).' : 'Exonérations à vérifier avant tout calcul : résidence principale, meubles, voiture, terrain agricole, indemnité d’assurance (art. 83).' }, ...(r.forfaitTotal ? [] : [{ niveau: 'alerte' as const, t: 'L’art. 84 parle d’un prix d’acquisition « en monnaie constante ». Je n’ai pas trouvé la méthode de réévaluation : elle n’est pas appliquée ici.' }])] };
     } },
   // ---------------------------------------------------------------- ANALYSE FINANCIÈRE
   { id: 'cafg', groupe: 'Analyse des états financiers', titre: 'CAFG – méthodes additive et soustractive', csp: true,

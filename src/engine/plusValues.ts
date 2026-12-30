@@ -74,6 +74,7 @@ export const MODULE_PV84: Module = {
         if (nat === 'immeuble') etapes.push({ libelle: b(v, 'travauxJustifies') ? 'Travaux justifiés' : 'Travaux forfaitaires (15 % ; ou à dire d’expert au choix du contribuable)', resultat: r.travaux, unite: 'FC', textes: ['L23053.84'] });
         etapes.push({ libelle: 'Prix d’acquisition majoré', formule: 'prix d’acquisition + frais + travaux', valeurs: `${F(n(v, 'prixAcquisition'))} + ${F(r.frais)} + ${F(r.travaux)}`, resultat: r.acquisition, unite: 'FC', textes: ['L23053.84'] });
       }
+      if (!r.forfaitTotal) etapes.push({ libelle: 'L’art. 84 parle d’un prix d’acquisition « en monnaie constante ». Je n’ai pas trouvé de texte qui fixe la méthode : le prix saisi n’est pas réévalué, et la plus-value peut être trop élevée pour un achat ancien', resultat: 'à vérifier', textes: ['L23053.84'], alerte: true });
       etapes.push({ libelle: 'Plus-value imposable', formule: 'cession nette − acquisition majorée', resultat: r.plusValue, unite: 'FC', textes: ['L23053.84'] });
       const tx = ctx.taux('irpp.pv');
       du = arrondi150(r.plusValue * tx);

@@ -42,7 +42,7 @@ export const CAS: Cas[] = [
   { id: 'a6', titre: 'IPR et IER d’un expatrié',
     enonce: 'Salaire de base 19 900 000 FC ; prime 3 980 000 ; indemnité kilométrique 1 990 000 ; logement 9 552 000. Course de taxi : 1 000 FC ; QPO 3,5 %.',
     question: 'IPR dû (plafonné à 30 %) ?', reponse: 8_135_529,
-    correction: ['Rémunération C = 23 880 000 ; logement légal 30 % = 7 164 000 → extra-légal 2 388 000', 'Transport légal = 1 000 × 26 × 6 = 156 000 → extra-légal 1 834 000', 'Brut imposable J = 28 102 000 ; CNSS K = 983 570 ; net imposable L = 27 118 430', 'IER = J × 25 % = 7 025 500 ; IPR = L × 30 % = 8 135 529'],
+    correction: ['Rémunération C = 23 880 000 ; logement légal 30 % = 7 164 000 → extra-légal 2 388 000', 'Transport légal = 1 000 × 26 × 6 = 156 000 → extra-légal 1 834 000', 'Brut imposable J = 28 102 000 ; CNSS K = 983 570 ; net imposable L = 27 118 430', 'IER = J × 25 % = 7 025 500 ; IPR = L × 30 % = 8 135 529', 'Attention : le corrigé suit le taux du cours (3,5 %). Le décret n° 18/041 fixe la part du salarié à 5 % depuis 2019 : pour un vrai dossier, K = 1 405 100, L = 26 696 900 et IPR = 8 009 070 (avant réduction pour personnes à charge).'],
     source: { doc: 'SERIE_A' } },
   { id: 'd1', titre: 'Reconstitution du CA par la structure de prix',
     enonce: 'Achats de matières (SYDONIA) 5 863 159 229 ; stock matières initial 135 684 740,95, final 1 032 621 499,70 ; ratio prix de revient / matière 532,61 % ; produits finis initial 58 462 725,70, final 1 749 864 045,20 ; ratio prix de vente / prix de revient 122,01 % ; CA déclaré 15 230 505 539.',

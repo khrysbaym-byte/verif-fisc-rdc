@@ -1,9 +1,10 @@
 // Contrôle guidé IS (Loi 23/053, exercices à partir de 2026) et IBP (OL 69/009, exercices antérieurs).
 import { r2 } from './num';
+import { arrondi88 } from './ipr';
 import { BAREME_ANNUEL } from '../knowledge/rates';
 import {
-  type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type Champ, type PieceRequise,
-  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, fr, jourOuvrableSuivant, alerteFerie,
+  type Module, type Resultat, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type Champ, type PieceRequise,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, fr, jourOuvrableSuivant, echeanceReportee, alerteFerie, depuisAnnee,
 } from './controle';
 
 const COLS_REINT = [
@@ -14,6 +15,11 @@ const COLS_REINT = [
 const COLS_PERTES = [
   { id: 'exercice', libelle: 'Exercice déficitaire (AAAA)', type: 'nombre' as const },
   { id: 'montant', libelle: 'Perte restant à reporter (FC)', type: 'montant' as const },
+];
+const COLS_PERTES_IBP = [
+  ...COLS_PERTES,
+  { id: 'minimum', libelle: 'Impôt minimum payé pour cet exercice en perte (FC)', type: 'montant' as const },
+  { id: 'nonDeclaree', libelle: 'Déclaration absente ou déposée en retard', type: 'bool' as const },
 ];
 const COLS_PERTES_IS = [
   ...COLS_PERTES,
@@ -59,7 +65,7 @@ function champsBenefice(is: boolean): Champ[] {
     { id: 'caComptable', libelle: 'Chiffre d’affaires HT selon la comptabilité', type: 'montant', groupe: 'comptabilite', requis: true },
     { id: 'reintegrations', libelle: 'Autres réintégrations (charges non déductibles, produits omis…)', type: 'table', groupe: 'controle', colonnes: COLS_REINT },
     { id: 'deductions', libelle: 'Déductions (produits non imposables justifiés…)', type: 'table', groupe: 'controle', colonnes: COLS_REINT },
-    { id: 'pertes', libelle: 'Pertes antérieures reportables', type: 'table', groupe: 'comptabilite', colonnes: is ? COLS_PERTES_IS : COLS_PERTES },
+    { id: 'pertes', libelle: 'Pertes antérieures reportables', type: 'table', groupe: 'comptabilite', colonnes: is ? COLS_PERTES_IS : COLS_PERTES_IBP },
   ];
   if (is) {
     c.push(
@@ -111,6 +117,10 @@ function champsBenefice(is: boolean): Champ[] {
       { id: 'dateAcompte3', libelle: 'Date du 3e acompte', type: 'date', groupe: 'declaration' },
     );
   } else {
+    c.push({ id: 'regimeIBP', libelle: 'Régime de l’entreprise', type: 'choix', groupe: 'controle', requis: true, textes: ['PET.2', 'PET.6', 'PET.8', 'PET.9', 'PET.11'],
+      aide: 'Micro-entreprise : chiffre d’affaires jusqu’à 10 millions FC. Petite entreprise : moins de 80 millions FC. Le droit commun s’applique après deux années de suite à 80 millions FC ou plus, ou sur option écrite.',
+      options: [{ v: 'dc', l: 'Droit commun (80 millions FC ou plus, ou option écrite)' }, { v: 'pe-vente', l: 'Petite entreprise, vente (1 % du CA)' }, { v: 'pe-service', l: 'Petite entreprise, services (2 % du CA)' }, { v: 'micro', l: 'Micro-entreprise (forfait de 30 000 FC)' }] });
+    c.push({ id: 'moisActivite', libelle: 'Activité commencée dans l’année : nombre de mois, tout mois commencé compté', type: 'nombre', groupe: 'controle', textes: ['ICR.92'], aide: 'Vide si l’activité existait déjà en janvier. Exemple : début en octobre = 3.' });
     c.push({ id: 'acomptesVerses', libelle: 'Acomptes IBP versés pendant l’exercice', type: 'montant', groupe: 'declaration' });
   }
   return c;
@@ -140,6 +150,51 @@ const PIECES_IBP: PieceRequise[] = [
   { id: 'ibp.certif', libelle: 'Certification des états financiers (expert-comptable ONEC)', textes: ['L004.14', 'LF23056.28'], sanction: 'Sous peine de rejet des états financiers (art. 14). Depuis 2024 : amende de 100 000 000 FC, 200 000 000 FC en récidive (art. 93 ter).' },
 ];
 
+/** IBP des petites et micro-entreprises, avant 2026 (O.-L. n° 13/006) : impôt sur le chiffre d'affaires ou forfait. */
+function petiteTaille(v: Valeurs, ctx: Contexte, reg: string): Resultat {
+  const etapes: Etape[] = [], m: Manquement[] = [], chefs: ChefPropose[] = [];
+  const ex = ctx.periode.slice(0, 4), an = Number(ex), ref = ctx.dateControle || aujourdhui();
+  const CA = Math.max(n(v, 'caComptable'), n(v, 'caDeclare')), micro = reg === 'micro';
+  const sMicro = ctx.taux('ibp.seuil.micro'), sPE = ctx.taux('ibp.seuil.pe');
+  const naturel = CA <= sMicro ? 'micro-entreprise' : CA < sPE ? 'petite entreprise' : 'droit commun';
+  etapes.push({ libelle: 'Chiffre d’affaires de l’année (le plus élevé : comptabilité ou déclaration)', resultat: CA, unite: 'FC' });
+  etapes.push({ libelle: 'Régime selon le chiffre d’affaires', formule: `micro-entreprise ≤ ${F(sMicro)} < petite entreprise < ${F(sPE)} ≤ droit commun`, resultat: naturel, textes: ['PET.2'] });
+  let bloque = '';
+  if (!micro && CA > 0 && CA <= sMicro) bloque = `Régime à vérifier : avec ${F(CA)} de chiffre d’affaires, l’entreprise est une micro-entreprise`;
+  if ((micro && CA > sMicro) || (!micro && CA >= sPE)) etapes.push({ libelle: 'Limite du régime dépassée : le changement de régime vient après deux années de suite au-dessus de la limite, ou en cas de minoration avérée. Vérifiez l’année précédente', resultat: 'à vérifier', textes: ['PET.8', ...(micro ? ['PET.13'] : []), 'LF24011.58'], alerte: true });
+  if (n(v, 'caComptable') > n(v, 'caDeclare') + 0.5 && renseigne(v, 'caDeclare')) m.push({ id: 'ca', gravite: 'majeur', libelle: 'Chiffre d’affaires minoré dans la déclaration', faits: `CA comptable ${F(n(v, 'caComptable'))} ; CA déclaré ${F(n(v, 'caDeclare'))}.`, droit: 'Une minoration avérée qui a faussé la catégorie de l’entreprise entraîne le reclassement au droit commun (art. 8, al. 2 O.-L. n° 13/006).', textes: ['PET.8'], consequence: 'Écart à justifier ; vérifier si la catégorie change.' });
+  let du: number;
+  if (micro) {
+    du = ctx.taux('ibp.micro');
+    etapes.push({ libelle: 'Impôt forfaitaire annuel des micro-entreprises', resultat: du, unite: 'FC', textes: ['PET.11'] });
+    etapes.push({ libelle: 'Une micro-entreprise n’est pas soumise à la vérification de comptabilité : le contrôle se limite au recensement, à l’évaluation du chiffre d’affaires et au paiement du forfait', resultat: '—', textes: ['PET.12', 'LF24011.59'] });
+  } else {
+    const t = ctx.taux(reg === 'pe-service' ? 'ibp.pe.service' : 'ibp.pe.vente');
+    du = CA > 0 ? r2(arrondi88(CA) * t) : ctx.taux('ibp.sansca.pe');
+    etapes.push(CA > 0 ? { libelle: `IBP de la petite entreprise (${reg === 'pe-service' ? 'services' : 'vente'})`, formule: `chiffre d’affaires × ${P(t)}`, valeurs: `${F(arrondi88(CA))} × ${P(t)}`, resultat: du, unite: 'FC', textes: ['PET.5', 'PET.6', 'ICR.88'] }
+      : { libelle: 'Aucun chiffre d’affaires : forfait des entreprises de petite taille', resultat: du, unite: 'FC', textes: ['ICR.92'] });
+    if (an >= 2025) etapes.push({ libelle: 'Transport rémunéré : depuis 2025, un taux forfaitaire fixé par arrêté remplace ce calcul (arrêté non lu)', resultat: '—', textes: ['LF24011.56'] });
+  }
+  const lim1 = `${an + 1}-01-31`, lim2 = `${an + 1}-04-30`, decl = n(v, 'impotDeclare'), paye = n(v, 'acomptesVerses') + n(v, 'soldePaye');
+  controleDelais({
+    bloque, impot: 'IBP', exercice: ex, echeance: micro ? lim2 : lim1, textesEcheance: [micro ? 'PET.11' : 'PET.7'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'), apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'),
+    droitsDus: du, droitsDeclares: decl, droitsPayes: micro ? paye : decl, datePaiement: micro ? s(v, 'datePaiement') : '', dateRef: ref, etapes, manquements: m, chefs, libelleDroits: 'IBP', taux: ctx.taux, tolerance: 5, paiementSaisi: micro ? renseigne(v, 'soldePaye') : true,
+  });
+  if (!micro) {
+    // Deux quotités : 60 % à la déclaration (31 janvier), 40 % au 30 avril (art. 7).
+    const q1 = r2(decl * ctx.taux('ibp.pe.quotite1')), fin = echeanceReportee(lim2), date = s(v, 'datePaiement');
+    etapes.push({ libelle: `Paiement en deux quotités : 60 % au plus tard le ${fr(echeanceReportee(lim1))}, 40 % au plus tard le ${fr(fin)}`, formule: '60 % et 40 % de l’impôt déclaré', valeurs: `${F(q1)} ; ${F(r2(decl - q1))}`, resultat: decl, unite: 'FC', textes: ['PET.7'] });
+    if (b(v, 'deposee') && decl > 0 && ref > fin) {
+      if (!renseigne(v, 'soldePaye')) etapes.push({ libelle: 'Montant payé non saisi : retard de paiement non vérifiable', resultat: 'à compléter', alerte: true });
+      else if (paye + 0.5 < decl) m.push({ id: 'paiement', gravite: 'majeur', libelle: 'Droits déclarés non payés', faits: `Impôt déclaré ${F(decl)} ; payé ${F(paye)} ; reste ${F(r2(decl - paye))} après le ${fr(fin)}.`, droit: 'Paiement en deux quotités, 60 % et 40 % (art. 7 O.-L. n° 13/006). Le retard entraîne une majoration de 2 % par mois, tout mois commencé compté (art. 91).', textes: ['PET.7', 'L004.91'], consequence: 'Majoration de recouvrement à calculer sur chaque quotité.' });
+      else if (date > fin) m.push({ id: 'paiement', gravite: 'majeur', libelle: 'Paiement tardif', faits: `Payé le ${fr(date)}, après le ${fr(fin)}.`, droit: 'Art. 7 O.-L. n° 13/006 ; majoration de 2 % par mois (art. 91).', textes: ['PET.7', 'L004.91'], consequence: 'Majoration de recouvrement à calculer sur chaque quotité.' });
+    }
+  }
+  const champs = MODULE_IBP.champs.filter((c) => !['resultatComptable'].includes(c.id));
+  const manq = [...manquantes(champs, v), ...(bloque ? [bloque] : [])];
+  return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq, { bloque: !!bloque }), chefs, synthese: [{ libelle: 'IBP dû selon le contrôle', montant: du }, { libelle: 'IBP déclaré', montant: decl }, { libelle: 'Écart', montant: r2(du - decl) }] };
+}
+
 function calculer(is: boolean) {
   return (v: Valeurs, ctx: Contexte) => {
     const etapes: Etape[] = [];
@@ -150,6 +205,8 @@ function calculer(is: boolean) {
     const imp = is ? 'IS' : 'IBP';
     const taux = ctx.taux(is ? 'is.taux' : 'ibp.taux');
     const tauxMin = ctx.taux(is ? 'is.minimum' : 'ibp.minimum');
+    const reg = is ? 'dc' : s(v, 'regimeIBP');
+    if (!is && reg && reg !== 'dc') return petiteTaille(v, ctx, reg);
     const RC = n(v, 'resultatComptable');
     const CA = n(v, 'caComptable') || n(v, 'caDeclare');
 
@@ -274,19 +331,22 @@ function calculer(is: boolean) {
           reste -= x; imputation += x;
         }
       } else {
-        const total = pertes.reduce((t, p) => t + ln(p, 'montant'), 0);
+        const refusees = pertes.filter((p) => p.nonDeclaree === true);
+        for (const p of refusees) etapes.push({ libelle: `Perte ${ln(p, 'exercice') || '?'} : non déductible (déclaration absente ou tardive, art. 42, par. 3)`, resultat: 0, unite: 'FC', textes: ['ICR.42'], alerte: true });
+        const total = pertes.filter((p) => p.nonDeclaree !== true).reduce((t, p) => t + ln(p, 'montant') + ln(p, 'minimum'), 0);
         const plafond = ctx.taux('ibp.pertes');
         imputation = Math.min(total, avantPertes * plafond);
-        etapes.push({ libelle: 'Imputation des pertes (plafond en % du bénéfice fiscal)', formule: 'min(pertes, bénéfice × 60 %)', valeurs: `min(${F(total)}, ${F(avantPertes)} × ${P(plafond)})`, resultat: -r2(imputation), unite: 'FC', sources: [{ doc: 'SP2', loc: 'chap. 11' }] });
+        etapes.push({ libelle: 'Imputation des pertes (plafond en % du bénéfice fiscal)', formule: 'min(pertes + impôt minimum payé en perte, bénéfice × 60 %)', valeurs: `min(${F(total)}, ${F(avantPertes)} × ${P(plafond)})`, resultat: -r2(imputation), unite: 'FC', textes: ['ICR.42'], sources: [{ doc: 'SP2', loc: 'chap. 11' }] });
       }
     }
-    const bni = r2(Math.max(0, avantPertes - imputation));
-    etapes.push({ libelle: 'Bénéfice net imposable', formule: 'max(0, résultat fiscal − pertes imputées)', resultat: bni, unite: 'FC' });
+    const bni = is ? r2(Math.max(0, avantPertes - imputation)) : arrondi88(avantPertes - imputation);
+    etapes.push({ libelle: 'Bénéfice net imposable' + (is ? '' : ', arrondi à la dizaine'), formule: 'max(0, résultat fiscal − pertes imputées)', resultat: bni, unite: 'FC', textes: is ? [] : ['ICR.88'] });
     const impTaux = bni * taux;
-    etapes.push({ libelle: `${imp} au taux de ${P(taux)}`, formule: 'bénéfice net imposable × taux', valeurs: `${F(bni)} × ${P(taux)}`, resultat: r2(impTaux), unite: 'FC', textes: is ? ['L23053.56'] : [], sources: is ? [] : [{ doc: 'FORM_IBP' }] });
-    const caMin = is ? n(v, 'caDeclare') || CA : CA;
-    const minimum = caMin * tauxMin;
-    etapes.push({ libelle: 'Impôt minimum', formule: `${P(tauxMin)} × chiffre d’affaires${is ? ' déclaré' : ''}`, valeurs: `${P(tauxMin)} × ${F(caMin)}`, resultat: r2(minimum), unite: 'FC', textes: is ? ['L23053.57'] : [], sources: is ? [] : [{ doc: 'FORM_IBP' }] });
+    etapes.push({ libelle: `${imp} au taux de ${P(taux)}`, formule: 'bénéfice net imposable × taux', valeurs: `${F(bni)} × ${P(taux)}`, resultat: r2(impTaux), unite: 'FC', textes: is ? ['L23053.56'] : ['ICR.83'], sources: is ? [] : [{ doc: 'FORM_IBP' }] });
+    const caMin = n(v, 'caDeclare') || CA;
+    const nbMois = !is && n(v, 'moisActivite') > 0 && n(v, 'moisActivite') < 12 ? Math.ceil(n(v, 'moisActivite')) : 12;
+    const minimum = (caMin * tauxMin * nbMois) / 12;
+    etapes.push({ libelle: 'Impôt minimum', formule: `${P(tauxMin)} × chiffre d’affaires déclaré${nbMois < 12 ? ' × mois d’activité ÷ 12' : ''}`, valeurs: `${P(tauxMin)} × ${F(caMin)}${nbMois < 12 ? ` × ${nbMois} ÷ 12` : ''}`, resultat: r2(minimum), unite: 'FC', textes: is ? ['L23053.57'] : ['ICR.92'], sources: is ? [] : [{ doc: 'FORM_IBP' }] });
     let du = Math.max(impTaux, minimum);
     if (is) {
       const arr = arrondi150(du);
@@ -299,6 +359,10 @@ function calculer(is: boolean) {
 
     if (!is && caMin === 0 && (renseigne(v, 'caDeclare') || renseigne(v, 'caComptable')) && du === 0)
       etapes.push({ libelle: 'Aucun chiffre d’affaires dans l’année : impôt forfaitaire dû par une entreprise en activité, selon sa taille (non ajouté au calcul)', formule: 'grande ; moyenne ; petite taille', valeurs: ['ge', 'me', 'pe'].map((x) => F(ctx.taux('ibp.sansca.' + x))).join(' ; '), resultat: 'à vérifier', textes: ['LF23056.37'], alerte: true });
+
+    const seuilPE = is ? 0 : ctx.taux('ibp.seuil.pe');
+    const bloque = !is && !reg && du > n(v, 'impotDeclare') + 0.5 ? 'Régime de l’entreprise à choisir (droit commun, petite entreprise ou micro-entreprise)' : '';
+    if (!is && reg === 'dc' && CA > 0 && CA < seuilPE) etapes.push({ libelle: `Chiffre d’affaires inférieur à ${F(seuilPE)} : le droit commun suppose une option écrite avant le 1er février de l’année ou un passage antérieur à ce régime. Vérifiez la preuve au dossier`, resultat: 'à vérifier', textes: ['PET.2', 'PET.8', 'PET.9'], alerte: true });
 
     const dateRef = ctx.dateControle || aujourdhui();
     // Acomptes (IS)
@@ -331,7 +395,7 @@ function calculer(is: boolean) {
 
     const echeance = `${an + 1}-04-30`;
     controleDelais({
-      impot: imp, exercice: ex, echeance, textesEcheance: is ? ['L23052.12'] : ['L004.12'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
+      bloque, impot: imp, exercice: ex, echeance, textesEcheance: is ? ['L23052.12'] : ['L004.12'], deposee: ouiNon(v, 'deposee'), dateDepot: s(v, 'dateDepot'),
       apresMiseEnDemeure: b(v, 'apresMiseEnDemeure'), droitsDus: du, droitsDeclares: n(v, 'impotDeclare'),
       droitsPayes: acomptes + n(v, 'soldePaye'), datePaiement: s(v, 'datePaiement'), dateRef, etapes, manquements: m, chefs, libelleDroits: imp,
       payesAvant: acomptes, paiementSaisi: renseigne(v, 'soldePaye'), taux: ctx.taux,
@@ -339,7 +403,7 @@ function calculer(is: boolean) {
     if (n(v, 'caDeclare') && n(v, 'caComptable') && n(v, 'caComptable') > n(v, 'caDeclare') + 0.5) {
       m.push({ id: 'ca', gravite: 'majeur', libelle: 'Chiffre d’affaires minoré dans la déclaration', faits: `CA comptable ${F(n(v, 'caComptable'))} ; CA déclaré ${F(n(v, 'caDeclare'))}.`, droit: is ? 'Le bénéfice imposable comprend le résultat de l’ensemble des activités (art. 9) ; le minimum se calcule sur le CA (art. 57).' : 'Le minimum se calcule sur le CA (compte 70).', textes: is ? ['L23053.9', 'L23053.57'] : [], consequence: 'Écart à justifier ; il alimente la base reconstituée.' });
     }
-    if (b(v, 'deposee') && n(v, 'beneficeDeclare') + 0.5 < bni) {
+    if (b(v, 'deposee') && !bloque && n(v, 'beneficeDeclare') + (is ? 0.5 : 5) < bni) {
       m.push({ id: 'base', gravite: 'majeur', libelle: 'Bénéfice imposable minoré', faits: `Bénéfice déclaré ${F(n(v, 'beneficeDeclare'))} ; bénéfice net imposable reconstitué ${F(bni)}.`, droit: 'Réintégrations et limites de déduction exposées dans les étapes.', textes: is ? ['L23053.20', 'L23053.56'] : [], consequence: `Base éludée : ${F(bni - n(v, 'beneficeDeclare'))}.` });
     }
     if (is && b(v, 'nonResident')) {
@@ -358,7 +422,7 @@ function calculer(is: boolean) {
       faits: 'Procès-verbal d’option non notifié au service compétent dans les trois mois du début de l’exercice.', droit: 'Art. 4 : l’option n’est valable que si le PV d’assemblée est notifié dans les trois mois du début de l’exercice fiscal.', textes: ['L23053.4'], consequence: 'Option inopposable pour l’exercice : régime de l’IRPP des associés à examiner.' });
     controlePieces(is ? PIECES_IS : PIECES_IBP, v, ctx, m, etapes);
     const manq = manquantes(MODS[is ? 'IS' : 'IBP'].champs, v);
-    return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq), chefs, synthese: [
+    return { etapes, manquements: m, manquantes: manq, verdict: verdict(m, manq, { bloque: !!bloque }), chefs, synthese: [
       { libelle: `${imp} dû selon le contrôle`, montant: du }, { libelle: `${imp} déclaré`, montant: n(v, 'impotDeclare') }, { libelle: 'Écart', montant: r2(du - n(v, 'impotDeclare')) },
     ] };
   };
@@ -370,10 +434,10 @@ export const MODULE_IS: Module = {
   textes: ['L23053.9', 'L23053.20', 'L23053.51', 'L23053.56', 'L23053.57', 'LF25060.18', 'L23052.13', 'LF25060.19', 'LF25060.31'],
   champs: champsBenefice(true), pieces: PIECES_IS, calculer: calculer(true),
 };
-export const MODULE_IBP: Module = {
+export const MODULE_IBP: Module = depuisAnnee({
   id: 'IBP', impot: 'IBP', libelle: 'Impôt sur les bénéfices et profits (IBP, exercices avant 2026)', regime: 'OL69', periodicite: 'annuel',
-  resume: 'Bénéfice imposable × 30 %, minimum 1 % du CA (compte 70), pertes imputées dans la limite de 60 % du bénéfice ; déclaration au 30 avril (art. 12 Loi 004/2003, avant 2026).',
-  textes: ['L004.12', 'L004.13', 'L004.14'],
+  resume: 'Droit commun : bénéfice imposable × 30 %, minimum 1 % du CA déclaré, pertes et minimum payé en perte imputés dans la limite de 60 % du bénéfice ; déclaration au 30 avril (art. 12 Loi 004/2003, avant 2026). Petite entreprise : 1 % ou 2 % du CA, déclaration au 31 janvier. Micro-entreprise : forfait de 30 000 FC au 30 avril.',
+  textes: ['ICR.83', 'ICR.92', 'ICR.42', 'ICR.88', 'PET.2', 'PET.6', 'PET.7', 'PET.8', 'PET.9', 'PET.11', 'PET.12', 'L004.12', 'L004.13', 'L004.14'],
   champs: champsBenefice(false), pieces: PIECES_IBP, calculer: calculer(false),
-};
+}, '2020', 'les textes lus (Code des impôts 2023) ne permettent pas de confirmer les règles d’avant 2020.');
 const MODS = { IS: MODULE_IS, IBP: MODULE_IBP };

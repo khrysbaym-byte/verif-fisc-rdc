@@ -5,7 +5,7 @@ import { imputationMereFille } from './plusValues';
 import { echeanceReportee } from './dates';
 import {
   type Module, type Valeurs, type Contexte, type Etape, type Manquement, type ChefPropose, type PieceRequise, type Champ,
-  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois,
+  n, s, b, ouiNon, renseigne, lignes, ln, F, P, arrondi150, controleDelais, controlePieces, verdict, manquantes, aujourdhui, echeanceMois, depuisAnnee,
 } from './controle';
 
 const DECL = (impot: string): Champ[] => [
@@ -22,21 +22,23 @@ interface Def {
   tauxId: string; textesTaux: string[]; sourcesTaux?: { doc: string; loc?: string; art?: string }[];
   textesEcheance: string[]; libelleBase: string; grossUp?: boolean; arrondi?: boolean; pieces: PieceRequise[]; libelleDroits: string;
   /** Ajout facultatif : champs supplémentaires et ajustement de l'impôt dû (ex. imputation mère-fille, art. 76). */
+  /** Ligne de redevances : charges forfaitaires déduites (art. 13, 8° O.-L. 69/009). */ redevance?: string;
   extra?: { champs: Champ[]; ajuster: (v: Valeurs, ctx: Contexte, du: number, etapes: Etape[]) => number };
 }
 
-const COLS = (grossUp: boolean) => [
+const COLS = (grossUp: boolean, redevance = false) => [
   { id: 'ref', libelle: 'Référence (bénéficiaire / facture)', type: 'texte' as const },
   { id: 'montant', libelle: 'Montant (FC)', type: 'montant' as const },
   ...(grossUp ? [{ id: 'net', libelle: 'Montant payé net (impôt pris en charge par le payeur)', type: 'bool' as const }] : []),
-  { id: 'exonere', libelle: 'Exonéré (justifié)', type: 'bool' as const },
+  ...(redevance ? [{ id: 'redevance', libelle: 'Redevance sans justificatif de charges (30 % déduits)', type: 'bool' as const }] : []),
+  { id: 'exonere', libelle: 'Exonéré ou non soumis (justifié)', type: 'bool' as const },
 ];
 
 function moduleRetenue(d: Def): Module {
   const mod: Module = {
     id: d.id, impot: d.impot, libelle: d.libelle, regime: d.regime, periodicite: 'mensuel', resume: d.resume,
     textes: [...d.textesTaux, ...d.textesEcheance, ...(d.regime === 'L23053' ? ['LF25060.35'] : [])],
-    champs: [...DECL(d.libelleDroits), { id: 'lignes', libelle: d.libelleBase, type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS(!!d.grossUp) }, ...(d.extra?.champs ?? [])],
+    champs: [...DECL(d.libelleDroits), { id: 'lignes', libelle: d.libelleBase, type: 'table', groupe: 'comptabilite', requis: true, colonnes: COLS(!!d.grossUp, !!d.redevance) }, ...(d.extra?.champs ?? [])],
     pieces: d.pieces,
     calculer: (v: Valeurs, ctx: Contexte) => {
       const etapes: Etape[] = [];
@@ -46,8 +48,11 @@ function moduleRetenue(d: Def): Module {
       let base = 0;
       for (const l of lignes(v, 'lignes')) {
         if (l.exonere === true) { etapes.push({ libelle: `${l.ref || 'Ligne'} : exonérée (justificatif à conserver)`, resultat: 0, unite: 'FC' }); continue; }
-        const brut = d.grossUp && l.net === true ? r2(ln(l, 'montant') / (1 - t)) : ln(l, 'montant');
+        // Part imposable : 70 % pour une redevance sans justificatif de charges, 100 % sinon.
+        const part = d.redevance && l.redevance === true ? 1 - ctx.taux(d.redevance) : 1;
+        const avant = d.grossUp && l.net === true ? r2(ln(l, 'montant') / (1 - t * part)) : ln(l, 'montant'), brut = r2(avant * part);
         base += brut;
+        if (d.redevance) { etapes.push({ libelle: `${l.ref || 'Ligne'} : base`, formule: [l.net === true ? 'impôt pris en charge ajouté au montant (art. 21)' : 'montant brut', part < 1 ? '− 30 % de charges forfaitaires (art. 13, 8°)' : ''].filter(Boolean).join(' '), valeurs: `${F(ln(l, 'montant'))}${l.net === true ? ` → brut ${F(avant)}` : ''}${part < 1 ? ` × ${P(part)}` : ''}`, resultat: brut, unite: 'FC', textes: [...(l.net === true ? ['ICR.21'] : []), ...(part < 1 ? ['ICR.13'] : [])] }); continue; }
         etapes.push({ libelle: `${l.ref || 'Ligne'} : base`, formule: d.grossUp && l.net === true ? 'montant net ÷ (1 − taux) (impôt pris en charge par le payeur)' : 'montant brut', valeurs: d.grossUp && l.net === true ? `${F(ln(l, 'montant'))} ÷ ${P(1 - t)}` : undefined, resultat: brut, unite: 'FC', sources: d.grossUp && l.net === true ? [{ doc: 'ANX1', loc: 'base brute = net / 86 × 100' }] : undefined });
       }
       base = r2(base);
@@ -122,18 +127,18 @@ export const MODULE_PV = moduleRetenue({
   tauxId: 'irpp.pv', textesTaux: ['L23053.120', 'L23053.84'], textesEcheance: ['L23052.18ter'], libelleBase: 'Plus-values réalisées dans le mois', arrondi: true,
   pieces: [{ id: 'pv.actes', libelle: 'Actes de cession et justificatifs du prix d’acquisition', textes: ['L23053.84'] }], libelleDroits: 'Retenue plus-values',
 });
-export const MODULE_IBPPE = moduleRetenue({
+export const MODULE_IBPPE = depuisAnnee(moduleRetenue({
   id: 'IBPPE', impot: 'IBPPE', libelle: 'IBPPE – prestataires non-résidents (14 %, avant 2026)', regime: 'OL69',
   resume: '14 % du brut ; base brute = net ÷ 86 × 100 lorsque l’impôt est supporté par le payeur (annexe 1) ; déclaration au 15 du mois suivant le paiement (art. 22 bis, texte antérieur).',
-  tauxId: 'ibppe.taux', textesTaux: [], sourcesTaux: [{ doc: 'DG', loc: 'lettre n° 0023/2022' }, { doc: 'ANX1' }], textesEcheance: ['L004.22bis'], libelleBase: 'Factures payées dans le mois', grossUp: true,
+  tauxId: 'ibppe.taux', textesTaux: ['ICR.83'], sourcesTaux: [{ doc: 'DG', loc: 'lettre n° 0023/2022' }, { doc: 'ANX1' }], textesEcheance: ['L004.22bis'], libelleBase: 'Factures payées dans le mois', grossUp: true,
   pieces: [FACTURES], libelleDroits: 'IBPPE',
-});
-export const MODULE_IM = moduleRetenue({
+}), '2021', 'la déclaration mensuelle au 15 du mois (art. 22 bis) a été créée par la LF n° 20/020 du 28/12/2020 et je n’ai pas lu les règles précédentes.');
+export const MODULE_IM = depuisAnnee(moduleRetenue({
   id: 'IM', impot: 'IM', libelle: 'Impôt mobilier (20 %, avant 2026)', regime: 'OL69',
-  resume: '20 % des revenus mobiliers payés ou mis à disposition ; déclaration dans les 15 jours qui suivent le mois (art. 19 Loi 004/2003).',
-  tauxId: 'im.taux', textesTaux: [], sourcesTaux: [{ doc: 'SERIE_D', art: 'art. 26 OL 69/009' }], textesEcheance: ['L004.19'], libelleBase: 'Revenus mobiliers payés ou mis à disposition dans le mois',
+  resume: '20 % des revenus mobiliers payés ou mis à disposition (redevances : après 30 % de charges forfaitaires, à défaut de justificatifs) ; intérêts versés à une société établie en RDC : non soumis (art. 22) ; déclaration dans les 15 jours qui suivent le mois (art. 19 Loi 004/2003).',
+  tauxId: 'im.taux', textesTaux: ['ICR.26', 'ICR.13', 'ICR.21', 'ICR.22'], grossUp: true, redevance: 'im.redevance.charges', sourcesTaux: [{ doc: 'SERIE_D', art: 'art. 26 OL 69/009' }], textesEcheance: ['L004.19'], libelleBase: 'Revenus mobiliers payés ou mis à disposition dans le mois',
   pieces: [{ id: 'im.pv', libelle: 'Procès-verbal d’affectation du résultat', textes: ['L004.52'] }], libelleDroits: 'IM',
-});
+}), '2020', 'les textes lus (Code des impôts 2023) ne permettent pas de confirmer les règles d’avant 2020.');
 
 // ---------------- TVA mensuelle ----------------
 const PIECES_TVA: PieceRequise[] = [
@@ -151,7 +156,7 @@ const CHAMPS_TVA: Champ[] = [
   { id: 'h20', libelle: 'Régularisations en faveur', type: 'montant', groupe: 'declaration', aide: aideLigneTVA('h20') },
   { id: 'i24', libelle: 'Crédit demandé en remboursement / imputé', type: 'montant', groupe: 'declaration', aide: aideLigneTVA('i24') },
   { id: 'caTaxable', libelle: 'Chiffre d’affaires taxable HT du mois au taux normal de 16 % (comptabilité)', type: 'montant', groupe: 'comptabilite', requis: true, aide: 'À partir du 07/08/2026, la base comprend les impôts, droits et taxes, y compris les droits d’accises, hors TVA (art. 28 pt 5, art. 12 LFR n° 26/032).' },
-  { id: 'ca8', libelle: 'CA HT au taux réduit de 8 % (produits listés, depuis le 07/08/2026)', type: 'montant', groupe: 'comptabilite', textes: ['LFR26032.13'] },
+  { id: 'ca8', libelle: 'CA HT au taux réduit de 8 % (produits listés : jusqu’en 2025, puis depuis le 07/08/2026)', type: 'montant', groupe: 'comptabilite', textes: ['TVA.35.2023', 'LFR26032.13'] },
   { id: 'ca5', libelle: 'CA HT au taux réduit de 5 % (billets d’avion nationaux ; ciment depuis le 07/08/2026)', type: 'montant', groupe: 'comptabilite', textes: ['LF25060.46', 'LFR26032.13'] },
   { id: 'ca1', libelle: 'CA HT au taux réduit de 1 % (opérations listées par l’art. 35 en vigueur)', type: 'montant', groupe: 'comptabilite', textes: ['LF25060.46', 'LFR26032.13'] },
   { id: 'ca0', libelle: 'Exportations et opérations assimilées (taux 0 %)', type: 'montant', groupe: 'comptabilite', textes: ['LF25060.46', 'LFR26032.13'] },
@@ -171,8 +176,10 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
   const enVigueurPeriode = (du: string) => !debut || fin > du; // en vigueur au moins un jour de la période
   let collectee = r2(n(v, 'caTaxable') * t);
   etapes.push({ libelle: 'TVA collectée au taux normal', formule: `CA HT au taux normal × ${P(t)}`, valeurs: `${F(n(v, 'caTaxable'))} × ${P(t)}`, resultat: collectee, unite: 'FC', sources: [{ doc: 'FORM_TVA' }, { doc: 'CSP' }], textes: debut >= '2026-01-01' ? ['LF25060.46'] : [] });
+  // Avant 2026 : 8 % (produits listés, billets d'avion) et 0 % (exportations), art. 35 du Code des impôts 2023 ; texte de 2022 non lu.
+  const avant26 = !!debut && debut < '2026-01-01', lu23 = !debut || debut >= '2023-01-01';
   const reduits: { champ: string; id: string; du: string; textes: string[] }[] = [
-    { champ: 'ca8', id: 'tva.r8', du: '2026-08-07', textes: ['LFR26032.13', 'LFR26032.51'] },
+    avant26 && lu23 ? { champ: 'ca8', id: 'tva.r8.avant', du: '2023-01-01', textes: ['TVA.35.2023'] } : { champ: 'ca8', id: 'tva.r8', du: '2026-08-07', textes: ['LFR26032.13', 'LFR26032.51'] },
     { champ: 'ca5', id: 'tva.r5', du: '2026-01-01', textes: ['LF25060.46', 'LFR26032.13'] },
     { champ: 'ca1', id: 'tva.r1', du: '2026-01-01', textes: ['LF25060.46', 'LFR26032.13'] },
   ];
@@ -181,12 +188,12 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
     if (!base) continue;
     const tr = ctx.taux(r.id);
     const tva = r2(base * tr);
-    const horsVigueur = !enVigueurPeriode(r.du);
+    const horsVigueur = !enVigueurPeriode(r.du), nonLu = horsVigueur && !lu23 && r.champ === 'ca8';
     collectee = r2(collectee + tva);
-    etapes.push({ libelle: `TVA collectée au taux réduit de ${P(tr)}` + (horsVigueur ? ` — taux non en vigueur pendant la période (à partir du ${r.du.split('-').reverse().join('/')}) : base à revoir` : ''), formule: `base × ${P(tr)}`, valeurs: `${F(base)} × ${P(tr)}`, resultat: tva, unite: 'FC', textes: r.textes, alerte: horsVigueur });
-    if (horsVigueur) m.push({ id: 'tva.taux.' + r.id, gravite: 'majeur', libelle: `Taux réduit de ${P(tr)} appliqué hors de sa période d’application`, faits: `Base déclarée au taux de ${P(tr)} : ${F(base)} pour la période ${ctx.periode}.`, droit: `L’art. 35 de l’O.-L. n° 10/001 ne prévoit ce taux qu’à partir du ${r.du.split('-').reverse().join('/')}.`, textes: r.textes, consequence: `Base à soumettre au taux applicable à la date des opérations (taux normal : ${P(t)}, sauf autre taux réduit justifié).` });
+    etapes.push({ libelle: `TVA collectée au taux réduit de ${P(tr)}` + (nonLu ? ' : je n’ai pas lu la liste des produits d’avant 2023, taux à vérifier' : horsVigueur ? ` — taux non en vigueur pendant la période (à partir du ${r.du.split('-').reverse().join('/')}) : base à revoir` : ''), formule: `base × ${P(tr)}`, valeurs: `${F(base)} × ${P(tr)}`, resultat: tva, unite: 'FC', textes: r.textes, alerte: horsVigueur });
+    if (horsVigueur && !nonLu) m.push({ id: 'tva.taux.' + r.id, gravite: 'majeur', libelle: `Taux réduit de ${P(tr)} appliqué hors de sa période d’application`, faits: `Base déclarée au taux de ${P(tr)} : ${F(base)} pour la période ${ctx.periode}.`, droit: `L’art. 35 de l’O.-L. n° 10/001 ne prévoit ce taux qu’à partir du ${r.du.split('-').reverse().join('/')}.`, textes: r.textes, consequence: `Base à soumettre au taux applicable à la date des opérations (taux normal : ${P(t)}, sauf autre taux réduit justifié).` });
   }
-  if (n(v, 'ca0')) etapes.push({ libelle: 'Exportations et opérations assimilées (taux 0 %)', formule: 'base × 0 %', valeurs: `${F(n(v, 'ca0'))} × 0 %`, resultat: 0, unite: 'FC', textes: ['LF25060.46', 'LFR26032.13'], alerte: !enVigueurPeriode('2026-01-01') });
+  if (n(v, 'ca0')) etapes.push({ libelle: 'Exportations et opérations assimilées (taux 0 %)', formule: 'base × 0 %', valeurs: `${F(n(v, 'ca0'))} × 0 %`, resultat: 0, unite: 'FC', textes: avant26 ? ['TVA.35.2023'] : ['LF25060.46', 'LFR26032.13'] });
   etapes.push({ libelle: 'TVA collectée reconstituée (total)', resultat: collectee, unite: 'FC', alerte: collectee > n(v, 'b9') + 0.5 });
   // Art. 69 ter (art. 55 LF n° 24/011) : la taxation d'office pour déclaration non déposée fait perdre le droit à déduction de la période.
   const sansDeduction = debut >= '2025-01-01' && ouiNon(v, 'deposee') === false && (ctx.dateControle || aujourdhui()) > echeanceReportee(echeanceMois(ctx.periode, 15));
@@ -212,6 +219,6 @@ function calculerTVA(v: Valeurs, ctx: Contexte) {
 }
 export const MODULE_TVA: Module = {
   id: 'TVA', impot: 'TVA', libelle: 'TVA – déclaration mensuelle', regime: 'commun', periodicite: 'mensuel',
-  resume: 'Taux normal 16 % ; depuis 2026, taux réduits et taux zéro (art. 35 O.-L. 10/001) : 1 % et 5 % (LF n° 25/060, à partir du 01/01/2026), puis 8 %, 5 % et 1 % (LFR n° 26/032, à partir du 07/08/2026), 0 % à l’exportation. TVA collectée − TVA déductible justifiée ± régularisations ; déclaration et paiement au plus tard le 15 du mois suivant, même « Néant » (art. 60).',
-  textes: ['TVA.60', 'LF25060.48', 'LF25060.46', 'LFR26032.13', 'LFR26032.12', 'LF25060.47', 'L23052.23', 'LF25060.24', 'LF24011.52', 'LF24011.53', 'LF24011.54', 'LF24011.55'], champs: CHAMPS_TVA, pieces: PIECES_TVA, calculer: calculerTVA,
+  resume: 'Taux normal 16 % ; avant 2026, 8 % sur des produits listés et les billets d’avion nationaux, 0 % à l’exportation ; depuis 2026, taux réduits et taux zéro (art. 35 O.-L. 10/001) : 1 % et 5 % (LF n° 25/060, à partir du 01/01/2026), puis 8 %, 5 % et 1 % (LFR n° 26/032, à partir du 07/08/2026), 0 % à l’exportation. TVA collectée − TVA déductible justifiée ± régularisations ; déclaration et paiement au plus tard le 15 du mois suivant, même « Néant » (art. 60).',
+  textes: ['TVA.60', 'TVA.35.2023', 'LF25060.48', 'LF25060.46', 'LFR26032.13', 'LFR26032.12', 'LF25060.47', 'L23052.23', 'LF25060.24', 'LF24011.52', 'LF24011.53', 'LF24011.54', 'LF24011.55'], champs: CHAMPS_TVA, pieces: PIECES_TVA, calculer: calculerTVA,
 };

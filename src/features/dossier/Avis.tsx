@@ -5,6 +5,8 @@ import { tauxAvis, type Dossier, type Parametres } from '../../state/store';
 import { calculerAvis } from '../../engine/avis';
 import { Alerte, Card, Num, Sources, Txt, money, Tabs } from '../../ui/kit';
 import { fmt, pctCourt } from '../../engine/num';
+import { aRefaire, tauxSignales } from '../../state/fiabilite';
+import { controlesDe } from '../Copilote';
 
 type P = { d: Dossier; maj: (p: Partial<Dossier>) => void; params: Parametres };
 
@@ -14,6 +16,7 @@ export function OngletAvis({ d, maj, params, reponse }: P & { reponse?: boolean 
   const t = tauxAvis(params);
   const res = useMemo(() => calculerAvis(d.chefs, d.paramsGroupes, d.notification, t, rect), [d.chefs, d.paramsGroupes, d.notification, t, rect]);
   const setPG = (cle: string, p: object) => maj({ paramsGroupes: { ...d.paramsGroupes, [cle]: { ...d.paramsGroupes[cle], ...p } } });
+  const refaire = useMemo(() => aRefaire(d, controlesDe(d, params)), [d, params]), signales = useMemo(() => tauxSignales(d, params), [d, params]);
   const [busy, setBusy] = useState(false);
 
   async function pdf() {
@@ -53,6 +56,8 @@ export function OngletAvis({ d, maj, params, reponse }: P & { reponse?: boolean 
         </div>
       </Card>
 
+      {refaire.map((x) => <Alerte key={x} niveau="alerte">{x}</Alerte>)}
+      {signales.length > 0 && <Alerte niveau="alerte">À vérifier avant de signer, écrit aussi à la fin de l’avis : {signales.join(' ')}</Alerte>}
       {res.groupes.length === 0 && <Alerte niveau="info">Ajoutez des chefs de redressement pour calculer les conséquences financières.</Alerte>}
       {res.groupes.map((g) => {
         const pg = d.paramsGroupes[g.cle] ?? {};

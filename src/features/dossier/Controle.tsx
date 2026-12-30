@@ -5,11 +5,12 @@ import { taux } from '../../state/store';
 import { Alerte, Card, ChampNombre, Field, Num, Sources, Txt } from '../../ui/kit';
 import { informer } from '../../ui/dialogue';
 import { fmt } from '../../engine/num';
-import { modulesPour, moduleParId } from '../../engine/modules';
+import { datePeriode, modulesPour, moduleParId } from '../../engine/modules';
 import { aujourdhui, type Champ, type Ligne, type Module, type Resultat, type Valeurs } from '../../engine/controle';
 import { texte } from '../../knowledge/textes';
 import { piecesEffectives, modifTaux, tauxOrigine } from '../../knowledge/config';
-import { TAUX } from '../../knowledge/rates';
+import { TAUX, enVigueur } from '../../knowledge/rates';
+import { aRefaire, tauxSignales } from '../../state/fiabilite';
 import { fmtSource } from '../../knowledge/sources';
 import type { Chef } from '../../engine/avis';
 import type { SaisieTVA } from '../../engine/saisieTVA';
@@ -37,7 +38,15 @@ export function piecesFournies(d: Dossier): Set<string> {
 }
 
 export function executer(m: Module, periode: string, v: Valeurs, d: Dossier, params: Parametres): Resultat {
-  return m.calculer(v, { periode, taux: (id) => taux(params, id), piecesFournies: piecesFournies(d) });
+  // Un taux utilisé hors de ses dates est signalé dans les étapes (les taux réduits de TVA ont déjà leur propre message).
+  const hors = new Set<string>(), jour = datePeriode(periode);
+  const r = m.calculer(v, { periode, piecesFournies: piecesFournies(d), taux: (id) => {
+    const t = TAUX.find((x) => x.id === id);
+    if (t && !id.startsWith('tva.r') && !enVigueur(t, jour)) hors.add(t.libelle);
+    return taux(params, id);
+  } });
+  if (hors.size) r.etapes.push({ libelle: `Taux hors de sa période d’application, à vérifier avant de conclure : ${[...hors].join(' ; ')}`, resultat: 'à vérifier', alerte: true });
+  return r;
 }
 
 const VERDICT_CLASSE: Record<string, 'ok' | 'alerte' | 'erreur' | 'info'> = { conforme: 'ok', redressement: 'alerte', taxation_office: 'erreur', incomplet: 'info', penalites: 'alerte' };
@@ -66,6 +75,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
     setAssistee(''); setGardee(cle);
   };
   const res = useMemo(() => (mod ? executer(mod, per, valeurs, d, params) : null), [mod, per, valeurs, d, params]);
+  const refaire = mod && res && !horsDossier ? aRefaire(d, [{ module: mod, periode: per, res }]) : [], signales = horsDossier ? [] : tauxSignales(d, params).filter((x) => x.includes('modifié'));
   const enregistres = Object.values(d.controles).sort((a, b) => (a.periode + a.module).localeCompare(b.periode + b.module));
 
   function creerChefs() {
@@ -184,7 +194,7 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
           </Card>
 
           <Card title={`4. Manquements constatés (${res.manquements.length})`}>
-            {!res.manquements.length && <Alerte niveau="ok">Aucun manquement relevé sur les données saisies.</Alerte>}
+            {!res.manquements.length && (res.verdict.libelle === 'Période non couverte' ? <Alerte niveau="alerte">Période non contrôlée : aucun constat ne peut être fait.</Alerte> : <Alerte niveau="ok">Aucun manquement relevé sur les données saisies.</Alerte>)}
             {res.manquements.map((m, i) => (
               <div key={i} className={'manq ' + m.gravite}>
                 <b>{m.gravite === 'majeur' ? '⛔' : m.gravite === 'mineur' ? '⚠️' : 'ℹ️'} {m.libelle}</b>
@@ -196,6 +206,8 @@ export function OngletControle({ d, maj, params, horsDossier, depart, onArticle 
           </Card>
 
           <Card title="5. Verdict motivé">
+            {refaire.map((x) => <Alerte key={x} niveau="alerte">{x}</Alerte>)}
+            {signales.length > 0 && <Alerte niveau="alerte">Taux modifié, écrit aussi sur l’avis, le rapport et le bilan : {signales.join(' ')}</Alerte>}
             <Alerte niveau={VERDICT_CLASSE[res.verdict.code]}><b>{res.verdict.libelle}.</b> {res.verdict.motivation} <Arts ids={res.verdict.textes} /></Alerte>
             <div className="tbl-wrap"><table className="tbl"><tbody>{res.synthese.map((x) => <tr key={x.libelle}><td>{x.libelle}</td><td className="num">{fmt(x.montant)}{x.unite && x.unite !== 'FC' ? ' ' + x.unite : ''}</td></tr>)}</tbody></table></div>
             {res.chefs.length > 0 && !horsDossier && <button className="btn primary" onClick={creerChefs}>Créer {res.chefs.length} chef(s) de redressement → avis</button>}

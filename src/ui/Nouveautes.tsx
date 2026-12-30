@@ -1,11 +1,19 @@
 // Nouveautés : annoncées une fois sur l'accueil après la mise à jour, puis toujours disponibles dans les Réglages.
 import { useState } from 'react';
 
-const EDITION = '10.7.0', CLE = 'verif-fisc:nouveautes';
+const EDITION = '10.7.1', CLE = 'verif-fisc:nouveautes';
 const lue = () => { try { return localStorage.getItem(CLE) === EDITION; } catch { return false; } };
 
 export function TexteNouveautes({ onExamens }: { onExamens: () => void }) {
   return <>
+    <h4>Correction 10.7.1 : impôts d’avant 2026</h4>
+    <ul className="pts">
+      <li><b>IPR :</b> part CNSS du salarié de 5 % depuis 2019 (et non 3,5 %), personnes à charge, minimum du mois et arrondi de la loi. Les anciens résultats étaient trop élevés dans beaucoup de cas.</li>
+      <li><b>IBP :</b> choisissez d’abord le régime. Une petite entreprise paie 1 % ou 2 % du chiffre d’affaires, une micro-entreprise 30 000 FC. Pour une activité commencée dans l’année, le minimum se compte par douzième.</li>
+      <li><b>IM et TVA :</b> redevances imposées après 30 % de charges, impôt pris en charge ajouté ; TVA à 8 % et exportations à 0 % admises avant 2026.</li>
+      <li><b>Prudence :</b> s’il manque une donnée qui change l’impôt, ou si la période n’est pas couverte par un texte lu, aucun redressement n’est proposé.</li>
+      <li><b>Vos anciens dossiers :</b> rien n’est changé. Un redressement qui ne correspond plus au calcul affiche « Calcul à refaire ».</li>
+    </ul>
     <h4>Version 10.7 : quatre nouveaux contrôles dans « Écarts »</h4>
     <ul className="pts">
       <li><b>TVA déductible :</b> les déclarations sont comparées au compte 445, sans compter deux fois le crédit reporté.</li>
@@ -100,6 +108,6 @@ export function Nouveautes({ onReglages }: { onReglages: () => void }) {
   const fermer = () => { try { localStorage.setItem(CLE, EDITION); } catch { /* stockage refusé : réaffiché à la prochaine ouverture */ } setVu(true); };
   if (vu) return null;
   return <section className="card" aria-label="Nouveautés"><h3>Nouveautés</h3>
-    <ul className="pts"><li>Quatre nouveaux contrôles dans « Écarts » (version 10.7) : TVA déductible, résultat, stocks et amortissements.</li><li>Apprendre sur ses dossiers (version 10.6) : trois questions facultatives après un contrôle, et vos points à revoir dans Quiz.</li><li>Saisie assistée de la TVA : la déclaration reste sous vos yeux et le calcul est vérifié.</li><li>Assistant du dossier : posez une question, la réponse montre sa source.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
+    <ul className="pts"><li><b>Correction importante (version 10.7.1) :</b> l’IPR et l’IBP d’avant 2026 étaient calculés trop haut dans beaucoup de cas. Rouvrez les contrôles concernés ; vos dossiers n’ont pas été changés.</li><li>Quatre nouveaux contrôles dans « Écarts » (version 10.7) : TVA déductible, résultat, stocks et amortissements.</li><li>Apprendre sur ses dossiers (version 10.6) : trois questions facultatives après un contrôle, et vos points à revoir dans Quiz.</li><li>Saisie assistée de la TVA : la déclaration reste sous vos yeux et le calcul est vérifié.</li><li>Assistant du dossier : posez une question, la réponse montre sa source.</li><li>Bilan pour le chef : un résumé du mois et une page par dossier, en PDF.</li><li>Écarts : les déclarations et la balance d’un dossier comparées, avec les points à expliquer.</li><li>Copilote : ce qu’il y a à faire aujourd’hui, et l’étape suivante de chaque dossier.</li><li>Agenda des échéances : les dates fiscales et les délais de vos dossiers, avec le calcul et l’article de loi.</li><li>Recherche : une bibliothèque de documents, de procédures, de lettres et de déclarations, et la recherche sur Internet.</li><li>Lois de finances 2024 et 2025 : délais, seuils et amendes mis à jour.</li><li>Réforme 2027 : le projet de loi expliqué et un comparateur. Vos dossiers ne changent pas.</li><li>Application Android : elle se télécharge et se met à jour depuis le site.</li><li>Mot de passe oublié : un code de secours permet d’en choisir un autre sans perdre vos dossiers.</li><li>Examens : l’examinateur importe ses questions depuis un fichier Word, Excel, PDF ou texte.</li></ul>
     <div className="ent-duo"><button className="btn primary" onClick={() => { fermer(); onReglages(); }}>Voir comment faire</button><button className="btn" onClick={fermer}>J’ai compris</button></div></section>;
 }

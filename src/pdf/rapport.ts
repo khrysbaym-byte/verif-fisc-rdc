@@ -8,6 +8,8 @@ import { calculerAvis } from '../engine/avis';
 import { controlerProcedure } from '../engine/procedure';
 import { moduleParId } from '../engine/modules';
 import { executer } from '../features/dossier/Controle';
+import { controlesDe } from '../features/Copilote';
+import { aRefaire, tauxSignales } from '../state/fiabilite';
 import { texte } from '../knowledge/textes';
 import { fmt } from '../engine/num';
 import type { Resultat } from '../engine/controle';
@@ -92,7 +94,7 @@ export async function genererRapportPDF(d: Dossier, params: Parametres, agent: A
   if (!resultats.length) para('Aucun contrôle guidé n’a été saisi dans le dossier.');
   resultats.forEach((x, i) => {
     para(`${i + 1}. ${x.titre} — période ${x.periode}`, { bold: true, size: 10 });
-    para(`Verdict : ${x.r.verdict.libelle}. ${x.r.verdict.motivation} (${cit(x.r.verdict.textes)})`);
+    para(`Verdict : ${x.r.verdict.libelle}. ${x.r.verdict.motivation}${x.r.verdict.textes.length ? ` (${cit(x.r.verdict.textes)})` : ""}`);
     if (x.r.manquantes.length) para(`Données non fournies : ${x.r.manquantes.join(' ; ')}.`, { indent: 4 });
     for (const m of x.r.manquements) {
       para(`${m.gravite === 'majeur' ? 'Manquement' : m.gravite === 'mineur' ? 'Observation' : 'Information'} : ${m.libelle}`, { bold: true, indent: 4 });
@@ -100,7 +102,7 @@ export async function genererRapportPDF(d: Dossier, params: Parametres, agent: A
       para(`Droit : ${m.droit}${m.textes.length && !m.droit.includes(cit(m.textes)) ? ' (' + cit(m.textes) + ')' : ''}`, { indent: 8 });
       para(`Conséquence : ${m.consequence}`, { indent: 8 });
     }
-    if (!x.r.manquements.length) para('Aucun manquement relevé.', { indent: 4 });
+    if (!x.r.manquements.length) para(x.r.verdict.libelle === 'Période non couverte' ? 'Période non contrôlée : aucun constat.' : 'Aucun manquement relevé.', { indent: 4 });
     table([['Synthèse', x.r.synthese[0]?.unite ? `Montant (${x.r.synthese[0].unite})` : 'Montant (FC)']], x.r.synthese.map((s) => [s.libelle, fmt(s.montant)]), { 1: { halign: 'right', cellWidth: 40 } });
   });
 
@@ -110,6 +112,9 @@ export async function genererRapportPDF(d: Dossier, params: Parametres, agent: A
     table([['Impôt', 'Principal', 'Pénalités et intérêts', 'Total']], [...res.recap.rows.map((r) => [r.impot, fmt(r.principal), fmt(r.penalites), fmt(r.total)]), ['TOTAL', fmt(res.recap.total.principal), fmt(res.recap.total.penalites), fmt(res.recap.total.total)]], { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } });
     para(`Pénalités et intérêts selon ${cit(['L004.89'])} ; date de notification retenue : ${dt(d.notification)}. Détail dans le projet d’avis de redressement joint.`);
   } else para('Aucun chef de redressement retenu.');
+
+  const notes = [...aRefaire(d, controlesDe(d, params)), ...tauxSignales(d, params)];
+  if (notes.length) { para('Taux et calculs à vérifier avant de signer', { bold: true }); notes.forEach((x) => para('- ' + x, { indent: 4 })); }
 
   titre('VII. CONCLUSION');
   const codes = new Set(resultats.map((x) => x.r.verdict.code));

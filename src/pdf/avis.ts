@@ -1,3 +1,5 @@
+import { controlesDe } from '../features/Copilote';
+import { aRefaire, tauxSignales } from '../state/fiabilite';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { Dossier, Parametres } from '../state/store';
@@ -167,6 +169,13 @@ export async function genererAvisPDF(d: Dossier, res: Res, mode: 'redressement' 
   doc.text(v(d.grade || ag.grade) + (ag.matricule ? ' — matricule ' + ag.matricule : ''), W - M - 75, y + 19);
   doc.text('VISA / Chef hiérarchique', M, y + 8);
   doc.text('VISA / Autorité compétente', M, y + 22);
+  // Note de travail : jamais un taux modifié ou un calcul périmé sans le dire.
+  const notes = [...aRefaire(d, controlesDe(d, params)), ...tauxSignales(d, params)];
+  if (notes.length) {
+    y += 34; ensure(20 + 9 * notes.length);
+    para('NOTE POUR LE VÉRIFICATEUR (à régler, puis à retirer avant la notification)', { bold: true, size: 9 });
+    notes.forEach((x) => para('- ' + x, { size: 9 }));
+  }
   // pagination
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {

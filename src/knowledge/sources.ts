@@ -46,6 +46,7 @@ export const DOCS: Record<string, DocRef> = {
   LOI23052: { id: 'LOI23052', titre: 'Loi n° 23/052 du 30/11/2023 modifiant la Loi n° 004/2003 (procédures fiscales) – Journal officiel n° spécial du 29/12/2023', nature: 'Texte officiel (JO)' },
   LOI23053: { id: 'LOI23053', titre: 'Loi n° 23/053 du 30/11/2023 relative à l’IS et à l’IRPP – Journal officiel n° spécial du 29/12/2023 (PDF publié par la DGI)', nature: 'Texte officiel (JO)' },
   CI2023: { id: 'CI2023', titre: 'Code des impôts, édition DGI à jour au 10/07/2023 – Loi n° 004/2003 portant réforme des procédures fiscales (texte coordonné)', nature: 'Texte officiel coordonné (DGI)' },
+  DEC18041: { id: 'DEC18041', titre: 'Décret n° 18/041 du 24/11/2018 fixant les taux de cotisations dues à la CNSS (texte diffusé par droitcongolais.info)', nature: 'Texte officiel (copie d’un tiers)' },
   DEPLIANT_IS: { id: 'DEPLIANT_IS', titre: 'Dépliant DGI « Impôt sur les Sociétés » (dgi.gouv.cd, 2025)', nature: 'Document DGI' },
   COM_ACPT1: { id: 'COM_ACPT1', titre: 'Communiqué DGI n° 01/033 – 1er acompte IS/IRPP 2026 (dgi.gouv.cd, juillet 2026)', nature: 'Communiqué DGI' },
   COM_ACPT2: { id: 'COM_ACPT2', titre: 'Communiqué DGI – échéance du 2e acompte IS/IRPP 2026 (dgi.gouv.cd, septembre 2026)', nature: 'Communiqué DGI' },
